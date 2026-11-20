@@ -16,9 +16,10 @@ echo "deb [signed-by=/usr/share/keyrings/tailscale-archive-keyring.gpg] https://
 apt-get update
 # wireguard is permanent, not transitional: wg0 carries the VPS return path for
 # chill public vhosts. Tailscale is for roaming devices only.
-apt-get install -y cockpit docker-ce docker-compose-plugin qemu-guest-agent restic shellcheck sqlite3 tailscale ufw unattended-upgrades wireguard
+apt-get install -y cockpit docker-ce docker-compose-plugin python3-mutagen qemu-guest-agent restic shellcheck sqlite3 tailscale ufw unattended-upgrades wireguard
 
 install -d /opt/stacks
+install -d -m 0755 /var/lib/node_exporter/textfile
 # Restart docker only when its config actually changed: an unconditional
 # restart flaps every container (and trips the public black-box check).
 daemon_changed=0
@@ -27,16 +28,28 @@ install -m 644 host/daemon.json /etc/docker/daemon.json
 install -m 755 host/backup.sh /usr/local/bin/homelab-backup
 install -m 755 host/backup-watchdog.sh /usr/local/bin/homelab-backup-watchdog
 install -m 755 host/public-check.sh /usr/local/bin/homelab-public-check
+install -m 755 host/homelab-backup-stats /usr/local/bin/homelab-backup-stats
+install -m 755 host/homelab-firewall-neko /usr/local/bin/homelab-firewall-neko
+install -m 755 host/homelab-metrics /usr/local/bin/homelab-metrics
+install -m 755 host/homelab-restic-check /usr/local/bin/homelab-restic-check
+install -m 755 host/homelab-restic-retention /usr/local/bin/homelab-restic-retention
+install -m 755 host/homelab-music-import /usr/local/bin/homelab-music-import
+install -m 755 host/homelab-wrtag-import /usr/local/bin/homelab-wrtag-import
+install -m 755 host/homelab-music-dedupe /usr/local/bin/homelab-music-dedupe
 PUBLIC_SITES_SRC=public-sites
 [ -d "$PUBLIC_SITES_SRC" ] || PUBLIC_SITES_SRC=vps/sites
 install -d -m 0755 /usr/local/share/homelab-public-sites
 rm -f /usr/local/share/homelab-public-sites/*.caddy
 install -m 644 "$PUBLIC_SITES_SRC"/*.caddy /usr/local/share/homelab-public-sites/
-install -m 644 host/homelab-backup.service host/homelab-backup.timer host/homelab-backup-watchdog.service host/homelab-backup-watchdog.timer host/homelab-public-check.service host/homelab-public-check.timer host/homelab-docker-prune.service host/homelab-docker-prune.timer 'host/notify@.service' /etc/systemd/system/
+install -m 644 host/homelab-backup.service host/homelab-backup.timer host/homelab-backup-watchdog.service host/homelab-backup-watchdog.timer host/homelab-public-check.service host/homelab-public-check.timer host/homelab-docker-prune.service host/homelab-docker-prune.timer host/homelab-firewall-neko.service host/homelab-metrics.service host/homelab-metrics.timer host/homelab-backup-stats.service host/homelab-backup-stats.timer host/homelab-restic-check.service host/homelab-restic-check.timer host/homelab-music-import.service host/homelab-music-import.timer 'host/notify@.service' /etc/systemd/system/
+# Refuse Docker start when shared virtiofs mounts are missing: containers would
+# otherwise initialise empty root-disk dirs and write into them.
+install -d -m 0755 /etc/systemd/system/docker.service.d
+printf '[Unit]\nRequiresMountsFor=/mnt/data /mnt/pool /mnt/fast\n' > /etc/systemd/system/docker.service.d/homelab.conf
 # LAN keeps password SSH (no key needed on the home network); everywhere else
 # stays key-only, root never logs in directly.
 printf 'PasswordAuthentication no\nPermitRootLogin no\nMatch Address 192.168.1.0/24\n    PasswordAuthentication yes\n' > /etc/ssh/sshd_config.d/homelab.conf
-printf 'Unattended-Upgrade::Automatic-Reboot "true";\nUnattended-Upgrade::Automatic-Reboot-Time "04:30";\n' > /etc/apt/apt.conf.d/51homelab
+printf 'Unattended-Upgrade::Automatic-Reboot "true";\nUnattended-Upgrade::Automatic-Reboot-Time "02:30";\n' > /etc/apt/apt.conf.d/51homelab
 ensure_virtiofs() {
   tag=$1
   target=$2
@@ -86,50 +99,10 @@ ufw delete deny in on wg0 to any port 9090 2>/dev/null || true
 ufw insert 1 deny in on wg0 to any port 9090
 ufw delete allow from 172.16.0.0/12 to any port 9090 proto tcp 2>/dev/null || true
 ufw allow from 172.18.0.0/16 to any port 9090 proto tcp
-# Beszel agent (host netns :45876): hub connects over its compose bridge.
-# Docker assigns bridge subnets dynamically, so keep the /12 source (found
-# 2026-10-30: pinning one bridge killed monitoring on recreation).
-ufw allow from 172.16.0.0/12 to any port 45876 proto tcp
-ufw allow in on wg0 && ufw allow in on tailscale0 && ufw --force enable
-# DOCKER-USER: UFW never sees Docker-published ports (DOCKER chain jumps
-# before ufw-user-input). Neko's browser (comms_default, currently
-# 172.19.0.0/16) reaches every 10.44.0.2 published admin port + Cockpit
-# without this. Idempotent: flush our marker comment, re-add.
-# NOTE: comms_default is NOT pinned (ephemeral) — match by interface
-# wildcard instead: every br-* EXCEPT edge's gets the drop. Edge bridge
-# name resolves at runtime via docker network inspect.
-if command -v docker >/dev/null 2>&1 && command -v iptables >/dev/null 2>&1; then
-  iptables -S DOCKER-USER 2>/dev/null | grep -q 'homelab-neko-block' && \
-    while iptables -S DOCKER-USER 2>/dev/null | grep -q 'homelab-neko-block'; do
-      rule=$(iptables -S DOCKER-USER 2>/dev/null | grep 'homelab-neko-block' | head -1 | sed 's/^-A/-D/')
-      # shellcheck disable=SC2086
-      iptables $rule 2>/dev/null || break
-    done
-  edge_br=$(docker network inspect edge_default --format '{{.Id}}' 2>/dev/null | cut -c1-12 | sed 's/^/br-/')
-  if [ -z "$edge_br" ]; then echo "edge_default missing, skipping DOCKER-USER" >&2; else
-  # shellcheck disable=SC2010
-  for br in $(ls /sys/class/net/ | grep '^br-'); do
-    [ "$br" = "$edge_br" ] && continue
-    # Pre-DNAT host IPs: blocks direct host services (Cockpit :9090
-    # via 172.17.0.1, beszel-agent, LAN, tailnet).
-    for dst in 10.44.0.2 172.17.0.1 192.168.1.0/24 100.64.0.0/10; do
-      iptables -I DOCKER-USER -i "$br" -d "$dst" -m comment --comment homelab-neko-block -j DROP 2>/dev/null || true
-    done
-    # Post-DNAT cross-bridge: DNAT rewrites dst before filter, so the
-    # rule above misses published-port traffic. Block container→other-
-    # bridge instead. Safe: all cross-service refs are same-stack DNS
-    # (gotenberg/tika/navidrome/redis) or edge→published-port, and edge
-    # is exempt. (Proven 2026-11-03: pre-DNAT-only left :5030 open.)
-    for ob in $(ls /sys/class/net/ | grep '^br-'); do
-      [ "$ob" = "$br" ] && continue
-      [ "$ob" = "$edge_br" ] && continue
-      iptables -I DOCKER-USER -i "$br" -o "$ob" -m comment --comment homelab-neko-block -j DROP 2>/dev/null || true
-    done
-  done
-  fi
-  # Persist across reboot (iptables-restore service reads this on chill-01).
-  mkdir -p /etc/iptables && iptables-save > /etc/iptables/rules.v4 2>/dev/null || true
-fi
+ufw allow in on wg0 from 10.44.0.1 && ufw allow in on tailscale0 && ufw --force enable
+# DOCKER-USER isolation is installed by homelab-firewall-neko.service below.
+# The unit re-runs after Docker and its interface wildcards survive bridge
+# recreation; the legacy per-bridge loop is gone.
 # LAN-only media playback (e.g. Jellyfin 8096 bound to the LAN IP in compose,
 # never 0.0.0.0). Scoped to the home subnet; nothing internet-facing changes.
 ufw allow in on eth0 from 192.168.1.0/24 to any port 8096 2>/dev/null || true
@@ -141,12 +114,10 @@ else
   echo "daemon.json unchanged, skipping docker restart"
 fi
 systemctl reload ssh
-systemctl enable --now qemu-guest-agent tailscaled cockpit.socket homelab-backup.timer homelab-backup-watchdog.timer homelab-public-check.timer homelab-docker-prune.timer
-# Beszel agent (host netns, :45876): hub connects via 172.17.0.1, so the
-# agent must LISTEN there (not 127.0.0.1) and UFW must allow the
-# observability bridge. Never positional `ufw delete N` (audit CHILL-5).
-ufw delete allow 45876/tcp 2>/dev/null || true
-ufw allow from 172.20.0.0/16 to 172.17.0.1 port 45876 proto tcp 2>/dev/null || true
+systemctl enable --now qemu-guest-agent tailscaled cockpit.socket homelab-backup.timer homelab-backup-watchdog.timer homelab-public-check.timer homelab-docker-prune.timer homelab-metrics.timer homelab-backup-stats.timer homelab-restic-check.timer homelab-music-import.timer homelab-firewall-neko.service
+# enable --now is a no-op for an already-active oneshot: restart re-applies
+# the current wildcard rules after the script or bridges changed.
+systemctl restart homelab-firewall-neko.service
 # wg0 is the static VPS<->chill-01 tunnel. Keep /etc/wireguard/wg0.conf at
 # 0600, then: systemctl enable --now wg-quick@wg0
 # tailscaled is installed and running but unauthenticated: join the tailnet once,

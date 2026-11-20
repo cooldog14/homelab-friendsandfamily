@@ -2,6 +2,41 @@
 
 ## next (updated 2026-10-21)
 
+### Music pipeline (2026-11-20)
+- ROOT CAUSE: Octo-Fiesta fills missing album tracks into
+  `/mnt/data/media/downloads/octo-fiesta`; the old importer queued the
+  partial folder as a new release. wrtag needs a full track match (Zara
+  score 80, Boris 43) -> `needs-input`; 503s -> `error` and never retried.
+  NOT the user's tags. Do NOT `confirm=true` partials: tested on a copy,
+  `wrtag move -yes` overwrote track 1 with another recording and deleted
+  an unmatched track.
+- DONE P0: `host/homelab-music-import` (merge-aware),
+  `homelab-wrtag-import`, `homelab-music-dedupe`, units added;
+  `bootstrap.sh` installs scripts + `python3-mutagen` + enables the timer;
+  `make check` runs the self-checks. Live Octo is `DownloadMode: Album`
+  with downloads on `/mnt/data/media/downloads/octo-fiesta` (2026-11-20).
+- DONE P1: gap-fill merge by track no/title (never overwrite), lyrics/
+  sidecars follow the track; hold when files < TRACKTOTAL; complete new
+  albums queue; 5xx errors retry after 6h (max 3); stale jobs deleted;
+  Navidrome scan triggered. Verified 2026-11-20: Zara 1->3 tracks (track 1
+  hash unchanged), 18 Carat +Iced, Boris held 1/13, wrtag jobs 0.
+- P2 IN PROGRESS: dedupe `_to-review` (117G, 1,677 timestamped duplicates
+  = 89.5G). Dry-run is running; delete only after the report is reviewed.
+  Do not bulk-queue the graveyard.
+- P3 import: 309 tagged `messy/Bandcamp` albums (48G) + old top-level
+  `downloads` via `homelab-wrtag-import` in batches; wrtag moves sources
+  out of `/music`, so no Navidrome duplicates. Keep `dumpsterfire` out.
+- NAVIDROME duplicate libraries: "Music Library" `/music` overlaps
+  "Propre" `/music/clean`, "Bandcamp" `/music/messy/Bandcamp`, and
+  "dumpsterfire" `/music/messy/dumpsterfire`; every file is indexed
+  twice. Decide one root before P3.
+- DRIFT: live `/opt/stacks/media/docker-compose.yml` has newer images,
+  `homelab-edge`, security opts, and no admin ports vs git. Do not run a
+  full `make deploy` until reconciled; the music scripts/units and the
+  live compose edit were installed directly.
+- Verify: `make check`, importer `--dry-run`, hash/size unchanged,
+  Navidrome full album, `needs_review` drops, `du` after P2.
+
 ### P0 — access, secrets, and recovery
 
 - DISK SWAP phase 1 (week of 2026-10-26, PLANNED): pull sdc (ata-3,

@@ -14,7 +14,7 @@ incidents in `RUNBOOK.md`.
 - VM 101 `chill-01` (running): 4 vCPU, 16G RAM, 80G `local-lvm` disk
   (`scsi0`, `virtio-scsi-single`, `iothread=1`),
   `hostpci0 00:02.0` Intel iGPU passthrough (UHD 630, vfio-pci).
-  Runs all Docker Compose apps (~37 containers). IP LAN `192.168.1.200`,
+  Runs all Docker Compose apps (~44 containers). IP LAN `192.168.1.200`,
   WG `10.44.0.2`, Tailscale `100.92.173.71`.
 - VM 103 `debian-01` (running, 16G+64G `scsi` disks). VM 102 `alpine-01` +
   LXC 200 `friend` destroyed 2026-09-30 (final vzdumps
@@ -75,43 +75,61 @@ guests, snapshot, zstd, Sun 03:30, keep-last 8, writes
 `/mnt/vault/dump`.
 ## app stacks (all on chill-01, `/opt/stacks`, `make deploy` ships git)
 
-- `apps`: Filebrowser Quantum (`:8085`), family (`:8086`,
-  public `files.malice.biz`), upload drop (`:8087`,
-  public `upload.malice.biz`).
+- `apps`: Filebrowser Quantum (private `filebrowser:80` on the shared
+  `homelab-edge` network), family (`:8086`, public `files.malice.biz`),
+  upload drop (`:8087`, public `upload.malice.biz`).
 - `photos`: Immich (`:2283`, public + private); uploads land on mirror.
-- `docs`: Paperless (`:8092`), Stirling (`:8091`, private only),
-  Kavita (`:8094`), Gotenberg, Tika.
-- `comms`: Mumble (`:64738/tcp+udp`), Neko (`:8097` + `:52000`),
-  Screego (`:5050`, `network_mode: host` — documented exception).
+- `docs`: Paperless (`:8092`), Stirling (`stirling:8080` on
+  `homelab-edge`, private only), Kavita (`:8094`), Gotenberg, Tika.
+- `comms`: Mumble (`:64738/tcp+udp`, ACME cert), Neko (`:8097` +
+  `:52000`), Screego (`:5050`, `network_mode: host` — documented exception).
 - `media`: Jellyfin (`:8096` WG + LAN bind for TVs),
   qBittorrent/Prowlarr/FlareSolverr/slskd behind gluetun (egress via
-  VPS `wg0`, inbound `6881`/`50300` DNAT to `10.30.0.4`),
-  Radarr/Sonarr/Bazarr/Jellyseerr, Navidrome (`:4533` WG),
-  Feishin/player (`:9180`), Octo-fiesta (`:5274`), Suwayomi (`:4567`,
-  public `mg.malice.biz` + private), wrtag (`:7373`). Jellyfin
-  `/cache` -> `/mnt/fast/jellyfin-cache`;
-  `/pool/movies|tv` ro. GPU `renderD128` present, QSV->VAAPI flip open.
-  slskd (`:5030`) and wrtag (`:7373`) web UIs run with authentication
-  **disabled on purpose**: they are reachable only through the private
-  `*.h.malice.biz` Caddy over Tailscale (`slskd.h` / `wrtag.h`), never
-  public and never from the VPS tunnel. The tailnet is the auth boundary.
-- `observability`: Gotify (`:8070`, private only), Beszel (`:8090`) +
-  beszel-agent (`network_mode: host` — documented
-  exception for host/container metrics; UFW still gates inbound).
+  VPS `wg0`, inbound `6881`/`50300` DNAT to `10.30.0.4`; gluetun
+  publishes only `172.17.0.1:8701/9696/5030`),
+  Radarr/Sonarr/Bazarr (`homelab-edge` aliases), Jellyseerr (`:5055`),
+  Navidrome (`:4533`), Feishin/player (`:9180`), Octo-fiesta (`:5274`),
+  Suwayomi (`:4567`, public `mg.malice.biz` + private), wrtag
+  (`wrtag:7373` on `homelab-edge`). Jellyfin `/cache` ->
+  `/mnt/fast/jellyfin-cache`; `/pool/movies|tv` ro. GPU `renderD128`
+  present, QSV->VAAPI flip open.
+  slskd web auth is enabled (`SLSKD_USERNAME`/`SLSKD_PASSWORD`) and
+  `SLSKD_WRTAG_API_KEY` feeds the completion hook. wrtag UI auth is
+  **disabled on purpose** (Tailscale/private Caddy is the boundary);
+  its `/op/` API still requires `WRTAG_WEB_API_KEY`. Both are reachable
+  only through `*.h.malice.biz` (`slskd.h` / `wrtag.h`), never public
+  and never from the VPS tunnel.
+  Octo-Fiesta stages to `/mnt/data/media/downloads/octo-fiesta`;
+  `homelab-music-import` merges/queues daily at 06:15,
+  `homelab-wrtag-import` queues reviewed directories, and
+  `homelab-music-dedupe` hash-dedupes the review tree.
+- `games`: Minecraft Paper 26.2 (`:25565/tcp`, public `mc.malice.biz` via
+  VPS DNAT).
+- `observability`: Gotify (`gotify:80` on `homelab-edge`), Prometheus
+  (`127.0.0.1:9091`), Alertmanager (`127.0.0.1:9093`) -> Gotify bridge,
+  Grafana (`grafana:3000` on `homelab-edge`, `grafana.h`), dashboard
+  (`dashboard:8080`, `home.h`), node-exporter, cAdvisor
+  (privileged, documented), blackbox. No Beszel.
 - Host admin: Cockpit (`cockpit.h.malice.biz` / `:9090`, includes web
   terminal) is Tailscale/private Caddy only; no public route and blocked
   from the VPS WireGuard tunnel.
 - `edge`: private Caddy (`*.h.malice.biz`, DNS-01 wildcard, Tailscale
-  bind). Exact-host matchers; never duplicate a public name.
+  bind) joins the external `homelab-edge` network and proxies by service
+  alias. Exact-host matchers; never duplicate a public name.
 
 ## public edge (VPS, git-owned `vps/sites/*.caddy`)
 
 - `chill.caddy`: photos, files, paperless, kavita, neko, screego.
 - `media.caddy`: jellyfin, requests, player, fiesta, upload, nvdr, mg.
   All backends `reverse_proxy 10.44.0.2:<port>`.
-- nftables NAT: Mumble `64738`, Neko `52000`, Screego `3478` +
-  `52100-52200`, and Minecraft `25565` are forwarded to `10.44.0.2`.
-  CrowdSec blacklist active.
+- Caddy forces `h1 h2` (QUIC/HTTP3 is unreliable through Tailscale
+  DERP) and filters `p/t/s/api_key/token` plus Emby auth headers before
+  logging.
+- nftables NAT (`vps/nftables.conf`): Mumble `64738`, Neko `52000`,
+  Screego `3478` + `52100-52200`, and Minecraft `25565` -> `10.44.0.2`;
+  P2P `6881`/`50300` -> `10.30.0.4`. The effective input/forward policy
+  is `vps/nftables-firewall.conf` (atomic `destroy table inet firewall`;
+  never flush the ruleset). CrowdSec blacklist active.
 - If public-check goes red, compare git-owned `vps/sites/*.caddy`
   against VPS live config before changing apps.
 
@@ -119,20 +137,24 @@ guests, snapshot, zstd, Sun 03:30, keep-last 8, writes
 
 - Nightly `homelab-backup` (restic offsite + local
   `/mnt/backup/restic`): `/opt`, `/mnt/fast/dumps`, `/mnt/data`,
-  `/etc`, `/root/.ssh`. Excludes downloads, movies, TV, and raw music
-  staging. Dumps fresh for immich/paperless/gotify/kavita/beszel.
-- `homelab-backup-watchdog` (48h), `homelab-public-check`, Gotify, and
-  Beszel are the alert path. Beszel has one rule: `Disk` above 85% for
-  5 minutes (highest of all filesystems) delivered to the Gotify app
-  `beszel` via webhook `gotify://gotify:80/...`; app link is
-  `https://beszel.h.malice.biz`. The agent runs `network_mode: host` on
-  `:45876`, so UFW must allow `45876` from `172.16.0.0/12` -- a rule
-  pinned to one docker bridge silently kills monitoring when that
-  network is recreated (happened 2026-10-23, 7 days blind). The public
-  check runs every 15 minutes; `notify@.service` logs delivery failures
-  to the journal instead of failing silently when `ALERT_URL` is unset.
-  Weekly Docker prune keeps images of stopped containers (`prune -f`,
-  no `-a`). Verify the live timers after host deploys.
+  `/etc`, `/root/.ssh`. Excludes re-downloadable media, DB internals
+  that have consistent dumps, Suwayomi state, and Prometheus TSDB.
+  Dumps fresh for immich/paperless, all live SQLite DBs (Filebrowser,
+  Kavita, Mumble, Navidrome, Prowlarr/Radarr/Sonarr/Bazarr/Jellyseerr,
+  slskd, wrtag, Jellyfin, Gotify, Grafana) and copies the Filebrowser
+  bbolt files. Minecraft saves are flushed, Suwayomi is paused for an
+  atomic tar, then everything is resumed. Retention is the latest three
+  snapshots with the exact path set (`homelab-restic-retention`).
+- Alert path: Prometheus rules -> Alertmanager -> Gotify bridge; Gotify
+  `notify@.service` for host timers. `homelab-backup-watchdog` (48h),
+  `homelab-public-check` (15 min, includes the retired-host negative
+  check), `homelab-backup-stats` (6h), `homelab-metrics` (5 min
+  textfile), `homelab-restic-check` (weekly 5% read-data), and
+  `homelab-firewall-neko` (DOCKER-USER isolation, wildcard rules) are
+  the checks. `notify@.service` logs delivery failures to the journal
+  instead of failing silently when `ALERT_URL` is unset. Weekly Docker
+  prune keeps images of stopped containers (`prune -f`, no `-a`).
+  Verify the live timers after host deploys.
 
 - `malice-restic-backup` (git-owned `host/malice-restic-backup*`,
   nightly 04:45 → Hetzner S3, retention + `restic check`) covers the

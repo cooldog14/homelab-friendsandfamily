@@ -36,12 +36,19 @@ touch /var/log/caddy/caddy.log /var/log/caddy/access.log
 chown caddy:caddy /var/log/caddy/caddy.log /var/log/caddy/access.log
 chmod 600 /var/log/caddy/caddy.log /var/log/caddy/access.log
 
-# homelab_nat is its own table: apply without touching /etc/nftables.conf
-# (which carries provider/local rules). Persist via include once.
+# Both static tables are their own files: apply without flushing
+# /etc/nftables.conf (which carries provider/local and CrowdSec rules).
+# Persist via includes once.
 mkdir -p /etc/nftables.d
 install -m 644 nftables.conf /etc/nftables.d/homelab_nat.conf
+install -m 644 nftables-firewall.conf /etc/nftables.d/homelab_firewall.conf
 grep -q 'nftables.d/homelab_nat.conf' /etc/nftables.conf \
   || echo 'include "/etc/nftables.d/homelab_nat.conf"' >> /etc/nftables.conf
+grep -q 'nftables.d/homelab_firewall.conf' /etc/nftables.conf \
+  || echo 'include "/etc/nftables.d/homelab_firewall.conf"' >> /etc/nftables.conf
+
+install -m 755 homelab-traffic-report /usr/local/bin/homelab-traffic-report
+install -m 644 homelab-traffic-report.service homelab-traffic-report.timer /etc/systemd/system/
 
 # BBR survives policer/shaper loss (e.g. 30 Mbit/s client caps) far better
 # than cubic, which collapses to cwnd 2-3 on loss. qdisc fq is BBR's pair.
@@ -54,6 +61,8 @@ sysctl --system > /dev/null
 systemctl daemon-reload
 systemctl enable --now wg-quick@chill0 nftables
 nft -f /etc/nftables.d/homelab_nat.conf
+nft -f /etc/nftables.d/homelab_firewall.conf
+# The traffic-report timer is installed but stays disabled (live state).
 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 systemctl enable --now caddy
 systemctl reload caddy

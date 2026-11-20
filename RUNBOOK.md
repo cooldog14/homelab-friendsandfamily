@@ -873,3 +873,27 @@ Do not test by deleting data.
   `trustProxyHeaders` for Filebrowser 2.x behind Caddy (unverified);
   Jellyfin full rescan check; move admin ports off 10.44.0.2; Immich
   PG 14 EOL 2026-11-12 (plan dump+restore).
+
+## maintenance 2026-11-20: music pipeline stops re-importing partial albums
+
+- Change: Octo-Fiesta runs `Subsonic__DownloadMode: Album` and downloads
+  into `/mnt/data/media/downloads/octo-fiesta` (staging, never `clean`).
+- Change: `homelab-music-import` merges missing tracks into an existing
+  `clean/<artist>/(<year>) <album>` by track number/title (never overwrites,
+  quarantines exact duplicates under staging `.duplicates`, moves `.lrc`
+  and album sidecars), holds incomplete new albums until `TRACKTOTAL`,
+  queues only complete albums, retries 5xx after 6h (max 3), deletes stale
+  wrtag jobs, and triggers a Navidrome scan. Scripts/units are git-owned
+  and installed by `bootstrap.sh`; `python3-mutagen` is the new host dep.
+- Verified: Zara `Midnight Sun` 1->3 tracks with track 1 sha256 unchanged;
+  18 Carat +Iced; Boris 2023 reissue held 1/13; wrtag jobs 0; status JSON
+  `needs_review=0`. `wrtag move -yes` on a partial copy overwrote track 1
+  and deleted an unmatched file: NEVER force-confirm a partial album.
+- Found: Navidrome has four overlapping libraries (`/music`, `/music/clean`,
+  `/music/messy/Bandcamp`, `/music/messy/dumpsterfire`), so every file in
+  the subfolders is indexed twice. Decide one root before bulk import.
+- Found: live `/opt/stacks/media/docker-compose.yml` is ahead of git (newer
+  images, `homelab-edge`, security opts). Do not run a full `make deploy`
+  until it is reconciled.
+- `_to-review` dedupe: 117G tree, 1,677 timestamped duplicate files
+  (~89.5G); dry-run first, then `homelab-music-dedupe --apply`.

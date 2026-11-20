@@ -1,0 +1,805 @@
+#!/usr/bin/env python3
+"""Sort staged Octo-Fiesta music into the wrtag library.
+
+Gap-fill downloads are merged straight into the album they belong to: Octo
+downloads only the tracks Navidrome cannot resolve, so a staged folder is
+often a partial album, not a new release. Complete new albums go through
+wrtag; incomplete ones stay staged. Active wrtag jobs are cleared when their
+source was merged or is intentionally held.
+
+The daily timer runs this after downloads have settled and publishes
+music-review.json for the home dashboard.
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import errno
+import json
+import os
+import re
+import shutil
+import sqlite3
+import subprocess
+import sys
+import time
+import unicodedata
+import urllib.error
+import urllib.parse
+import urllib.request
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from pathlib import Path
+
+try:
+    import mutagen
+except ImportError:  # bootstrap installs python3-mutagen; filename fallback still works
+    mutagen = None
+
+STAGING = Path("/mnt/data/media/downloads/octo-fiesta")
+CLEAN = Path("/mnt/data/media/music/clean")
+BACKLOG = Path("/mnt/data/media/downloads/_to-review")
+QUARANTINE = STAGING / ".duplicates"
+WRTAG_DB = Path("/opt/stacks/media/state/wrtag/wrtag.db")
+STATUS_FILE = Path("/opt/stacks/observability/state/music-review.json")
+ENV_FILE = Path("/opt/stacks/media/.env")
+WRTAG_MOVE_URL = "https://wrtag.h.malice.biz/op/move"
+WRTAG_JOB_URL = "https://wrtag.h.malice.biz"
+NAVIDROME_URL = "http://10.44.0.2:4533"
+AUDIO_EXTS = {
+    ".aif",
+    ".aiff",
+    ".ape",
+    ".flac",
+    ".m4a",
+    ".mp3",
+    ".ogg",
+    ".opus",
+    ".wav",
+    ".wv",
+}
+WAIT_SECONDS = 900
+POLL_SECONDS = 10
+RETRY_AFTER = 6 * 3600
+MAX_ERROR_JOBS = 3
+
+YEAR_PREFIX = re.compile(r"^\((\d{4})\)\s*(.+)$")
+YEAR_SUFFIX = re.compile(r"^(.+?)\s*\((\d{4})\)$")
+WRTAG_NAME = re.compile(r"^(?:d(\d+)\s+)?(\d+)\.(\d+)\s+(.+)$")
+DASH_NAME = re.compile(r"^(?:d(\d+)\s+)?(\d+)\s*-\s*(.+)$")
+SIMPLE_NAME = re.compile(r"^(?:d(\d+)\s+)?(\d+)[.\s]+(.+)$")
+
+
+@dataclass
+class Album:
+    path: Path
+    artist: str
+    title: str
+    year: int | None
+    files: list[Path]
+    total: int | None
+    complete: bool
+    dest: Path | None = None
+    merged: int = 0
+    duplicates: int = 0
+    conflicts: list[str] = field(default_factory=list)
+
+    @property
+    def kind(self) -> str:
+        if self.dest is not None:
+            return "merge"
+        return "new" if self.complete else "partial"
+
+
+def iso(ts: float | None = None) -> str:
+    return datetime.fromtimestamp(ts or time.time(), tz=timezone.utc).isoformat()
+
+
+def parse_db_time(value: str | None) -> float | None:
+    if not value:
+        return None
+    text = value.strip()
+    if text.endswith("Z"):
+        text = text[:-1] + "+00:00"
+    text = re.sub(r"(\.\d{6})\d+", r"\1", text)
+    try:
+        return datetime.fromisoformat(text).timestamp()
+    except ValueError:
+        return None
+
+
+def normalize(value: str) -> str:
+    value = unicodedata.normalize("NFKD", value).encode("ascii", "ignore").decode()
+    value = re.sub(r"[^a-z0-9]+", " ", value.lower())
+    return " ".join(value.split())
+
+
+def parse_album_dir(name: str) -> tuple[int | None, str]:
+    match = YEAR_PREFIX.match(name)
+    if match:
+        return int(match.group(1)), match.group(2).strip()
+    match = YEAR_SUFFIX.match(name)
+    if match:
+        return int(match.group(2)), match.group(1).strip()
+    return None, name.strip()
+
+
+def tag_value(tags, key: str) -> str:
+    value = tags.get(key)
+    if not value:
+        return ""
+    if isinstance(value, (list, tuple)):
+        value = value[0]
+    return str(value)
+
+
+def filename_track(name: str) -> tuple[int, int, str, int | None]:
+    stem = Path(name).stem
+    match = WRTAG_NAME.match(stem)
+    if match:
+        disc = int(match.group(1) or 1)
+        return disc, int(match.group(2)), match.group(4).strip(), int(match.group(3))
+    match = DASH_NAME.match(stem)
+    if match:
+        disc = int(match.group(1) or 1)
+        return disc, int(match.group(2)), match.group(3).strip(), None
+    match = SIMPLE_NAME.match(stem)
+    if match:
+        disc = int(match.group(1) or 1)
+        return disc, int(match.group(2)), match.group(3).strip(), None
+    return 1, 0, stem, None
+
+
+def track_info(path: Path) -> tuple[int, int, str, int | None]:
+    disc, track, title, total = 1, 0, "", None
+    if mutagen is not None:
+        try:
+            audio = mutagen.File(path, easy=True)
+            tags = (audio.tags if audio else None) or {}
+            title = tag_value(tags, "title")
+            disc_text = tag_value(tags, "discnumber")
+            track_text = tag_value(tags, "tracknumber")
+            total_text = tag_value(tags, "tracktotal") or tag_value(tags, "totaltracks")
+            if disc_text.split("/")[0].isdigit():
+                disc = int(disc_text.split("/")[0])
+            if "/" in track_text:
+                first, last = track_text.split("/", 1)
+                if first.isdigit():
+                    track = int(first)
+                if last.isdigit() and not total_text:
+                    total_text = last
+            elif track_text.isdigit():
+                track = int(track_text)
+            if total_text.isdigit():
+                total = int(total_text)
+        except Exception:  # noqa: BLE001 - unreadable tags fall back to the filename
+            pass
+    if not track or not title:
+        fallback = filename_track(path.name)
+        disc = disc if disc else fallback[0]
+        track = track or fallback[1]
+        title = title or fallback[2]
+        total = total or fallback[3]
+    if not title:
+        title = path.stem
+    return disc, track, title, total
+
+
+def filename_style(name: str) -> str | None:
+    stem = Path(name).stem
+    if WRTAG_NAME.match(stem):
+        return "wrtag"
+    if DASH_NAME.match(stem):
+        return "dash"
+    if SIMPLE_NAME.match(stem):
+        return "simple"
+    return None
+
+
+def safe_title(title: str) -> str:
+    title = re.sub(r"[\\/]", "_", title).strip().strip(".")
+    return title or "Unknown"
+
+
+def dest_name(style: str, disc: int, track: int, total: int | None, title: str, ext: str) -> str:
+    prefix = f"d{disc:02d} " if disc > 1 else ""
+    title = safe_title(title)
+    if style == "wrtag" and total:
+        return f"{prefix}{track:02d}.{total:02d} {title}{ext}"
+    if style == "simple":
+        return f"{prefix}{track:02d} {title}{ext}"
+    return f"{prefix}{track:02d} - {title}{ext}"
+
+
+def album_files(path: Path) -> list[Path]:
+    try:
+        return sorted(
+            entry
+            for entry in path.iterdir()
+            if entry.is_file() and entry.suffix.lower() in AUDIO_EXTS
+        )
+    except OSError:
+        return []
+
+
+def newest_mtime(path: Path) -> float | None:
+    newest = None
+    for root, _, files in os.walk(path):
+        for name in files:
+            try:
+                stamp = (Path(root) / name).stat().st_mtime
+            except OSError:
+                continue
+            newest = stamp if newest is None else max(newest, stamp)
+    return newest
+
+
+def completeness(files: list[Path]) -> tuple[int | None, bool]:
+    totals: dict[int, int] = {}
+    for path in files:
+        disc, _, _, total = track_info(path)
+        if total:
+            totals[disc] = max(totals.get(disc, 0), total)
+    expected = sum(totals.values()) if totals else None
+    return expected, expected is None or len(files) >= expected
+
+
+def find_artist_dir(artist: str) -> Path | None:
+    direct = CLEAN / artist
+    if direct.is_dir():
+        return direct
+    target = normalize(artist)
+    if not CLEAN.is_dir():
+        return None
+    for child in CLEAN.iterdir():
+        if child.is_dir() and normalize(child.name) == target:
+            return child
+    return None
+
+
+def find_clean_album(artist: str, title: str, year: int | None) -> Path | None:
+    if not artist or not title:
+        return None
+    artist_dir = find_artist_dir(artist)
+    if artist_dir is None:
+        return None
+    exact = artist_dir / (f"({year}) {title}" if year is not None else title)
+    if exact.is_dir():
+        return exact
+    target = normalize(title)
+    matches: list[Path] = []
+    for child in artist_dir.iterdir():
+        if not child.is_dir():
+            continue
+        child_year, child_title = parse_album_dir(child.name)
+        if normalize(child_title) != target:
+            continue
+        if year is not None and child_year is not None and child_year != year:
+            continue
+        matches.append(child)
+    return matches[0] if len(matches) == 1 else None
+
+
+def make_album(path: Path, artist: str) -> Album | None:
+    files = album_files(path)
+    if not files:
+        return None
+    year, title = parse_album_dir(path.name)
+    total, complete = completeness(files)
+    dest = find_clean_album(artist, title, year) if artist else None
+    return Album(path, artist, title, year, files, total, complete, dest)
+
+
+def staged_albums() -> list[Album]:
+    if not STAGING.is_dir():
+        return []
+    albums: list[Album] = []
+    for artist_dir in sorted(STAGING.iterdir()):
+        if (
+            not artist_dir.is_dir()
+            or artist_dir.name.startswith(".")
+            or artist_dir.name == "playlists"
+        ):
+            continue
+        for child in sorted(artist_dir.iterdir()):
+            if child.is_dir() and album_files(child):
+                album = make_album(child, artist_dir.name)
+                if album is not None:
+                    albums.append(album)
+        if not any(child.is_dir() and album_files(child) for child in artist_dir.iterdir()):
+            album = make_album(artist_dir, "")
+            if album is not None:
+                albums.append(album)
+    return albums
+
+
+def existing_index(path: Path) -> tuple[dict[tuple[int, int], tuple[Path, str]], str]:
+    index: dict[tuple[int, int], tuple[Path, str]] = {}
+    styles: dict[str, int] = {}
+    for entry in album_files(path):
+        disc, track, title, _ = track_info(entry)
+        if track:
+            index.setdefault((disc, track), (entry, title))
+        style = filename_style(entry.name)
+        if style:
+            styles[style] = styles.get(style, 0) + 1
+    style = max(styles, key=styles.get) if styles else "dash"
+    return index, style
+
+
+def quarantine(source: Path, album: Album) -> None:
+    target = QUARANTINE / (album.artist or "unknown") / album.path.name / source.name
+    counter = 1
+    while target.exists():
+        target = target.with_name(f"{source.stem}.{counter}{source.suffix}")
+        counter += 1
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.move(str(source), str(target))
+
+
+def merge(album: Album) -> None:
+    assert album.dest is not None
+    index, style = existing_index(album.dest)
+    for source in list(album.files):
+        disc, track, title, total = track_info(source)
+        if not track or not title:
+            album.conflicts.append(f"{source.name}: no track/title")
+            continue
+        key = (disc, track)
+        existing = index.get(key)
+        if existing is not None:
+            if normalize(existing[1]) == normalize(title):
+                quarantine(source, album)
+                album.duplicates += 1
+            else:
+                album.conflicts.append(
+                    f"{source.name}: track {track} is {existing[1]!r}, not {title!r}"
+                )
+            continue
+        target = album.dest / dest_name(style, disc, track, total, title, source.suffix.lower())
+        if target.exists():
+            album.conflicts.append(f"{source.name}: {target.name} already exists")
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            os.replace(source, target)
+        except OSError as exc:
+            if exc.errno != errno.EXDEV:
+                raise
+            shutil.move(str(source), str(target))
+        index[key] = (target, title)
+        album.merged += 1
+        sidecar = source.with_suffix(".lrc")
+        side_target = target.with_suffix(".lrc")
+        if sidecar.exists() and not side_target.exists():
+            shutil.move(str(sidecar), str(side_target))
+    for name in ("cover.jpg", "cover.png", "folder.jpg", "folder.png"):
+        sidecar = album.path / name
+        side_target = album.dest / name
+        if sidecar.exists() and not side_target.exists():
+            shutil.move(str(sidecar), str(side_target))
+    for pattern in ("*.cue", "*.log"):
+        for sidecar in album.path.glob(pattern):
+            side_target = album.dest / sidecar.name
+            if not side_target.exists():
+                shutil.move(str(sidecar), str(side_target))
+    try:
+        album.path.rmdir()
+    except OSError:
+        pass
+    try:
+        album.path.parent.rmdir()
+    except OSError:
+        pass
+
+
+def backlog_count() -> int:
+    if not BACKLOG.is_dir():
+        return 0
+    return sum(1 for entry in BACKLOG.iterdir() if entry.is_dir())
+
+
+def read_env() -> dict[str, str]:
+    values: dict[str, str] = {}
+    try:
+        lines = ENV_FILE.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return values
+    for line in lines:
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        values[key.strip()] = value.strip().strip('"').strip("'")
+    return values
+
+
+def read_api_key() -> str:
+    key = read_env().get("WRTAG_WEB_API_KEY", "")
+    if key:
+        return key
+    try:
+        output = subprocess.run(
+            [
+                "docker",
+                "inspect",
+                "media-wrtag-1",
+                "--format",
+                "{{range .Config.Env}}{{println .}}{{end}}",
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout
+    except (OSError, subprocess.CalledProcessError) as exc:
+        raise RuntimeError("cannot read WRTAG_WEB_API_KEY") from exc
+    for line in output.splitlines():
+        if line.startswith("WRTAG_WEB_API_KEY="):
+            return line.split("=", 1)[1].strip()
+    raise RuntimeError("WRTAG_WEB_API_KEY not found")
+
+
+def open_jobs() -> sqlite3.Connection:
+    return sqlite3.connect(f"file:{WRTAG_DB}?mode=ro", uri=True, timeout=10)
+
+
+def latest_job(con: sqlite3.Connection, path: Path) -> tuple[int, str, str] | None:
+    return con.execute(
+        "select id, status, time from jobs where source_path=? order by id desc limit 1",
+        (str(path),),
+    ).fetchone()
+
+
+def error_stats(con: sqlite3.Connection, path: Path) -> tuple[int, float | None]:
+    count, last = con.execute(
+        "select count(*), max(time) from jobs where source_path=? and status='error'",
+        (str(path),),
+    ).fetchone()
+    return int(count), parse_db_time(last)
+
+
+def retry_ready(con: sqlite3.Connection, path: Path, now: float) -> bool:
+    count, last = error_stats(con, path)
+    if count >= MAX_ERROR_JOBS:
+        return False
+    return last is None or now - last >= RETRY_AFTER
+
+
+def should_queue(con: sqlite3.Connection, album: Album, now: float) -> bool:
+    if album.kind != "new":
+        return False
+    job = latest_job(con, album.path)
+    if job is None:
+        return True
+    _, status, _ = job
+    if status == "error":
+        return retry_ready(con, album.path, now)
+    return status not in ("", "in-progress", "needs-input", "done")
+
+
+def auth_header(key: str) -> dict[str, str]:
+    token = base64.b64encode(f":{key}".encode("utf-8")).decode("ascii")
+    return {"Authorization": f"Basic {token}"}
+
+
+def delete_job(job_id: int, key: str) -> bool:
+    request = urllib.request.Request(
+        f"{WRTAG_JOB_URL}/jobs/{job_id}",
+        headers=auth_header(key),
+        method="DELETE",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=15) as response:
+            response.read()
+        return True
+    except (urllib.error.URLError, urllib.error.HTTPError) as exc:
+        print(f"music-import: cannot delete job {job_id}: {exc}", file=sys.stderr)
+        return False
+
+
+def delete_error_jobs(con: sqlite3.Connection, path: Path, key: str) -> int:
+    deleted = 0
+    for (job_id,) in con.execute(
+        "select id from jobs where source_path=? and status='error'", (str(path),)
+    ):
+        deleted += int(delete_job(job_id, key))
+    return deleted
+
+
+def cleanup_jobs(
+    con: sqlite3.Connection, albums: list[Album], key: str
+) -> int:
+    cleared = 0
+    album_paths = {str(album.path) for album in albums}
+    for album in albums:
+        if album.kind == "new":
+            continue
+        for job_id, status in con.execute(
+            "select id, status from jobs where source_path=?", (str(album.path),)
+        ):
+            if status != "in-progress":
+                cleared += int(delete_job(job_id, key))
+    for job_id, status, source in con.execute(
+        "select id, status, source_path from jobs where source_path like ?",
+        (f"{STAGING}/%",),
+    ):
+        if status == "in-progress" or source in album_paths or Path(source).exists():
+            continue
+        cleared += int(delete_job(job_id, key))
+    return cleared
+
+
+def count_statuses(con: sqlite3.Connection) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for status, source in con.execute(
+        "select status, source_path from jobs where source_path like ?",
+        (f"{STAGING}/%",),
+    ):
+        if not Path(source).exists():
+            continue
+        counts[status or "enqueued"] = counts.get(status or "enqueued", 0) + 1
+    return counts
+
+
+def queue(path: Path, key: str) -> None:
+    body = urllib.parse.urlencode({"path": str(path)}).encode("utf-8")
+    headers = auth_header(key)
+    headers["Content-Type"] = "application/x-www-form-urlencoded"
+    request = urllib.request.Request(WRTAG_MOVE_URL, data=body, headers=headers, method="POST")
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            response.read()
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", "replace").strip()
+        raise RuntimeError(f"wrtag HTTP {exc.code}: {detail}") from exc
+
+
+def trigger_scan() -> None:
+    env = read_env()
+    user = env.get("SUBSONIC_ADMIN_USERNAME", "")
+    password = env.get("SUBSONIC_ADMIN_PASSWORD", "")
+    if not user or not password:
+        print("music-import: no Subsonic admin creds; skip library scan", file=sys.stderr)
+        return
+    query = urllib.parse.urlencode(
+        {"u": user, "p": password, "v": "1.16.1", "c": "homelab-music-import", "f": "json"}
+    )
+    try:
+        with urllib.request.urlopen(f"{NAVIDROME_URL}/rest/startScan?{query}", timeout=15) as response:
+            response.read()
+    except (urllib.error.URLError, OSError) as exc:
+        print(f"music-import: Navidrome scan failed: {exc}", file=sys.stderr)
+
+
+def wait_for(con: sqlite3.Connection, paths: list[Path], timeout: int) -> None:
+    deadline = time.monotonic() + timeout
+    pending = list(paths)
+    while pending and time.monotonic() < deadline:
+        pending = [
+            path
+            for path in pending
+            if path.exists()
+            and album_files(path)
+            and (latest_job(con, path) or (0, "", ""))[1] in ("", "in-progress")
+        ]
+        if pending:
+            time.sleep(POLL_SECONDS)
+
+
+def write_status(payload: dict) -> None:
+    STATUS_FILE.parent.mkdir(parents=True, exist_ok=True)
+    temp = STATUS_FILE.with_suffix(".tmp")
+    temp.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    os.replace(temp, STATUS_FILE)
+
+
+def self_check() -> None:
+    assert parse_album_dir("(2025) Midnight Sun") == (2025, "Midnight Sun")
+    assert parse_album_dir("Super Trouper (1980)") == (1980, "Super Trouper")
+    assert filename_track("02 - Blue Moon.flac") == (1, 2, "Blue Moon", None)
+    assert filename_track("01.10 Heavy Friends.flac") == (1, 1, "Heavy Friends", 10)
+    assert filename_style("01 - Midnight Sun.flac") == "dash"
+    assert filename_style("02.12 Makes Me Laugh.flac") == "wrtag"
+    assert dest_name("dash", 1, 2, 10, "Blue Moon", ".flac") == "02 - Blue Moon.flac"
+    assert dest_name("wrtag", 1, 2, 10, "Blue Moon", ".flac") == "02.10 Blue Moon.flac"
+    print("music-import self-check ok")
+
+
+def run(dry_run: bool, no_wait: bool, min_age: int) -> int:
+    started = time.time()
+    key = "" if dry_run else read_api_key()
+    con = open_jobs() if WRTAG_DB.is_file() else None
+    if con is None:
+        raise RuntimeError(f"wrtag database missing: {WRTAG_DB}")
+
+    albums = staged_albums()
+    too_new: list[Album] = []
+    mergeable: list[Album] = []
+    partial: list[Album] = []
+    candidates: list[Album] = []
+    for album in albums:
+        newest = newest_mtime(album.path)
+        if newest is None:
+            continue
+        if started - newest < min_age:
+            too_new.append(album)
+        elif album.kind == "merge":
+            mergeable.append(album)
+        elif album.kind == "partial":
+            partial.append(album)
+        else:
+            candidates.append(album)
+
+    if dry_run:
+        print(
+            json.dumps(
+                {
+                    "staged": len(albums),
+                    "merge": [
+                        {
+                            "path": str(album.path),
+                            "dest": str(album.dest),
+                            "files": len(album.files),
+                            "total": album.total,
+                        }
+                        for album in mergeable
+                    ],
+                    "partial": [
+                        {
+                            "path": str(album.path),
+                            "files": len(album.files),
+                            "total": album.total,
+                        }
+                        for album in partial
+                    ],
+                    "candidates": [str(album.path) for album in candidates],
+                    "too_new": [str(album.path) for album in too_new],
+                },
+                indent=2,
+            )
+        )
+        return 0
+
+    merged = duplicates = conflicts = 0
+    for album in mergeable:
+        merge(album)
+        merged += album.merged
+        duplicates += album.duplicates
+        conflicts += len(album.conflicts)
+        print(
+            f"music-import: merged {album.merged} into {album.dest} "
+            f"(duplicates={album.duplicates} conflicts={len(album.conflicts)})"
+        )
+
+    cleared = cleanup_jobs(con, albums, key)
+
+    queued: list[Album] = []
+    now = time.time()
+    for album in candidates:
+        if not should_queue(con, album, now):
+            continue
+        delete_error_jobs(con, album.path, key)
+        try:
+            queue(album.path, key)
+        except RuntimeError as exc:
+            print(f"music-import: queue failed: {album.path}: {exc}", file=sys.stderr)
+            continue
+        queued.append(album)
+        print(f"music-import: queued: {album.path}")
+
+    if queued and not no_wait:
+        wait_for(con, [album.path for album in queued], WAIT_SECONDS)
+
+    staged_after = [album.path for album in staged_albums()]
+    staged_set = set(staged_after)
+    imported = sum(1 for album in queued if album.path not in staged_set)
+    counts = count_statuses(con)
+    processing = counts.get("enqueued", 0) + counts.get("in-progress", 0)
+    needs_input = counts.get("needs-input", 0)
+    errors = counts.get("error", 0)
+
+    managed: set[str] = set()
+    for (source,) in con.execute(
+        "select source_path from jobs where source_path like ? and status in ('','in-progress','needs-input','error')",
+        (f"{STAGING}/%",),
+    ):
+        if Path(source).exists():
+            managed.add(source)
+    handled = {str(album.path) for album in albums if album.dest is not None or album.kind == "partial"}
+    unmanaged = [
+        path
+        for path in staged_after
+        if str(path) not in managed
+        and str(path) not in handled
+        and path not in {album.path for album in too_new}
+    ]
+
+    needs_review = needs_input + errors + conflicts + len(unmanaged)
+    payload = {
+        "schema": 1,
+        "generated_at": iso(),
+        "generated_ts": time.time(),
+        "staging": str(STAGING),
+        "staged": len(staged_after),
+        "queued": len(queued),
+        "imported": imported,
+        "merged": merged,
+        "duplicates": duplicates,
+        "conflicts": conflicts,
+        "partial": len(partial),
+        "cleared_jobs": cleared,
+        "processing": processing,
+        "needs_input": needs_input,
+        "errors": errors,
+        "too_new": len(too_new),
+        "unmanaged": len(unmanaged),
+        "needs_review": needs_review,
+        "manual_backlog": backlog_count(),
+        "job_url": WRTAG_JOB_URL,
+        "error": None,
+    }
+    write_status(payload)
+    if merged:
+        trigger_scan()
+    print(
+        "music-import: "
+        f"staged={payload['staged']} merged={merged} duplicates={duplicates} "
+        f"partial={payload['partial']} queued={payload['queued']} "
+        f"imported={payload['imported']} cleared={cleared} "
+        f"needs_review={payload['needs_review']} needs_input={needs_input} errors={errors}"
+    )
+    return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dry-run", action="store_true", help="classify albums only")
+    parser.add_argument("--no-wait", action="store_true", help="do not wait for jobs")
+    parser.add_argument("--self-check", action="store_true", help="run pure-function checks")
+    parser.add_argument(
+        "--min-age",
+        type=int,
+        default=3600,
+        help="skip directories modified within this many seconds (default: 3600)",
+    )
+    args = parser.parse_args()
+    if args.self_check:
+        self_check()
+        return 0
+    try:
+        return run(args.dry_run, args.no_wait, args.min_age)
+    except Exception as exc:  # noqa: BLE001 - journal the failure and publish it
+        payload = {
+            "schema": 1,
+            "generated_at": iso(),
+            "generated_ts": time.time(),
+            "staging": str(STAGING),
+            "staged": 0,
+            "queued": 0,
+            "imported": 0,
+            "merged": 0,
+            "duplicates": 0,
+            "conflicts": 0,
+            "partial": 0,
+            "cleared_jobs": 0,
+            "processing": 0,
+            "needs_input": 0,
+            "errors": 0,
+            "too_new": 0,
+            "unmanaged": 0,
+            "needs_review": 0,
+            "manual_backlog": backlog_count(),
+            "job_url": WRTAG_JOB_URL,
+            "error": f"{exc.__class__.__name__}: {exc}",
+        }
+        try:
+            write_status(payload)
+        except OSError as write_exc:
+            print(f"music-import: cannot write status: {write_exc}", file=sys.stderr)
+        print(f"music-import: {payload['error']}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
