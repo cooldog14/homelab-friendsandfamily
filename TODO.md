@@ -20,9 +20,11 @@
   albums queue; 5xx errors retry after 6h (max 3); stale jobs deleted;
   Navidrome scan triggered. Verified 2026-11-20: Zara 1->3 tracks (track 1
   hash unchanged), 18 Carat +Iced, Boris held 1/13, wrtag jobs 0.
-- P2 IN PROGRESS: dedupe `_to-review` (117G, 1,677 timestamped duplicates
-  = 89.5G). Dry-run is running; delete only after the report is reviewed.
-  Do not bulk-queue the graveyard.
+- DONE P2 (2026-11-20): `_to-review` exact dedupe removed 1,593 files /
+  79.3 GiB (117G -> 38G); follow-up dry-run reports 0 duplicate groups.
+  133 timestamped files were unique content and stay. Album-level
+  duplicates (different masters/encodings) remain: do not bulk-queue the
+  graveyard until they are grouped.
 - P3 import: 309 tagged `messy/Bandcamp` albums (48G) + old top-level
   `downloads` via `homelab-wrtag-import` in batches; wrtag moves sources
   out of `/music`, so no Navidrome duplicates. Keep `dumpsterfire` out.
