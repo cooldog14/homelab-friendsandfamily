@@ -895,8 +895,10 @@ Do not test by deleting data.
 - Reconciled 2026-11-20: the live stacks/bootstrap/VPS state is captured
   in git (commit `6d9430a`) and deployed with `make host`, `make vps`,
   `make deploy`.
-- `_to-review` dedupe: 117G tree, 1,677 timestamped duplicate files
-  (~89.5G); dry-run first, then `homelab-music-dedupe --apply`.
+- `_to-review` dedupe: `homelab-music-dedupe --apply` removed 1,593
+  byte-identical files / 79.3 GiB (117G -> 38G); follow-up dry-run is
+  clean. 133 timestamped files were unique content and remain. Album-level
+  duplicates (different masters) still need grouping.
 
 ## maintenance 2026-11-20: live state reconciled into git; audit fixes deployed
 
