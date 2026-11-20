@@ -1,0 +1,195 @@
+groups:
+  - name: homelab
+    rules:
+      - alert: HostDown
+        expr: up{job=~"node|malice"} == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "Hôte ne répond plus: {{ $labels.instance }}"
+          description: "L'exporter de l'hôte {{ $labels.instance }} est down depuis 2 minutes."
+      - alert: ContainerOOMKilled
+        expr: sum by (name) (increase(container_oom_events_total[1h])) > 0
+        for: 1m
+        labels: {severity: warning}
+        annotations:
+          summary: "Conteneur OOM: {{ $labels.name }}"
+          description: "Le noyau a tué le conteneur au moins une fois pendant l'heure écoulée."
+      - alert: KernelOOMKill
+        expr: increase(node_vmstat_oom_kill[1h]) > 0
+        for: 1m
+        labels: {severity: warning}
+        annotations:
+          summary: "OOM noyau sur {{ $labels.instance }}"
+          description: "Le noyau a tué un processus pendant l'heure écoulée."
+      - alert: TargetDown
+        expr: up{job=~"prometheus|alertmanager|grafana|cadvisor|blackbox|gotify-bridge"} == 0
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "Cible Prometheus down: {{ $labels.job }}"
+          description: "{{ $labels.instance }} ne répond plus."
+      - alert: PublicEndpointDown
+        expr: probe_success{job="blackbox-http"} == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "Endpoint public down: {{ $labels.instance }}"
+          description: "Le probe HTTP échoue depuis 2 minutes."
+      - alert: TLSCertExpiringSoon
+        expr: probe_ssl_earliest_cert_expiry{job="blackbox-http"} > 0 and probe_ssl_earliest_cert_expiry{job="blackbox-http"} - time() < 14 * 24 * 3600
+        for: 1h
+        labels: {severity: warning}
+        annotations:
+          summary: "Certificat bientôt expiré: {{ $labels.instance }}"
+          description: "Expire dans {{ $value | humanizeDuration }}."
+      - alert: PrivateEndpointDown
+        expr: probe_success{job="blackbox-private"} == 0
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "Vhost privé down: {{ $labels.instance }}"
+          description: "Le probe HTTPS privé échoue depuis 5 minutes (Caddy ou son upstream)."
+      - alert: TLSCertExpiringSoonPrivate
+        # One wildcard certificate serves every private vhost: aggregate so one
+        # expiring cert does not emit sixteen identical alerts.
+        expr: min(probe_ssl_earliest_cert_expiry{job="blackbox-private"}) > 0 and min(probe_ssl_earliest_cert_expiry{job="blackbox-private"}) - time() < 14 * 24 * 3600
+        for: 1h
+        labels: {severity: warning}
+        annotations:
+          summary: "Certificat privé bientôt expiré"
+          description: "Le wildcard *.h.malice.biz expire dans {{ $value | humanizeDuration }}."
+      - alert: TCPProbeDown
+        expr: probe_success{job="blackbox-tcp"} == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "Probe TCP en échec: {{ $labels.instance }}"
+          description: "Le DNAT public ne répond plus depuis 2 minutes."
+      - alert: DiskFillingSoon
+        # The dashboard used to project this from a 7 d slope and keep it
+        # silent. Same window here, but with a paging path.
+        expr: |
+          predict_linear(node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs|autofs|fuse.*"}[7d], 7 * 24 * 3600) < 0
+          and on (instance, mountpoint, device)
+          max by (instance, mountpoint, device) (
+            100 * (1 - node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs|autofs|fuse.*"} / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs|autofs|fuse.*"})
+          ) > 60
+        for: 1h
+        labels: {severity: warning}
+        annotations:
+          summary: "Disque bientôt plein: {{ $labels.mountpoint }}"
+          description: "La projection à 7 jours de l'espace libre est négative."
+      - alert: DiskUsageHigh
+        expr: |
+          max by (instance, mountpoint) (
+            100 * (1 - node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs|autofs"} / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs|autofs"})
+          ) > 85
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "Disque > 85%: {{ $labels.mountpoint }}"
+      # Per host: a fresh malice marker must never mask a stale chill marker.
+      - alert: BackupStale
+        expr: time() - max by (host, source) (homelab_backup_last_success_timestamp_seconds) > 48 * 3600
+        for: 10m
+        labels: {severity: critical}
+        annotations:
+          summary: "Sauvegarde restic > 48h: {{ $labels.host }}"
+          description: "La source {{ $labels.source }} sur {{ $labels.host }} n'a pas reussi depuis plus de 48h."
+      - alert: BackupMetricMissing
+        expr: absent(homelab_backup_last_success_timestamp_seconds{host="chill-01"}) or absent(homelab_backup_last_success_timestamp_seconds{host="malice"})
+        for: 1h
+        labels: {severity: warning}
+        annotations:
+          summary: "Métrique de sauvegarde absente"
+          description: "homelab_backup_last_success_timestamp_seconds manque pour un hôte: le marqueur ou le collecteur textfile est cassé."
+      # Job guard: every timer homelab-metrics can see. A timer that stopped
+      # firing, a failed unit and a passed deadline are three different breaks.
+      - alert: HomelabJobFailed
+        expr: homelab_job_failed == 1
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "Tâche en échec: {{ $labels.task }} sur {{ $labels.host }}"
+          description: "Le dernier run de {{ $labels.task }} a échoué (code {{ $labels.exit_code }})."
+      - alert: HomelabJobMissed
+        expr: homelab_job_missed == 1
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "Tâche en retard: {{ $labels.task }} sur {{ $labels.host }}"
+          description: "Le timer est actif mais son échéance est passée de plus de 15 minutes."
+      - alert: HomelabJobTimerInactive
+        expr: homelab_job_timer_active == 0
+        for: 15m
+        labels: {severity: critical}
+        annotations:
+          summary: "Timer inactif: {{ $labels.task }} sur {{ $labels.host }}"
+          description: "Le timer n'est plus armé: la tâche ne tournera plus jusqu'à réactivation."
+      - alert: HomelabJobMetricsMissing
+        expr: absent(homelab_job_failed{host="chill-01"}) or absent(homelab_job_failed{host="malice"})
+        for: 1h
+        labels: {severity: critical}
+        annotations:
+          summary: "Métriques de tâches absentes"
+          description: "Aucun homelab_job_* pour un hôte: homelab-metrics.timer ou le textfile collector est cassé."
+      - alert: BackupRepositoryStale
+        expr: time() - max by (host, repository) (homelab_backup_latest_snapshot_timestamp_seconds) > 48 * 3600
+        for: 10m
+        labels: {severity: critical}
+        annotations:
+          summary: "Dépôt restic périmé: {{ $labels.repository }} sur {{ $labels.host }}"
+          description: "Le snapshot le plus récent du dépôt a plus de 48h."
+      - alert: BackupStatsFailing
+        expr: homelab_backup_stats_success == 0
+        for: 1h
+        labels: {severity: warning}
+        annotations:
+          summary: "Stats restic en échec: {{ $labels.repository }} sur {{ $labels.host }}"
+          description: "restic snapshots/stats échoue; le marqueur de sauvegarde peut rester frais."
+      - alert: BackupStatsStale
+        expr: time() - homelab_backup_stats_timestamp_seconds > 12 * 3600
+        for: 1h
+        labels: {severity: warning}
+        annotations:
+          summary: "Stats restic périmées: {{ $labels.repository }} sur {{ $labels.host }}"
+          description: "Aucun rafraîchissement depuis plus de 12h."
+      - alert: BackupRepositoryEmpty
+        expr: homelab_backup_snapshot_count == 0
+        for: 1h
+        labels: {severity: critical}
+        annotations:
+          summary: "Dépôt restic vide: {{ $labels.repository }} sur {{ $labels.host }}"
+          description: "Le dépôt ne contient aucun snapshot."
+      - alert: WireGuardHandshakeStale
+        expr: time() - max(homelab_wireguard_latest_handshake_seconds) > 600
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "Handshake WireGuard > 10 minutes"
+      - alert: ContainerRestartLoop
+        expr: changes(container_start_time_seconds{name!=""}[15m]) > 2
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "Conteneur redémarré plusieurs fois: {{ $labels.name }}"
+      # The hypervisor has 32 GiB total; below ~3 GiB it starts reclaiming
+      # cache aggressively and the VMs on it get jittery. Alert before the
+      # host is forced to make the choice.
+      - alert: HypervisorMemoryLow
+        expr: (node_memory_MemAvailable_bytes{job="malice"} / node_memory_MemTotal_bytes{job="malice"}) < 0.10
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "Mémoire hyperviseur < 10%"
+          description: "Il reste {{ $value | humanizePercentage }} de mémoire disponible sur malice."
+      # Swap-in means the host is under real pressure: pages were already
+      # evicted, so latency is degrading even if MemAvailable looks fine.
+      - alert: HypervisorSwapIn
+        expr: rate(node_vmstat_pswpin{job="malice"}[5m]) > 0
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "Swap entrant actif sur malice"
+          description: "{{ $value | printf \"%.0f\" }} pages/s récupérées du swap depuis 10 minutes."

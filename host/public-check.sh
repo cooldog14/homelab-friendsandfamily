@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Black-box public check: Beszel sees green containers, not 502s from Caddy.
+# Black-box public check: a green container is not proof the URL serves.
 # Curl each public vhost over the internet (hairpin); any non-2xx/3xx fails
 # the unit (=> notify@). No Uptime Kuma container by design.
 set -euo pipefail
@@ -54,6 +54,16 @@ check_http() {
   esac
 }
 
+check_http_retired() {
+  local host=$1 code url
+  url="https://$host"
+  code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$url" 2>/dev/null || true)
+  case "$code" in
+    2*|3*|401) echo "FAIL retired public host still active: $code $url" >&2; FAIL=1 ;;
+    *) echo "ok retired $code $url" ;;
+  esac
+}
+
 check_tcp() {
   local host=$1 port=$2
   if timeout 5 bash -c ":</dev/tcp/$host/$port" 2>/dev/null; then
@@ -70,6 +80,8 @@ while IFS= read -r host; do
   [[ -n $first_host ]] || first_host=$host
   check_http "$host"
 done <<< "$hosts"
+
+check_http_retired stirling.malice.biz
 
 # UDP forwards exist too, but there is no cheap connect-only UDP smoke.
 for port in 64738 52000 3478 25565; do

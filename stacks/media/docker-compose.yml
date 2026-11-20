@@ -1,6 +1,10 @@
 services:
   jellyfin:
-    image: jellyfin/jellyfin:12.3
+    image: jellyfin/jellyfin:12.4
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     user: "1000:1000"
     mem_limit: 3g
     mem_reservation: 1536m
@@ -27,6 +31,10 @@ services:
       - /mnt/pool/media/movies:/pool/movies:ro
       - /mnt/pool/media/tv:/pool/tv:ro
     restart: unless-stopped
+    networks:
+      default:
+      homelab-edge:
+        aliases: [jellyfin]
     environment:
       TZ: Europe/Paris
 
@@ -35,14 +43,19 @@ services:
   # IP instead of the VPS. Keys live in .env (never in git).
   gluetun:
     image: qmcgaw/gluetun:v3.41.1
+    security_opt:
+      - no-new-privileges:true
+    # The tunnel device and its firewall need NET_ADMIN; nothing else.
+    cap_drop:
+      - ALL
     cap_add:
       - NET_ADMIN
     devices:
       - /dev/net/tun
     ports:
-      - "10.44.0.2:8701:8701"
-      - "10.44.0.2:9696:9696"
-      - "10.44.0.2:5030:5030"
+      - "172.17.0.1:8701:8701"
+      - "172.17.0.1:9696:9696"
+      - "172.17.0.1:5030:5030"
     volumes:
       - ./state/gluetun:/gluetun
     environment:
@@ -60,9 +73,25 @@ services:
       WIREGUARD_PUBLIC_KEY: ${VPS_WG_PUBKEY}
       TZ: Europe/Paris
     restart: unless-stopped
+    networks:
+      default:
+      homelab-edge:
+        # Prowlarr shares this network namespace; the alias lets the
+        # observability dashboard read :9696 without host-published ports.
+        aliases: [prowlarr]
 
   qbittorrent:
     image: lscr.io/linuxserver/qbittorrent:5.2.2
+    security_opt:
+      - no-new-privileges:true
+    # LinuxServer images s6-chown their config and drop to PUID/PGID.
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - SETUID
+      - SETGID
     mem_limit: 1536m
     mem_reservation: 768m
     network_mode: "service:gluetun"
@@ -82,7 +111,16 @@ services:
     restart: unless-stopped
 
   prowlarr:
-    image: lscr.io/linuxserver/prowlarr:2.4.0
+    image: lscr.io/linuxserver/prowlarr:3.0.2
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - SETUID
+      - SETGID
     restart: unless-stopped
     network_mode: "service:gluetun"
     depends_on:
@@ -96,6 +134,10 @@ services:
 
   flaresolverr:
     image: ghcr.io/flaresolverr/flaresolverr:v3.5.0
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     network_mode: "service:gluetun"
     depends_on:
       - gluetun
@@ -108,10 +150,21 @@ services:
     restart: unless-stopped
 
   radarr:
-    image: lscr.io/linuxserver/radarr:6.2.1
+    image: lscr.io/linuxserver/radarr:7.0.3
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - SETUID
+      - SETGID
     restart: unless-stopped
-    ports:
-      - "10.44.0.2:7878:7878"
+    networks:
+      default:
+      homelab-edge:
+        aliases: [radarr]
     environment:
       PUID: "1000"
       PGID: "1000"
@@ -123,10 +176,21 @@ services:
       - /mnt/pool/downloads:/pool/downloads
 
   sonarr:
-    image: lscr.io/linuxserver/sonarr:4.0.17
+    image: lscr.io/linuxserver/sonarr:4.0.20
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - SETUID
+      - SETGID
     restart: unless-stopped
-    ports:
-      - "10.44.0.2:8989:8989"
+    networks:
+      default:
+      homelab-edge:
+        aliases: [sonarr]
     environment:
       PUID: "1000"
       PGID: "1000"
@@ -139,9 +203,20 @@ services:
 
   bazarr:
     image: lscr.io/linuxserver/bazarr:1.6.2
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - SETUID
+      - SETGID
     restart: unless-stopped
-    ports:
-      - "10.44.0.2:6767:6767"
+    networks:
+      default:
+      homelab-edge:
+        aliases: [bazarr]
     environment:
       PUID: "1000"
       PGID: "1000"
@@ -154,8 +229,11 @@ services:
       - /mnt/pool/media/tv:/pool/tv
 
   jellyseerr:
-    image: ghcr.io/seerr-team/seerr:v3.5.1
+    image: ghcr.io/seerr-team/seerr:v3.5.2
     init: true
+    # Missing until 2026-11-17: after the hypervisor reboot this container was
+    # the only one that did not come back, because it had no restart policy.
+    restart: unless-stopped
     security_opt:
       - no-new-privileges:true
     # Root-in-container over a 1000-owned bind needs DAC_OVERRIDE for
@@ -170,6 +248,10 @@ services:
       LOG_LEVEL: info
     ports:
       - "10.44.0.2:5055:5055"
+    networks:
+      default:
+      homelab-edge:
+        aliases: [jellyseerr]
     volumes:
       - ./state/jellyseerr:/app/config
     depends_on:
@@ -179,6 +261,10 @@ services:
 
   navidrome:
     image: deluan/navidrome:0.64.2
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     user: "1000:1000"
     ports:
       - "10.44.0.2:4533:4533"
@@ -196,16 +282,25 @@ services:
 
   wrtag:
     image: sentriz/wrtag:v0.30.0
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     user: "1000:1000"
-    ports:
-      - "10.44.0.2:7373:7373"
+    networks:
+      default:
+      homelab-edge:
+        aliases: [wrtag]
     environment:
       WRTAG_PATH_FORMAT: '/mnt/data/media/music/clean/{{ artists .Release.Artists | sort | join "; " | safepath }}/({{ .Release.ReleaseGroup.FirstReleaseDate.Year }}) {{ .Release.Title | safepath }}{{ if not (eq .ReleaseDisambiguation "") }} ({{ .ReleaseDisambiguation | safepath }}){{ end }}/{{ if gt (len .Release.Media) 1 }}d{{ pad0 2 .Media.Position }} {{ end }}{{ pad0 2 .Track.Position }}.{{ .Media.TrackCount | pad0 2 }} {{ if .IsCompilation }}{{ artistsString .Track.Artists | safepath }} - {{ end }}{{ .Track.Title | safepath }}{{ .Ext }}'
       WRTAG_WEB_API_KEY: ${WRTAG_WEB_API_KEY}
       WRTAG_WEB_LISTEN_ADDR: ":7373"
       WRTAG_WEB_DB_PATH: /data/wrtag.db
       WRTAG_WEB_NUM_WORKERS: "4"
-      WRTAG_WEB_AUTH: "basic-auth-from-api-key"
+      # UI auth off on purpose: the only route is the private Caddy vhost over
+      # Tailscale, and the tailnet is the outer boundary. /op/ keeps its API
+      # key, so slskd and homelab-wrtag-import are unchanged.
+      WRTAG_WEB_AUTH: "disabled"
       WRTAG_LOG_LEVEL: "info"
       WRTAG_ADDON: "lyrics lrclib genius musixmatch"
       WRTAG_KEEP_FILE: "origin.yaml,*.cue,*.log"
@@ -217,6 +312,10 @@ services:
 
   octo-fiesta:
     image: ghcr.io/v1ck3s/octo-fiesta:v0.11
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     user: "1000:1000"
     ports:
       - "10.44.0.2:5274:8080"
@@ -229,7 +328,9 @@ services:
       Subsonic__AdminPassword: ${SUBSONIC_ADMIN_PASSWORD}
       Subsonic__MusicService: Deezer
       Subsonic__StorageMode: Permanent
-      Subsonic__DownloadMode: Track
+      # Fill the whole album when one missing track is played; owned tracks are
+      # skipped via the Navidrome library search, so this only completes gaps.
+      Subsonic__DownloadMode: Album
       Subsonic__AutoUpgradeQuality: "false"
       Subsonic__DisableLibraryScan: "false"
       Subsonic__EnableExternalPlaylists: "true"
@@ -239,7 +340,10 @@ services:
       Deezer__Arl: ${DEEZER_ARL}
       Deezer__Quality: "flac"
     volumes:
-      - /mnt/data/media/music/clean:/app/downloads
+      # Stage downloads for review. Music must not enter `clean` here:
+      # `homelab-wrtag-import` queues reviewed directories through wrtag,
+      # which is the only writer to the Navidrome library.
+      - /mnt/data/media/downloads/octo-fiesta:/app/downloads
       - ./state/octo-fiesta:/config
     depends_on:
       - navidrome
@@ -266,6 +370,10 @@ services:
 
   suwayomi:
     image: ghcr.io/suwayomi/suwayomi-server:v2.4.2422-preview
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     mem_limit: 1536m
     mem_reservation: 768m
     ports:
@@ -285,7 +393,11 @@ services:
     restart: unless-stopped
 
   slskd:
-    image: slskd/slskd:0.26.0
+    image: slskd/slskd:0.26.2
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     user: "1000:1000"
     network_mode: "service:gluetun"
     depends_on:
@@ -298,6 +410,7 @@ services:
       SLSKD_SLSK_USERNAME: ${SLSKD_SLSK_USERNAME}
       SLSKD_SLSK_PASSWORD: ${SLSKD_SLSK_PASSWORD}
       SLSKD_API_KEY: ${SLSKD_API_KEY}
+      SLSKD_WRTAG_API_KEY: ${WRTAG_WEB_API_KEY}
       SLSKD_USERNAME: ${SLSKD_USERNAME:?set SLSKD_USERNAME in media .env}
       SLSKD_PASSWORD: ${SLSKD_PASSWORD:?set SLSKD_PASSWORD in media .env}
       SLSKD_JWT_KEY: ${SLSKD_JWT_KEY:?set SLSKD_JWT_KEY in media .env}
@@ -307,3 +420,8 @@ services:
       - ./config/slskd/autotag.sh:/app/scripts/autotag.sh:ro
       - /mnt/data:/data
     restart: unless-stopped
+
+networks:
+  homelab-edge:
+    external: true
+    name: homelab-edge

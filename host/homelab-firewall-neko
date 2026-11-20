@@ -1,0 +1,100 @@
+#!/bin/sh
+# DOCKER-USER isolation for the Neko browser container.
+#
+# UFW never sees Docker-published ports: the DOCKER chain jumps before
+# ufw-user-input, so UFW rules cannot gate them. Neko's browser (comms bridge)
+# otherwise reaches every published admin port and Cockpit.
+#
+# Interface wildcards survive bridge recreation: same-bridge traffic is bridged
+# and does not traverse DOCKER-USER here (br_netfilter inactive), so
+# `-i br-+ -o br-+` matches routed cross-bridge traffic only.
+# Idempotent: flush our marker rules, re-add. Prints "changed" or "unchanged".
+set -eu
+
+MARKER=homelab-neko-block
+MALICE_TAILNET_IP=100.99.204.109
+SAVED=/etc/iptables/rules.v4
+
+blocked_rules() {
+  iptables -S DOCKER-USER 2>/dev/null | grep "$MARKER" | sort || true
+}
+
+if ! command -v iptables >/dev/null 2>&1; then
+  echo "skipped: iptables missing"
+  exit 0
+fi
+
+before=$(blocked_rules)
+iptables -N DOCKER-USER 2>/dev/null || true
+
+while iptables -S DOCKER-USER 2>/dev/null | grep -q "$MARKER"; do
+  rule=$(iptables -S DOCKER-USER 2>/dev/null | grep "$MARKER" | head -1 | sed 's/^-A/-D/')
+  # shellcheck disable=SC2086
+  iptables $rule 2>/dev/null || break
+done
+
+# Specific exceptions must sit above the block rules.
+obs_br=$(docker network inspect observability_default --format '{{.Id}}' 2>/dev/null | cut -c1-12 | sed 's/^/br-/')
+media_br=$(docker network inspect media_default --format '{{.Id}}' 2>/dev/null | cut -c1-12 | sed 's/^/br-/')
+
+# Insert in reverse order so final order at the top of DOCKER-USER is:
+# 1. RELATED,ESTABLISHED return (allows replies to LAN Jellyfin and edge Caddy)
+# 2. 172.18.0.0/16 return (pinned edge_default Caddy subnet)
+# 3. narrow allow exceptions (malice node_exporter, LAN Jellyfin replies)
+# 4. br-+ -> br-+ drop (blocks post-DNAT cross-bridge lateral movement)
+# 5. br-+ -> host/private IPs drop (blocks pre-DNAT host services, LAN, tailnet)
+iptables -I DOCKER-USER -i br-+ -o br-+ -m comment --comment "$MARKER" -j DROP
+for dst in 10.44.0.2 172.17.0.1 192.168.1.0/24 100.64.0.0/10; do
+  iptables -I DOCKER-USER -i br-+ -d "$dst" -m comment --comment "$MARKER" -j DROP
+done
+if [ -n "$media_br" ]; then
+  iptables -I DOCKER-USER -i "$media_br" -o eth0 -d 192.168.1.0/24 \
+    -p tcp --sport 8096 -m conntrack --ctstate ESTABLISHED,RELATED \
+    -m comment --comment "$MARKER-allow-jellyfin-lan" -j ACCEPT
+fi
+if [ -n "$obs_br" ]; then
+  iptables -I DOCKER-USER -i "$obs_br" -d "$MALICE_TAILNET_IP" -p tcp --dport 9100 \
+    -m comment --comment "$MARKER-allow-malice" -j ACCEPT
+fi
+iptables -I DOCKER-USER -s 172.18.0.0/16 -m comment --comment "$MARKER" -j RETURN
+iptables -I DOCKER-USER -m conntrack --ctstate RELATED,ESTABLISHED -m comment --comment "$MARKER" -j RETURN
+
+# Persist the rules for emergency inspection. Boot persistence is provided by
+# homelab-firewall-neko.service, which re-runs after Docker.
+mkdir -p /etc/iptables
+iptables-save > "$SAVED" 2>/dev/null || true
+
+after=$(blocked_rules)
+if [ -z "$after" ]; then
+  echo "no isolation rules were installed" >&2
+  exit 1
+fi
+for pat in "-i br-+ -o br-+" "-i br-+" "-s 172.18.0.0/16" "--ctstate RELATED,ESTABLISHED"; do
+  printf '%s\n' "$after" | grep -q -- "$pat" || {
+    echo "isolation rule missing: $pat" >&2
+    exit 1
+  }
+done
+# iptables -S prints -d before -i; match on the normalized order.
+printf '%s\n' "$after" | grep -Eq -- '-d 10\.44\.0\.2/32 .*-i br-\+' || {
+  echo "10.44.0.2 pre-DNAT drop missing" >&2
+  exit 1
+}
+if [ -n "$obs_br" ]; then
+  printf '%s\n' "$after" | grep -Eq -- "-i $obs_br .*--dport 9100" || {
+    echo "malice node_exporter exception missing" >&2
+    exit 1
+  }
+fi
+if [ -n "$media_br" ]; then
+  printf '%s\n' "$after" | grep -Eq -- "-i $media_br .*--sport 8096" || {
+    echo "Jellyfin LAN exception missing" >&2
+    exit 1
+  }
+fi
+
+if [ "$before" = "$after" ]; then
+  echo unchanged
+else
+  echo changed
+fi

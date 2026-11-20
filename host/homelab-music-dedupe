@@ -1,0 +1,166 @@
+#!/usr/bin/env python3
+"""Remove byte-identical duplicate audio files from a review tree.
+
+Dry-run by default. Keeps one copy per (size, sha256), preferring a name
+without Octo-Fiesta's repeat-download suffix, then lossless audio, then the
+shortest path. Only exact duplicates are removed; album-level duplicates are
+left for review.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+import sys
+import tempfile
+from collections import defaultdict
+from pathlib import Path
+
+ROOT = Path("/mnt/data/media/downloads/_to-review")
+AUDIO_EXTS = {
+    ".aif",
+    ".aiff",
+    ".ape",
+    ".flac",
+    ".m4a",
+    ".mp3",
+    ".ogg",
+    ".opus",
+    ".wav",
+    ".wv",
+}
+LOSSLESS = {".aif", ".aiff", ".ape", ".flac", ".wav", ".wv"}
+SUFFIX = re.compile(r"_\d{15,}(?=\.[^.]+$)")
+
+
+def audio_files(root: Path):
+    for path in sorted(root.rglob("*")):
+        if path.is_file() and path.suffix.lower() in AUDIO_EXTS:
+            yield path
+
+
+def rank(path: Path) -> tuple:
+    return (
+        1 if SUFFIX.search(path.name) else 0,
+        0 if path.suffix.lower() in LOSSLESS else 1,
+        len(path.parts),
+        len(path.name),
+        str(path),
+    )
+
+
+def digest(path: Path) -> str:
+    value = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            value.update(chunk)
+    return value.hexdigest()
+
+
+def find_duplicates(root: Path) -> list[tuple[int, str, list[Path]]]:
+    by_size: dict[int, list[Path]] = defaultdict(list)
+    for path in audio_files(root):
+        try:
+            by_size[path.stat().st_size].append(path)
+        except OSError as exc:
+            print(f"dedupe: cannot stat {path}: {exc}", file=sys.stderr)
+    groups: list[tuple[int, str, list[Path]]] = []
+    for size, paths in by_size.items():
+        if len(paths) < 2:
+            continue
+        by_hash: dict[str, list[Path]] = defaultdict(list)
+        for path in paths:
+            try:
+                by_hash[digest(path)].append(path)
+            except OSError as exc:
+                print(f"dedupe: cannot hash {path}: {exc}", file=sys.stderr)
+        for value, same in by_hash.items():
+            if len(same) > 1:
+                same.sort(key=rank)
+                groups.append((size, value, same))
+    return groups
+
+
+def remove(
+    groups: list[tuple[int, str, list[Path]]], apply: bool, verbose: bool = False
+) -> tuple[int, int]:
+    removed = 0
+    freed = 0
+    for size, _, paths in groups:
+        keeper, duplicates = paths[0], paths[1:]
+        for duplicate in duplicates:
+            if apply:
+                try:
+                    duplicate.unlink()
+                except OSError as exc:
+                    print(f"dedupe: cannot remove {duplicate}: {exc}", file=sys.stderr)
+                    continue
+            removed += 1
+            freed += size
+            if verbose:
+                print(f"dedupe: {'removed' if apply else 'would remove'} {duplicate}")
+        if verbose:
+            print(f"dedupe: keep {keeper}")
+    for size, _, paths in sorted(groups, key=lambda group: group[0] * (len(group[2]) - 1), reverse=True)[:10]:
+        print(
+            f"dedupe: {size * (len(paths) - 1) / 1024**2:.0f} MiB reclaimable "
+            f"from {paths[0].parent} ({len(paths)} copies)"
+        )
+    return removed, freed
+
+
+def self_check() -> None:
+    with tempfile.TemporaryDirectory() as temp:
+        root = Path(temp)
+        (root / "a").mkdir()
+        (root / "b").mkdir()
+        same = b"x" * 4096
+        (root / "a" / "song.flac").write_bytes(same)
+        (root / "b" / "song_639123456789012345.flac").write_bytes(same)
+        (root / "b" / "song_639123456789012346.flac").write_bytes(same)
+        (root / "other.flac").write_bytes(b"y" * 2048)
+        groups = find_duplicates(root)
+        assert len(groups) == 1
+        assert groups[0][2][0].name == "song.flac"
+        removed, freed = remove(groups, apply=True)
+        assert removed == 2 and freed == 8192
+        assert (root / "a" / "song.flac").exists()
+        assert (root / "other.flac").exists()
+    print("music-dedupe self-check ok")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", type=Path, default=ROOT)
+    parser.add_argument("--apply", action="store_true", help="delete duplicates (default: dry-run)")
+    parser.add_argument("--verbose", action="store_true", help="print every removed path")
+    parser.add_argument("--self-check", action="store_true")
+    args = parser.parse_args()
+    if args.self_check:
+        self_check()
+        return 0
+    if not args.root.is_dir():
+        parser.error(f"not a directory: {args.root}")
+    groups = find_duplicates(args.root)
+    removed, freed = remove(groups, args.apply, args.verbose)
+    print(
+        json.dumps(
+            {
+                "root": str(args.root),
+                "groups": len(groups),
+                "duplicates": removed,
+                "bytes": freed,
+                "gib": round(freed / 1024**3, 2),
+                "applied": args.apply,
+            },
+            indent=2,
+            sort_keys=True,
+        )
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
