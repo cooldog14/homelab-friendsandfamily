@@ -30,10 +30,9 @@
   "Propre" `/music/clean`, "Bandcamp" `/music/messy/Bandcamp`, and
   "dumpsterfire" `/music/messy/dumpsterfire`; every file is indexed
   twice. Decide one root before P3.
-- DRIFT: live `/opt/stacks/media/docker-compose.yml` has newer images,
-  `homelab-edge`, security opts, and no admin ports vs git. Do not run a
-  full `make deploy` until reconciled; the music scripts/units and the
-  live compose edit were installed directly.
+- DONE 2026-11-20: live `/opt/stacks/media/docker-compose.yml` (newer
+  images, `homelab-edge`, security opts, no admin ports, `Album` mode) is
+  reconciled into git and deployed (commit `6d9430a`). No drift remains.
 - Verify: `make check`, importer `--dry-run`, hash/size unchanged,
   Navidrome full album, `needs_review` drops, `du` after P2.
 

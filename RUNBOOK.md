@@ -892,8 +892,22 @@ Do not test by deleting data.
 - Found: Navidrome has four overlapping libraries (`/music`, `/music/clean`,
   `/music/messy/Bandcamp`, `/music/messy/dumpsterfire`), so every file in
   the subfolders is indexed twice. Decide one root before bulk import.
-- Found: live `/opt/stacks/media/docker-compose.yml` is ahead of git (newer
-  images, `homelab-edge`, security opts). Do not run a full `make deploy`
-  until it is reconciled.
+- Reconciled 2026-11-20: the live stacks/bootstrap/VPS state is captured
+  in git (commit `6d9430a`) and deployed with `make host`, `make vps`,
+  `make deploy`.
 - `_to-review` dedupe: 117G tree, 1,677 timestamped duplicate files
   (~89.5G); dry-run first, then `homelab-music-dedupe --apply`.
+
+## maintenance 2026-11-20: live state reconciled into git; audit fixes deployed
+
+- Commit `6d9430a` captures the live bootstrap/host/VPS/stack state plus the
+  audit deltas; `make host`, `make vps`, `make deploy` applied.
+- Live deltas now in git: `homelab-edge` aliases, Prometheus/Alertmanager/
+  Grafana observability, Mumble ACME, Immich PG18, music import/dedupe
+  units, `Album` download mode.
+- Audit fixes: `SLSKD_WRTAG_API_KEY` restored, wildcard `DOCKER-USER` with
+  malice/Jellyfin exceptions, Docker mount guard, VPS sites/nftables pull,
+  Jellyfin library dump, retired-host public check.
+- Verified: 0 failed units, 43 containers, all Prometheus targets up, public
+  check green (`stirling.malice.biz` retired `000`), all private routes
+  answer, Jellyfin LAN `200`, `make restore-test` ok.

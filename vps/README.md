@@ -8,9 +8,13 @@ non-HTTP ports to `chill-01` over WireGuard, and no apps run here.
 - `/etc/caddy/Caddyfile` from `vps/Caddyfile`
 - `/etc/caddy/sites/*.caddy` from `vps/sites/*.caddy`
 - `/etc/nftables.d/homelab_nat.conf` from `vps/nftables.conf`
+- `/etc/nftables.d/homelab_firewall.conf` from `vps/nftables-firewall.conf`
 
-`vps/nftables.conf` owns only the `ip homelab_nat` NAT table. It must not flush
-or replace the provider/local firewall ruleset.
+`vps/nftables.conf` owns only the `ip homelab_nat` NAT table.
+`vps/nftables-firewall.conf` is the authoritative input/forward policy: it
+atomically `destroy`s and recreates `inet firewall` from `/etc/nftables.conf`,
+so edit that file and run `make vps`; do not edit live rules by hand. Neither
+file may flush the whole ruleset (CrowdSec/provider tables must survive).
 
 ## Live firewall contract
 
@@ -19,7 +23,7 @@ Keep the live VPS input/forward policy aligned with this contract:
 | Purpose | Protocol/port | Direction |
 |---|---:|---|
 | SSH admin | TCP `4522` | internet -> VPS |
-| Public HTTP(S) | TCP `80`, `443` | internet -> VPS Caddy |
+| Public HTTP(S) | TCP `80`, `443`; UDP `443` | internet -> VPS Caddy |
 | WireGuard backend | UDP `51824` | internet/home -> VPS `chill0` |
 | WireGuard P2P exit | UDP `51820` | home -> VPS `wg0` (gluetun) |
 | Mumble | TCP+UDP `64738` | internet -> DNAT `10.44.0.2` |
@@ -32,10 +36,9 @@ Keep the live VPS input/forward policy aligned with this contract:
 The P2P rows are the only DNATs that do not land on `10.44.0.2`: those
 services run inside gluetun, whose tunnel IP is `10.30.0.4`.
 
-`/etc/nftables.conf` on the box is a boot dump (crowdsec runtime sets
-plus inline tables), not a reappliable config. Make live rule changes
-surgically (`nft delete rule ... handle N`), keep the file text in sync
-for the next boot, and validate with `nft -c -f` before shipping.
+`/etc/nftables.conf` on the box also carries provider/local rules and the
+CrowdSec runtime sets. Never flush the ruleset; validate static files with
+`nft -c -f` before shipping.
 
 Anything else needs a matching Git change and runbook note before it becomes
 permanent.
