@@ -318,15 +318,20 @@ services:
     tmpfs:
       - /tmp
     networks:
+      default:
       homelab-edge:
         aliases: [codetta]
     environment:
       PUID: "1000"
       PGID: "1000"
       CODETTA_ALLOWED_HOSTS: codetta.h.malice.biz
+      CODETTA_SLSKD: "on"
+      CODETTA_SLSKD_URL: http://gluetun:5030
+      CODETTA_SLSKD_API_KEY: ${SLSKD_API_KEY}
     volumes:
       - ./state/codetta/config:/config
       - /mnt/data/media/music:/music
+      - /mnt/data/media/music/inbox/slskd/complete:/inbox
     restart: unless-stopped
 
   octo-fiesta:
@@ -421,7 +426,6 @@ services:
     network_mode: "service:gluetun"
     depends_on:
       - gluetun
-      - wrtag
     environment:
       TZ: Europe/Paris
       SLSKD_CONFIG: /app/slskd.yml
@@ -429,14 +433,12 @@ services:
       SLSKD_SLSK_USERNAME: ${SLSKD_SLSK_USERNAME}
       SLSKD_SLSK_PASSWORD: ${SLSKD_SLSK_PASSWORD}
       SLSKD_API_KEY: ${SLSKD_API_KEY}
-      SLSKD_WRTAG_API_KEY: ${WRTAG_WEB_API_KEY}
       SLSKD_USERNAME: ${SLSKD_USERNAME:?set SLSKD_USERNAME in media .env}
       SLSKD_PASSWORD: ${SLSKD_PASSWORD:?set SLSKD_PASSWORD in media .env}
       SLSKD_JWT_KEY: ${SLSKD_JWT_KEY:?set SLSKD_JWT_KEY in media .env}
     volumes:
       - ./state/slskd:/app
       - ./config/slskd/slskd.yml:/app/slskd.yml:ro
-      - ./config/slskd/autotag.sh:/app/scripts/autotag.sh:ro
       - /mnt/data:/data
     restart: unless-stopped
 

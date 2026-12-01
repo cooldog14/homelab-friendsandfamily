@@ -53,11 +53,3 @@ retention:
   files:
     incomplete: 43200
   logs: 30
-
-integrations:
-  scripts:
-    autotag:
-      on:
-        - DownloadDirectoryComplete
-      run:
-        command: "/app/scripts/autotag.sh"
