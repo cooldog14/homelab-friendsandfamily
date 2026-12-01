@@ -326,8 +326,7 @@ services:
       CODETTA_ALLOWED_HOSTS: codetta.h.malice.biz
     volumes:
       - ./state/codetta/config:/config
-      # Only copied review albums, never the live Navidrome library.
-      - ./state/codetta/music:/music
+      - /mnt/data/media/music:/music
     restart: unless-stopped
 
   octo-fiesta:
