@@ -28,7 +28,7 @@ services:
       - /mnt/data/apps/stirling/pipeline:/pipeline
 
   paperless-db:
-    image: postgres:16.15-alpine
+    image: postgres:19.0-alpine
     security_opt:
       - no-new-privileges:true
     # initdb and the entrypoint chown the cluster and drop to postgres.
