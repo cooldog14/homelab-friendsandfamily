@@ -310,6 +310,26 @@ services:
       - /mnt/data:/mnt/data
     restart: unless-stopped
 
+  codetta:
+    image: ghcr.io/gavndev/codetta:0.17.0
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+    networks:
+      homelab-edge:
+        aliases: [codetta]
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+      CODETTA_ALLOWED_HOSTS: codetta.h.malice.biz
+    volumes:
+      - ./state/codetta/config:/config
+      # Only copied review albums, never the live Navidrome library.
+      - ./state/codetta/music:/music
+    restart: unless-stopped
+
   octo-fiesta:
     image: ghcr.io/v1ck3s/octo-fiesta:v0.11
     security_opt:
