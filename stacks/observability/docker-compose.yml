@@ -1,6 +1,6 @@
 services:
   gotify:
-    image: gotify/server:3.1.1
+    image: gotify/server:3.2.0
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -43,7 +43,7 @@ services:
     mem_limit: 1g
 
   alertmanager:
-    image: prom/alertmanager:v0.34.2
+    image: prom/alertmanager:v0.35.1
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
@@ -85,7 +85,7 @@ services:
     mem_limit: 64m
 
   node-exporter:
-    image: prom/node-exporter:v1.12.1
+    image: prom/node-exporter:v1.13.1
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
@@ -109,7 +109,7 @@ services:
   # nothing (Prometheus scrapes it inside the compose network).
   cadvisor:
     # cAdvisor publishes v0.60.x to ghcr.io; gcr.io stops at v0.55.1.
-    image: ghcr.io/google/cadvisor:v0.60.6
+    image: ghcr.io/google/cadvisor:v0.61.1
     restart: unless-stopped
     privileged: true
     devices:
@@ -199,7 +199,7 @@ services:
       retries: 3
 
   grafana:
-    image: grafana/grafana:13.3.0
+    image: grafana/grafana:13.3.2
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
