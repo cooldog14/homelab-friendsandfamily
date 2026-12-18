@@ -67,7 +67,7 @@
 		# No websocket config needed: Jellyfin WS is same-origin /socket on 8096,
 		# Caddy proxies Upgrade transparently.
 		reverse_proxy @jellyfin 10.44.0.2:8096
-		reverse_proxy @dashboard dashboard:8080
+		reverse_proxy @dashboard 10.253.253.2:8080
 		respond "unknown private service" 404
 	}
 }

@@ -22,6 +22,8 @@ services:
     networks:
       default:
       homelab-edge:
+      homelab-dashboard:
+        ipv4_address: 10.253.253.3
     ports:
       # Localhost default fails closed when .env is missing.
       - "${TS_IP:-127.0.0.1}:443:443"
@@ -46,3 +48,6 @@ networks:
   homelab-edge:
     external: true
     name: homelab-edge
+  homelab-dashboard:
+    external: true
+    name: homelab-dashboard
