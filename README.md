@@ -4,7 +4,7 @@ homelab for friends&family.
 
 ## start here
 
-`AGENTS.md`: current topology, storage map, access rules, and hard safety rules.
+[AGENTS.md](AGENTS.md): topology, access and safety rules, and routing to the scoped operating guides.
 `TODO.md`: self explanatory.
 `RUNBOOK.md`: incidents and notes.
 

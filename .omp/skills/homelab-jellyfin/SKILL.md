@@ -1,0 +1,28 @@
+---
+name: homelab-jellyfin
+description: Use when working on Jellyfin, hardware transcodes, subtitles or the movie and TV acquisition pipeline through Jellyseerr, Radarr, Sonarr, qBittorrent, Prowlarr, FlareSolverr or Bazarr.
+---
+
+## Scope and inventory
+
+[Media Compose](../../../stacks/media/docker-compose.yml) declares the pipeline:
+
+| Service | Role |
+|---|---|
+| `jellyseerr` | `requests.malice.biz`; sends movie/TV requests to Radarr/Sonarr. |
+| `radarr`, `sonarr` | Organize movies/TV; import from `/mnt/pool/downloads` into `/mnt/pool/media/movies` and `/mnt/pool/media/tv`. |
+| `prowlarr`, `flaresolverr` | Indexer management and challenge handling. |
+| `qbittorrent` | Acquisition into the shared downloads path. |
+| `bazarr` | Writes subtitles alongside library media. |
+| `jellyfin` | Playback from read-only `/pool/movies` and `/pool/tv`; `/dev/dri` provides the passed-through UHD 630; `/mnt/fast/jellyfin-cache` maps to `/cache`. |
+
+Jellyfin binds `10.44.0.2:8096` for `jellyfin.malice.biz` and `jellyfin.h.malice.biz`, and `192.168.1.200:8096` for direct LAN TV playback. Radarr, Sonarr, Bazarr, qBittorrent and Prowlarr have private management routes. FlareSolverr is an internal dependency.
+
+## Before changing
+
+- Preserve the read-only library, fast-disk cache and device mapping. Check the actual transcode method and render device; a configured device mapping alone does not prove hardware transcoding. See the [disk-full/cache recovery](../../../RUNBOOK.md#incident-2026-09-20-jellyfin-disk-full-then-green-glitch).
+- For shared gluetun namespace/bindings or private/public route changes, load [edge](../homelab-edge/SKILL.md). For underlying mounts, load [storage](../homelab-storage/SKILL.md). For acquisition failures see the [path and subnet incident](../../../RUNBOOK.md#incident-2026-10-14-requests-failed-stale-arr-paths--qbit-subnet-drift).
+
+## Verify
+
+After an authorized playback change, play representative media from the affected route, enable a subtitle for subtitle changes, and confirm the actual hardware transcode in session/log output when relevant. After acquisition changes, trace a request through queue, download, import and Jellyfin visibility; a green container alone does not prove import.

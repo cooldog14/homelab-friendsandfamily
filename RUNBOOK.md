@@ -147,7 +147,7 @@ Do not test by deleting data.
 
 ## storage migration guardrails
 
-- Check: current disk roles live in `AGENTS.md`; do not duplicate them here.
+- Check: current disk roles live in the [storage guide](.omp/skills/homelab-storage/SKILL.md); do not duplicate them here.
 - Plan: keep store IDs, virtiofs tags, and guest mountpoints stable unless a
   deploy changes them.
 - Repair: path changes need a full stop/start for guests using the share.

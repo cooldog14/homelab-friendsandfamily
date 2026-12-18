@@ -1,0 +1,20 @@
+---
+name: homelab-edge
+description: Use when working on reachability, private or public routes, DNS, access, bindings, Gluetun admin ports, ingress, egress, firewalls or tunnels.
+---
+
+## Scope and inventory
+
+- Private `caddy`: [Compose](../../../stacks/edge/docker-compose.yml), [Caddyfile](../../../stacks/edge/Caddyfile). Binds Tailscale, uses DNS-01 wildcard TLS and exact `@… host` matchers; `homelab-edge` is an external Docker network. Check each matcher and backend, including the service alias on the shared network when used. Cockpit `cockpit.h.malice.biz` → host `:9090` is private only, blocked on the VPS tunnel. Never duplicate a public name in private Caddy.
+- Public VPS: [Caddyfile](../../../vps/Caddyfile), [site definitions](../../../vps/sites/), [NAT](../../../vps/nftables.conf), [effective input/forward policy](../../../vps/nftables-firewall.conf), [VPS README](../../../vps/README.md). Public HTTP backends use `10.44.0.2`; Caddy forces h1/h2 (QUIC unreliable over DERP) and filters sensitive query/auth fields from logs. CrowdSec blacklist is active per recorded state.
+- Shared `gluetun`: [media Compose service](../../../stacks/media/docker-compose.yml#L44). qBittorrent, Prowlarr, FlareSolverr and slskd share its namespace and egress via the VPS. Admin ports `8701`, `9696`, `5030` publish on `172.17.0.1` for private Caddy, not via public DNAT. P2P DNAT is TCP/UDP `6881` and `50300` to `10.30.0.4`. Check Docker bridge subnet coverage against the [gluetun runbook](../../../RUNBOOK.md#lesson-2026-09-17-gluetun-outbound-subnets-must-cover-all-docker-bridges).
+
+Tailscale is the people/admin path. VPS `chill0` ↔ chill `wg0` carries public backends (`10.44.0.1` ↔ `10.44.0.2`, VPS UDP `51824`); VPS `wg0` ↔ gluetun is P2P exit (`10.30.0.1:51820` ↔ `10.30.0.4/32`). `10.30.0.5–7` are stale config, not live peers. The remote f&f site's separate hub is debian-01, not the VPS.
+
+## Before changing
+
+Start from the root with `PUBLIC_CADDY_SITES_DIR=vps/sites PRIVATE_CADDYFILE=stacks/edge/Caddyfile host/public-check.sh --config-lint`. Preserve documented exceptions: Jellyfin LAN TV bind, Screego host networking and observability loopback bindings. Public non-HTTP forwards to chill are Mumble `64738`, Neko `52000`, Screego `3478` and UDP `52100–52200`, Minecraft TCP `25565`. Do not widen bindings or add ports as a troubleshooting shortcut. Keep the [root rules and fallback shell](../../../AGENTS.md#access-matrix); never touch `/etc/wireguard` contents or flush VPS nftables.
+
+## Verify
+
+Compare declared and live public sites if a public check fails, before changing apps. After authorized changes test allowed and denied paths from the relevant sides (tailnet, public, VPS tunnel or LAN). Check expected route/backend and private-only rejection, not just DNS. See [private Caddy recovery](../../../RUNBOOK.md#private-caddy-bad-config) and [VPS Caddy recovery](../../../RUNBOOK.md#vps-caddy-bad-config).
