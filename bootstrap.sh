@@ -113,6 +113,8 @@ if [ "$daemon_changed" -eq 1 ]; then
 else
   echo "daemon.json unchanged, skipping docker restart"
 fi
+docker network inspect homelab-dashboard >/dev/null 2>&1 ||
+  docker network create --internal --subnet 10.253.253.0/29 homelab-dashboard
 systemctl reload ssh
 systemctl enable --now qemu-guest-agent tailscaled cockpit.socket homelab-backup.timer homelab-backup-watchdog.timer homelab-public-check.timer homelab-docker-prune.timer homelab-metrics.timer homelab-backup-stats.timer homelab-restic-check.timer homelab-music-import.timer homelab-firewall-neko.service
 # enable --now is a no-op for an already-active oneshot: restart re-applies

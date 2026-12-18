@@ -40,6 +40,10 @@ services:
       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./prometheus/rules:/etc/prometheus/rules:ro
       - ./state/prometheus:/prometheus
+    networks:
+      default:
+      homelab-dashboard:
+        ipv4_address: 10.253.253.4
     mem_limit: 1g
 
   alertmanager:
@@ -155,6 +159,7 @@ services:
     cpus: 0.5
     environment:
       TZ: Europe/Paris
+      BIND: 10.253.253.2
       PROMETHEUS_URL: http://prometheus:9090
       DOCKER_SOCKET: /var/run/docker.sock
       TAILSCALE_SOCKET: /var/run/tailscale/tailscaled.sock
@@ -180,13 +185,14 @@ services:
     networks:
       default:
       homelab-edge:
-        aliases: [dashboard]
+      homelab-dashboard:
+        ipv4_address: 10.253.253.2
     healthcheck:
       test:
         - CMD
         - python
         - -c
-        - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/health', timeout=3)
+        - import urllib.request; urllib.request.urlopen('http://10.253.253.2:8080/api/health', timeout=3)
       interval: 30s
       timeout: 5s
       retries: 3
@@ -219,3 +225,6 @@ networks:
   homelab-edge:
     external: true
     name: homelab-edge
+  homelab-dashboard:
+    external: true
+    name: homelab-dashboard

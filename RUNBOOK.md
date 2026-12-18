@@ -34,6 +34,17 @@ Do not test by deleting data.
   for mass exits — don't restart stacks one by one (proven 2026-10-19).
 - Record: detection time and repair time.
 
+## private Caddy address conflict after reboot
+
+- Detect: public checks pass but private checks fail, and Docker reports
+  `Address already in use` while starting private Caddy.
+- Inspect `docker network inspect homelab-dashboard`: dashboard owns
+  `10.253.253.2`, private Caddy `.3`, and Prometheus `.4`. Prometheus
+  previously obtained `.3` dynamically at boot, blocking Caddy startup.
+- Repair: apply the fixed Prometheus address before starting private Caddy.
+  Verify `home.h.malice.biz`, all private probes, and `homelab-alert-check`
+  where installed. Keep the Tailscale-only listener.
+
 ## private caddy bad config
 
 - Drill: test a bad edge Caddy config.
