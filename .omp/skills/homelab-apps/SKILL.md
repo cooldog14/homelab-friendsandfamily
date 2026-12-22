@@ -11,7 +11,7 @@ description: Use when working on Filebrowser, Immich uploads, Paperless, Stirlin
 | [photos](../../../stacks/photos/docker-compose.yml) | `immich-server`: `photos.malice.biz` and private `immich.h.malice.biz`; uploads bind guest `/mnt/data/photos` to `/photos`. `immich-machine-learning`, `immich-db`, `immich-redis`: internal. |
 | [docs](../../../stacks/docs/docker-compose.yml) | `paperless`: `paperless.malice.biz`; `paperless-db`, `paperless-redis`, `gotenberg`, `tika`: internal. `stirling-pdf`: private `stirling.h.malice.biz`; `kavita`: `kavita.malice.biz`. |
 | [comms](../../../stacks/comms/docker-compose.yml) | `mumble`: `mumble.malice.biz:64738` TCP/UDP with ACME cert; `neko`: `neko.malice.biz` plus WebRTC TCP/UDP 52000; `screego`: `screego.malice.biz`, TURN TCP/UDP 3478 and UDP 52100–52200; documented host networking exception. See [comms README](../../../stacks/comms/README.md). |
-| [games](../../../stacks/games/docker-compose.yml) | `mc`: Minecraft Paper TCP `mc.malice.biz:25565`. World and config in `/mnt/data/apps/minecraft`. |
+| [games](../../../stacks/games/docker-compose.yml) | `mc`: Minecraft Paper TCP `mc.malice.biz:25565`. World and config in `/mnt/data/apps/minecraft`. Starts on the latest Paper release; [restarts Tuesdays at 03:00 Europe/Paris](../../../host/homelab-minecraft-restart.timer). |
 | [media](../../../stacks/media/docker-compose.yml) | `suwayomi`: `mg.malice.biz` and private `suwayomi.h.malice.biz`; Tachidesk state in `/mnt/data/apps/suwayomi`. |
 
 ## Before changing

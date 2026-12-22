@@ -6,6 +6,7 @@ services:
     cap_drop:
       - ALL
     restart: unless-stopped
+    stop_grace_period: 2m
     mem_limit: 5g
     mem_reservation: 3g
     cpus: 2.0
@@ -16,7 +17,6 @@ services:
       - "10.44.0.2:25565:25565" # DNAT'd from the VPS
     environment:
       EULA: "TRUE"
-      VERSION: "26.2"
       TYPE: PAPER
       MEMORY: 4G
       # Stop ticking the world after 60s with no players; join resumes it.
