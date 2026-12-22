@@ -9,7 +9,7 @@ description: Use when working on music acquisition, tagging, review, dedupe, lib
 
 | Service | Role |
 |---|---|
-| `slskd` | Soulseek client; [config](../../../stacks/media/config/slskd/slskd.yml) and completion hook feed the inbox under `/mnt/data/media/music/inbox/slskd/complete`. |
+| `slskd` | Soulseek client (2 GiB memory cap); [config](../../../stacks/media/config/slskd/slskd.yml) and completion hook feed the inbox under `/mnt/data/media/music/inbox/slskd/complete`. |
 | `codetta` | Music management; mounts the music tree and slskd completion inbox. |
 | `octo-fiesta` | Downloads missing tracks in album mode into `/mnt/data/media/downloads/octo-fiesta`, not the library. Public `fiesta.malice.biz`. |
 | `wrtag` | Reviews and tags releases; curated output under `clean/<artist>/(<year>) <album>`, with track/disc numbering. |
