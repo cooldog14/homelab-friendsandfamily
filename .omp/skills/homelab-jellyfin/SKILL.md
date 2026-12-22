@@ -11,7 +11,7 @@ description: Use when working on Jellyfin, hardware transcodes, subtitles or the
 |---|---|
 | `jellyseerr` | `requests.malice.biz`; sends movie/TV requests to Radarr/Sonarr. |
 | `radarr`, `sonarr` | Organize movies/TV; import from `/mnt/pool/downloads` into `/mnt/pool/media/movies` and `/mnt/pool/media/tv`. |
-| `prowlarr`, `flaresolverr` | Indexer management and challenge handling. |
+| `prowlarr`, `flaresolverr` | Indexer management and challenge handling. FlareSolverr has a 2.5 GiB memory cap. |
 | `qbittorrent` | Acquisition into the shared downloads path. |
 | `bazarr` | Writes subtitles alongside library media. |
 | `jellyfin` | Playback from read-only `/pool/movies` and `/pool/tv`; `/dev/dri` provides the passed-through UHD 630; `/mnt/fast/jellyfin-cache` maps to `/cache`. |

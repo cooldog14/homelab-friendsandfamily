@@ -134,6 +134,7 @@ services:
 
   flaresolverr:
     image: ghcr.io/flaresolverr/flaresolverr:v3.5.0
+    mem_limit: 2560m
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -418,6 +419,7 @@ services:
 
   slskd:
     image: slskd/slskd:0.26.2
+    mem_limit: 2g
     security_opt:
       - no-new-privileges:true
     cap_drop:
