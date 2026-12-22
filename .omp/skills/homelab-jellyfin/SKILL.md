@@ -12,7 +12,7 @@ description: Use when working on Jellyfin, hardware transcodes, subtitles or the
 | `jellyseerr` | `requests.malice.biz`; sends movie/TV requests to Radarr/Sonarr. |
 | `radarr`, `sonarr` | Organize movies/TV; import from `/mnt/pool/downloads` into `/mnt/pool/media/movies` and `/mnt/pool/media/tv`. |
 | `prowlarr`, `flaresolverr` | Indexer management and challenge handling. FlareSolverr has a 2.5 GiB memory cap. |
-| `qbittorrent` | Acquisition into the shared downloads path. |
+| `qbittorrent` | Acquisition into the shared downloads path. Normal global upload cap: **30,500 KiB/s (~250 Mbps)**, leaving uplink headroom for remote Jellyfin. |
 | `bazarr` | Writes subtitles alongside library media. |
 | `aiostreams` | Gelato source configuration via SSH tunnel to host loopback `:8300`; runtime data under `stacks/media/state/aiostreams`. Jellyfin uses `http://aiostreams:3000` on the media network. |
 | `jellyfin` | Playback from read-only `/pool/movies`, `/pool/tv` and `/data/media/music`; `/dev/dri` provides the passed-through UHD 630; `/mnt/fast/jellyfin-cache` maps to `/cache`. Gelato can stage downloads in `/downloads/gelato` (host `/mnt/pool/downloads/gelato`); import completed files manually from Radarr/Sonarr at `/pool/downloads/gelato`. |
@@ -20,6 +20,8 @@ description: Use when working on Jellyfin, hardware transcodes, subtitles or the
 Jellyfin binds `10.44.0.2:8096` for `jellyfin.malice.biz` and `jellyfin.h.malice.biz`, and `192.168.1.200:8096` for direct LAN TV playback. Radarr, Sonarr, Bazarr, qBittorrent and Prowlarr have private management routes. FlareSolverr is an internal dependency.
 
 ## Before changing
+
+- qBittorrent saves the cap in its persistent `state/qbittorrent` config, not in Compose. If rebuilding without that state, set **Settings → Speed → Global Rate Limits → Upload** to `30500` KiB/s (not the alternative limit). With alternative mode off, verify that `/api/v2/transfer/uploadLimit` returns `31232000` bytes/s.
 
 - Before starting AIOStreams on a new host, create `state/aiostreams/instance.env` with mode `0600` and a locally generated `SECRET_KEY` (32 random bytes, hex encoded). Never put the key, provider credentials or the configured manifest URL in Git. Forward localhost with `ssh -N -L 8300:127.0.0.1:8300 chill-01`, open `http://localhost:8300/stremio/configure`, and copy the saved manifest URL into Gelato with `http://aiostreams:3000` in place of `http://localhost:8300`. Keep AIOStreams playback proxying off so Gelato gets upstream media URLs directly.
 
