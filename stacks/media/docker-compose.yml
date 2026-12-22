@@ -27,7 +27,8 @@ services:
       - ./state/jellyfin-config:/config
       # Disposable HLS/transcode cache lives on the fast SSD, not the VM root.
       - /mnt/fast/jellyfin-cache:/cache
-      - /mnt/data:/data
+      - /mnt/data/media/music:/data/media/music:ro
+      - /mnt/pool/downloads/gelato:/downloads/gelato
       - /mnt/pool/media/movies:/pool/movies:ro
       - /mnt/pool/media/tv:/pool/tv:ro
     restart: unless-stopped
