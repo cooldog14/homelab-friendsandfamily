@@ -39,6 +39,22 @@ services:
     environment:
       TZ: Europe/Paris
 
+  aiostreams:
+    image: ghcr.io/viren070/aiostreams:v2.39.2
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 768m
+    restart: unless-stopped
+    ports:
+      - "100.92.173.71:8300:3000"
+    environment:
+      BASE_URL: http://100.92.173.71:8300
+    env_file:
+      - path: ./state/aiostreams/instance.env
+        required: false
+    volumes:
+      - ./state/aiostreams/data:/app/data
+
   # VPN egress for torrent/P2P traffic (qbittorrent, prowlarr, flaresolverr,
   # slskd). Ported from the arr LXC: without this, P2P egresses via the home
   # IP instead of the VPS. Keys live in .env (never in git).
