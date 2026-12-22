@@ -11,6 +11,8 @@ description: Use when working on reachability, private or public routes, DNS, ac
 
 Tailscale is the people/admin path. VPS `chill0` ↔ chill `wg0` carries public backends (`10.44.0.1` ↔ `10.44.0.2`, VPS UDP `51824`); VPS `wg0` ↔ gluetun is P2P exit (`10.30.0.1:51820` ↔ `10.30.0.4/32`). `10.30.0.5–7` are stale config, not live peers. The remote f&f site's separate hub is debian-01, not the VPS.
 
+- AIOStreams publishes `100.92.173.71:8300` on the Tailscale IP only. No Caddy route, LAN or VPS binding.
+
 ## Before changing
 
 Start from the root with `PUBLIC_CADDY_SITES_DIR=vps/sites PRIVATE_CADDYFILE=stacks/edge/Caddyfile host/public-check.sh --config-lint`. Preserve documented exceptions: Jellyfin LAN TV bind, Screego host networking and observability loopback bindings. Public non-HTTP forwards to chill are Mumble `64738`, Neko `52000`, Screego `3478` and UDP `52100–52200`, Minecraft TCP `25565`. Do not widen bindings or add ports as a troubleshooting shortcut. Keep the [root rules and fallback shell](../../../AGENTS.md#access-matrix); never touch `/etc/wireguard` contents or flush VPS nftables.
