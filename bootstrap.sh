@@ -34,6 +34,7 @@ install -m 755 host/homelab-metrics /usr/local/bin/homelab-metrics
 install -m 755 host/homelab-restic-check /usr/local/bin/homelab-restic-check
 install -m 755 host/homelab-restic-retention /usr/local/bin/homelab-restic-retention
 install -m 755 host/homelab-music-import /usr/local/bin/homelab-music-import
+install -m 755 host/homelab-gelato-import /usr/local/bin/homelab-gelato-import
 install -m 755 host/homelab-wrtag-import /usr/local/bin/homelab-wrtag-import
 install -m 755 host/homelab-music-dedupe /usr/local/bin/homelab-music-dedupe
 PUBLIC_SITES_SRC=public-sites
@@ -43,6 +44,7 @@ rm -f /usr/local/share/homelab-public-sites/*.caddy
 install -m 644 "$PUBLIC_SITES_SRC"/*.caddy /usr/local/share/homelab-public-sites/
 install -m 644 host/homelab-backup.service host/homelab-backup.timer host/homelab-backup-watchdog.service host/homelab-backup-watchdog.timer host/homelab-public-check.service host/homelab-public-check.timer host/homelab-docker-prune.service host/homelab-docker-prune.timer host/homelab-firewall-neko.service host/homelab-metrics.service host/homelab-metrics.timer host/homelab-backup-stats.service host/homelab-backup-stats.timer host/homelab-restic-check.service host/homelab-restic-check.timer host/homelab-music-import.service host/homelab-music-import.timer 'host/notify@.service' /etc/systemd/system/
 install -m 644 host/homelab-minecraft-restart.service host/homelab-minecraft-restart.timer /etc/systemd/system/
+install -m 644 host/homelab-gelato-import.service host/homelab-gelato-import.timer /etc/systemd/system/
 # Refuse Docker start when shared virtiofs mounts are missing: containers would
 # otherwise initialise empty root-disk dirs and write into them.
 install -d -m 0755 /etc/systemd/system/docker.service.d
@@ -120,6 +122,7 @@ docker network inspect homelab-dashboard >/dev/null 2>&1 ||
 systemctl reload ssh
 systemctl enable --now qemu-guest-agent tailscaled cockpit.socket homelab-backup.timer homelab-backup-watchdog.timer homelab-public-check.timer homelab-docker-prune.timer homelab-metrics.timer homelab-backup-stats.timer homelab-restic-check.timer homelab-music-import.timer homelab-firewall-neko.service
 systemctl enable --now homelab-minecraft-restart.timer
+systemctl enable --now homelab-gelato-import.timer
 # enable --now is a no-op for an already-active oneshot: restart re-applies
 # the current wildcard rules after the script or bridges changed.
 systemctl restart homelab-firewall-neko.service

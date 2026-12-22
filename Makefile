@@ -45,6 +45,7 @@ check:
 	$(SHELLCHECK) bootstrap.sh host/backup.sh host/backup-watchdog.sh host/public-check.sh host/homelab-firewall-neko host/homelab-metrics host/homelab-restic-check host/homelab-wrtag-import vps/bootstrap.sh vps/homelab-traffic-report
 	python3 -c 'import ast,sys; [ast.parse(open(f, encoding="utf-8").read(), f) for f in sys.argv[1:]]' host/homelab-backup-stats host/homelab-restic-retention host/homelab-music-import host/homelab-music-dedupe stacks/observability/dashboard/*.py
 	python3 host/homelab-music-import --self-check
+	python3 host/homelab-gelato-import --self-check
 	python3 host/homelab-music-dedupe --self-check
 
 .PHONY: deploy host vps restore-test check

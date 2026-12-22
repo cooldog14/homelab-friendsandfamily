@@ -15,7 +15,7 @@ description: Use when working on Jellyfin, hardware transcodes, subtitles or the
 | `qbittorrent` | Acquisition into the shared downloads path. Normal global upload cap: **30,500 KiB/s (~250 Mbps)**, leaving uplink headroom for remote Jellyfin. |
 | `bazarr` | Writes subtitles alongside library media. |
 | `aiostreams` | Gelato source configuration via SSH tunnel to host loopback `:8300`; runtime data under `stacks/media/state/aiostreams`. Jellyfin uses `http://aiostreams:3000` on the media network. |
-| `jellyfin` | Playback from read-only `/pool/movies`, `/pool/tv` and `/data/media/music`; `/dev/dri` provides the passed-through UHD 630; `/mnt/fast/jellyfin-cache` maps to `/cache`. Gelato can stage downloads in `/downloads/gelato` (host `/mnt/pool/downloads/gelato`); import completed files manually from Radarr/Sonarr at `/pool/downloads/gelato`. |
+| `jellyfin` | Playback from read-only `/pool/movies`, `/pool/tv` and `/data/media/music`; `/dev/dri` provides the passed-through UHD 630; `/mnt/fast/jellyfin-cache` maps to `/cache`. Gelato stages in `/downloads/gelato` (host `/mnt/pool/downloads/gelato`, Arr `/pool/downloads/gelato`). |
 
 Jellyfin binds `10.44.0.2:8096` for `jellyfin.malice.biz` and `jellyfin.h.malice.biz`, and `192.168.1.200:8096` for direct LAN TV playback. Radarr, Sonarr, Bazarr, qBittorrent and Prowlarr have private management routes. FlareSolverr is an internal dependency.
 
@@ -27,6 +27,21 @@ Jellyfin binds `10.44.0.2:8096` for `jellyfin.malice.biz` and `jellyfin.h.malice
 
 - Preserve the read-only library, fast-disk cache and device mapping. Check the actual transcode method and render device; a configured device mapping alone does not prove hardware transcoding. See the [disk-full/cache recovery](../../../RUNBOOK.md#incident-2026-09-20-jellyfin-disk-full-then-green-glitch).
 - For shared gluetun namespace/bindings or private/public route changes, load [edge](../homelab-edge/SKILL.md). For underlying mounts, load [storage](../homelab-storage/SKILL.md). For acquisition failures see the [path and subnet incident](../../../RUNBOOK.md#incident-2026-10-14-requests-failed-stale-arr-paths--qbit-subnet-drift).
+
+## Gelato staging and import
+
+Gelato stages movies under `Movies/Title (YYYY)/` and episodes under
+`TV/Series/Season NN/`. Missing metadata stays flat for review. The weekly
+`homelab-gelato-import.timer` (Sunday 06:30 Europe/Paris) organizes recognizable
+flat files and moves only files with an accepted Arr proposal, a unique
+tracked title at or above 80% similarity, matching year or episode coordinates,
+and no existing library file. Radarr/Sonarr alone write to the final libraries.
+The importer neither adds titles nor triggers searches.
+
+Preview with `sudo /usr/local/bin/homelab-gelato-import --dry-run`; run manually
+with `sudo systemctl start homelab-gelato-import.service`. Review decisions with
+`sudo journalctl -u homelab-gelato-import.service` or inspect staged files in
+Radarr/Sonarr Manual Import.
 
 ## Verify
 
