@@ -14,7 +14,7 @@ description: Use when working on Jellyfin, hardware transcodes, subtitles or the
 | `prowlarr`, `flaresolverr` | Indexer management and challenge handling. FlareSolverr has a 2.5 GiB memory cap. |
 | `qbittorrent` | Acquisition into the shared downloads path. |
 | `bazarr` | Writes subtitles alongside library media. |
-| `jellyfin` | Playback from read-only `/pool/movies` and `/pool/tv`; `/dev/dri` provides the passed-through UHD 630; `/mnt/fast/jellyfin-cache` maps to `/cache`. |
+| `jellyfin` | Playback from read-only `/pool/movies`, `/pool/tv` and `/data/media/music`; `/dev/dri` provides the passed-through UHD 630; `/mnt/fast/jellyfin-cache` maps to `/cache`. Gelato can stage downloads in `/downloads/gelato` (host `/mnt/pool/downloads/gelato`); import completed files manually from Radarr/Sonarr at `/pool/downloads/gelato`. |
 
 Jellyfin binds `10.44.0.2:8096` for `jellyfin.malice.biz` and `jellyfin.h.malice.biz`, and `192.168.1.200:8096` for direct LAN TV playback. Radarr, Sonarr, Bazarr, qBittorrent and Prowlarr have private management routes. FlareSolverr is an internal dependency.
 
