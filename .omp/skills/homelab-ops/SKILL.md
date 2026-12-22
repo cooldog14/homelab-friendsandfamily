@@ -18,6 +18,8 @@ description: Use when working on Proxmox or VM operations, deployment, monitorin
 
 Host timer failure → [`notify@.service`](../../../host/notify@.service) → Gotify is separate from Prometheus → Alertmanager → bridge → Gotify. Check the journal for a missing `ALERT_URL` or delivery errors; malice backup also uses private Gotify via `OnFailure=notify@`. There is no PVE notification target recorded. Key chill checks: public-check every 15 min (including retired-host rejection), backup watchdog at 48h, backup stats every 6h, textfile metrics every 5 min, weekly restic check, Neko DOCKER-USER isolation, and weekly Docker prune without `-a` to retain images of stopped containers. Public reachability crosses into [edge](../homelab-edge/SKILL.md); backup/watchdog failures cross into [storage](../homelab-storage/SKILL.md).
 
+See live timers in [Cockpit → Services → Timers](https://cockpit.h.malice.biz) on chill-01, or run `systemctl list-timers --all` on the host of interest. Repo-managed homelab schedules live in [`host/*.timer`](../../../host/), including the Tuesday Minecraft restart.
+
 ## Before changing
 
 - Use [`make check`](../../../Makefile) for repo validation. Commit/push the intended revision first; `make deploy` ships local stack files to chill-01 and preserves live env/state, but syncs the whole stacks tree, so inspect what is in the working tree. `make host` ships [`bootstrap.sh`](../../../bootstrap.sh) and host tooling to chill-01; `make vps` ships public edge settings via SSH. Run only the affected deploy target when authorized. Chill deploys require direct SSH/rsync and sudo; VPS uses key-only SSH and no rsync.
