@@ -1,0 +1,492 @@
+#!/usr/bin/env python3
+import argparse
+from collections import Counter
+from dataclasses import dataclass
+from difflib import SequenceMatcher
+import fcntl
+import json
+import os
+from pathlib import Path, PurePosixPath
+import re
+import subprocess
+from tempfile import TemporaryDirectory
+import time
+import unicodedata
+from urllib.parse import urlencode
+import xml.etree.ElementTree as ET
+
+
+MOUNT = Path('/mnt/pool')
+STAGING = MOUNT / 'downloads/gelato'
+EXTENSIONS = {'.mkv', '.mp4', '.webm', '.avi', '.m4v', '.mov', '.ts'}
+GUID = r' - [a-fA-F0-9]{32}'
+EPISODE = re.compile(r'(.+) - S([0-9]{1,9})E([0-9]{1,9})' + GUID)
+MOVIE = re.compile(r'(.+) \(([1-9][0-9]{3})\)' + GUID)
+SEASON = re.compile(r'Season ([0-9]{2,9})')
+
+
+@dataclass(frozen=True)
+class Media:
+    title: str
+    year: int | None = None
+    season: int | None = None
+    episode: int | None = None
+
+    @property
+    def folder(self):
+        if self.year is not None:
+            return Path('Movies', f'{self.title} ({self.year})')
+        return Path('TV', self.title, f'Season {self.season:02}')
+
+
+def is_dir(path):
+    return not path.is_symlink() and path.is_dir()
+
+
+def candidate(path):
+    return (not path.name.startswith('.') and path.suffix.lower() in EXTENSIONS
+            and re.search(GUID + '$', path.stem) and not path.is_symlink() and path.is_file())
+
+
+def parse(path):
+    if match := EPISODE.fullmatch(path.stem):
+        title, season, episode = match.groups()
+        if title.strip() not in ('', '.', '..') and not title.startswith('.') and int(episode) > 0:
+            return Media(title, season=int(season), episode=int(episode))
+    if match := MOVIE.fullmatch(path.stem):
+        title, year = match.groups()
+        if title.strip() and not title.startswith('.'):
+            return Media(title, year=int(year))
+    return None
+
+
+def report(counts, kind, path, reason):
+    counts[kind] += 1
+    print(f'{kind}: {str(path)!r}: {reason}', flush=True)
+
+
+def organize(root, dry, counts):
+    for source in sorted(root.iterdir()):
+        if not candidate(source):
+            continue
+        media = parse(source)
+        if media is None:
+            report(counts, 'review', source.name, 'unrecognized flat filename')
+            continue
+        destination = root / media.folder / source.name
+        try:
+            parent = root
+            for component in media.folder.parts:
+                parent /= component
+                if os.path.lexists(parent) and not is_dir(parent):
+                    break
+                if not dry:
+                    parent.mkdir(exist_ok=True)
+            else:
+                if not os.path.lexists(destination):
+                    if not dry:
+                        os.link(source, destination, follow_symlinks=False)
+                        source.unlink()
+                    report(counts, 'preview' if dry else 'organized', source.name,
+                           f'to {str(destination.relative_to(root))!r}')
+                    continue
+            report(counts, 'review', source.name, 'staging destination collision')
+        except FileExistsError:
+            report(counts, 'review', source.name, 'staging destination collision')
+        except OSError as exc:
+            report(counts, 'error', source.name, f'migration failed (errno {exc.errno})')
+
+
+def structured(root, counts):
+    for category in ('Movies', 'TV'):
+        base = root / category
+        if not is_dir(base):
+            continue
+        for title in sorted(base.iterdir()):
+            if title.name.startswith('.') or not is_dir(title):
+                continue
+            folders = [title] if category == 'Movies' else sorted(title.iterdir())
+            for folder in folders:
+                season = SEASON.fullmatch(folder.name) if category == 'TV' else None
+                if category == 'TV' and (not season or not is_dir(folder)):
+                    continue
+                for path in sorted(folder.iterdir()):
+                    if not candidate(path):
+                        continue
+                    media = parse(path)
+                    if (media is None or (media.year is None) != bool(season)
+                            or (season and media.season != int(season[1]))):
+                        report(counts, 'review', path.relative_to(root), 'filename disagrees with staging layout')
+                    else:
+                        yield path, media
+
+
+APPS = {'radarr': (7878, 'movie', '/pool/movies'), 'sonarr': (8989, 'series', '/pool/tv')}
+ARR_STAGING = PurePosixPath('/pool/downloads/gelato')
+
+
+class ArrError(Exception):
+    pass
+
+
+class Arr:
+    def __init__(self, app):
+        self.app = app
+        port, self.kind, self.library = APPS[app]
+        try:
+            config = ET.parse(f'/opt/stacks/media/state/{app}/config.xml')
+            self.key = config.findtext('ApiKey', '').strip()
+            base = config.findtext('UrlBase', '').strip('/')
+        except (OSError, ET.ParseError):
+            raise ArrError('cannot read Arr configuration') from None
+        if not re.fullmatch(r'[A-Za-z0-9_-]+', self.key) or not re.fullmatch(r'[A-Za-z0-9/_-]*', base):
+            raise ArrError('invalid Arr configuration')
+        self.url = f'http://127.0.0.1:{port}' + (f'/{base}' if base else '') + '/api/v3/'
+
+    def request(self, route, query=None, data=None):
+        url = self.url + route + ('?' + urlencode(query) if query else '')
+        config = f'header = "X-Api-Key: {self.key}"\n'
+        if data is not None:
+            config += 'header = "Content-Type: application/json"\n'
+            config += f'data-binary = {json.dumps(json.dumps(data))}\n'
+        try:
+            result = subprocess.run(
+                ['docker', 'exec', '-i', f'media-{self.app}-1', 'curl', '-q', '--config', '-',
+                 '--silent', '--globoff', '--connect-timeout', '5', '--max-time', '20',
+                 '--write-out', '\n%{http_code}', url],
+                input=config, text=True, encoding='utf-8', errors='replace', capture_output=True, timeout=25)
+        except (OSError, subprocess.TimeoutExpired):
+            raise ArrError('Arr transport failed') from None
+        body, _, status = result.stdout.rpartition('\n')
+        if result.returncode or not re.fullmatch(r'[1-5][0-9]{2}', status):
+            raise ArrError('Arr transport failed')
+        if not status.startswith('2'):
+            raise ArrError(f'Arr HTTP {status}')
+        try:
+            return json.loads(body)
+        except ValueError:
+            raise ArrError('invalid Arr response') from None
+
+
+def records(value):
+    if not isinstance(value, list) or not all(isinstance(row, dict) for row in value):
+        raise ArrError('invalid Arr record list')
+    return value
+
+
+def positive(value):
+    return type(value) is int and value > 0
+
+
+def under(path, root):
+    if not isinstance(path, str):
+        return False
+    path = PurePosixPath(path)
+    return '..' not in path.parts and path != PurePosixPath(root) and path.is_relative_to(root)
+
+
+def normalize(title):
+    if not isinstance(title, str):
+        return ''
+    folded = unicodedata.normalize('NFKD', title).encode('ascii', 'ignore').decode().casefold()
+    return re.sub(r'[^a-z0-9]+', ' ', folded).strip()
+
+
+def close_title(staged, canonical):
+    return bool(staged and canonical and SequenceMatcher(None, staged, canonical, autojunk=False).ratio() >= .80)
+
+
+def coordinates(row, media):
+    return row.get('seasonNumber') == media.season and row.get('episodeNumber') == media.episode
+
+
+def no_file(row, id_key):
+    return row.get('hasFile') is False and row.get(id_key) in (None, 0)
+
+
+@dataclass(frozen=True)
+class Match:
+    path: Path
+    media: Media
+    row: dict
+    title_id: int
+    target_id: int
+
+
+def propose(kind, library, media, path, expected, rows, tracked):
+    rows = [row for row in rows if row.get('path') == expected]
+    if len(rows) != 1:
+        return None, 'Arr proposal missing or ambiguous'
+    row = rows[0]
+    rejections = row.get('rejections')
+    if rejections != []:
+        unknown = {'Unknown Series', 'Unknown Movie'}
+        labels = sorted(label for label in unknown if isinstance(rejections, list) and any(
+            isinstance(rejection, dict) and rejection.get('reason') == label for rejection in rejections))
+        return None, ', '.join(labels) if labels else 'Arr rejected proposal'
+    title = row.get(kind)
+    if not isinstance(title, dict) or not positive(title.get('id')):
+        return None, f'untracked {kind}'
+    quality, languages = row.get('quality'), row.get('languages')
+    if (not isinstance(quality, dict) or not isinstance(quality.get('quality'), dict)
+            or not positive(quality['quality'].get('id')) or not isinstance(languages, list)
+            or not languages or not all(isinstance(lang, dict) and type(lang.get('id')) is int for lang in languages)):
+        return None, 'missing Arr quality or languages'
+    normalized = normalize(media.title)
+    eligible = [item for item in tracked if positive(item.get('id'))
+                and (kind != 'movie' or item.get('year') == media.year)
+                and close_title(normalized, normalize(item.get('title')))]
+    title_id = title['id']
+    if len(eligible) != 1 or eligible[0]['id'] != title_id:
+        return None, 'no unique tracked title at the 80% floor with matching year'
+    if kind == 'movie':
+        target_id = title_id
+    else:
+        if not under(title.get('path'), library):
+            return None, 'series path outside TV library'
+        episodes = row.get('episodes')
+        if not isinstance(episodes, list) or len(episodes) != 1 or not isinstance(episodes[0], dict):
+            return None, 'not exactly one proposed episode'
+        episode = episodes[0]
+        if not positive(episode.get('id')) or not coordinates(episode, media):
+            return None, 'wrong proposed episode'
+        target_id = episode['id']
+    return Match(path, media, row, title_id, target_id), ''
+
+
+def check_target(arr, match):
+    kind = arr.kind
+    endpoint = 'movie' if kind == 'movie' else 'episode'
+    current = arr.request(f'{endpoint}/{match.target_id}')
+    if not isinstance(current, dict) or current.get('id') != match.target_id:
+        return 'target identity changed'
+    if kind == 'movie':
+        if (current.get('year') != match.media.year or not under(current.get('path'), arr.library)
+                or not close_title(normalize(match.media.title), normalize(current.get('title')))):
+            return 'movie title, year or library path changed'
+    elif current.get('seriesId') != match.title_id or not coordinates(current, match.media):
+        return 'episode coordinates or series changed'
+    if not no_file(current, endpoint + 'FileId'):
+        return 'target already has a file or file status is unknown'
+    return ''
+
+
+def matches(arr, root, entries, counts):
+    tracked = records(arr.request(arr.kind))
+    proposals = {}
+    selected = []
+    for path, media in entries:
+        relative = path.relative_to(root)
+        parent = str(ARR_STAGING / relative.parent)
+        if parent not in proposals:
+            proposals[parent] = records(arr.request('manualimport', {
+                'folder': parent, 'filterExistingFiles': 'false'}))
+        match, reason = propose(arr.kind, arr.library, media, path, str(ARR_STAGING / relative),
+                                proposals[parent], tracked)
+        if match:
+            selected.append(match)
+        else:
+            report(counts, 'review', relative, reason)
+    duplicates = Counter(match.target_id for match in selected)
+    for match in selected:
+        relative = match.path.relative_to(root)
+        if duplicates[match.target_id] != 1:
+            report(counts, 'review', relative, 'multiple staged files claim the same target')
+        else:
+            yield match
+
+
+def submit(arr, root, match):
+    path = match.path
+    if not all(is_dir(p) for p in path.parents if p == root or p.is_relative_to(root)) or not candidate(path):
+        raise ArrError('staged source changed')
+    try:
+        size = path.stat().st_size
+    except OSError:
+        raise ArrError('cannot stat staged source') from None
+    row = match.row
+    entry = {key: row.get(key) for key in ('path', 'folderName', 'quality', 'languages', 'releaseGroup', 'indexerFlags')}
+    movie = arr.kind == 'movie'
+    endpoint = 'movie' if movie else 'episode'
+    if movie:
+        entry['movieId'] = match.target_id
+    else:
+        entry.update(seriesId=match.title_id, episodeIds=[match.target_id])
+        if 'releaseType' in row:
+            entry['releaseType'] = row['releaseType']
+    command = arr.request('command', data={'name': 'ManualImport', 'importMode': 'move', 'files': [entry]})
+    if not isinstance(command, dict) or not positive(command.get('id')):
+        raise ArrError('import submission status uncertain')
+    for _ in range(60):
+        status = arr.request(f'command/{command["id"]}')
+        state = status.get('status') if isinstance(status, dict) else None
+        if state == 'completed':
+            break
+        if state not in ('queued', 'started'):
+            raise ArrError('import command failed or status uncertain')
+        time.sleep(2)
+    else:
+        raise ArrError('import command polling timed out')
+    updated = arr.request(f'{endpoint}/{match.target_id}')
+    file_id = updated.get(endpoint + 'FileId') if isinstance(updated, dict) else None
+    if (not positive(file_id) or updated.get('id') != match.target_id
+            or updated.get('hasFile') is not True or os.path.lexists(path)):
+        raise ArrError('completed command did not verify target file and source move')
+    imported = arr.request(f'{endpoint}file/{file_id}')
+    if (not isinstance(imported, dict) or imported.get('id') != file_id
+            or not under(imported.get('path'), arr.library) or imported.get('size') != size):
+        raise ArrError('imported file path or size did not verify')
+
+
+def run(root, dry, connect=Arr):
+    counts = Counter()
+    organize(root, dry, counts)
+    entries = list(structured(root, counts))
+    for app, (_, kind, _) in APPS.items():
+        relevant = [(path, media) for path, media in entries if (media.year is not None) == (kind == 'movie')]
+        if not relevant:
+            continue
+        file = app
+        try:
+            arr = connect(app)
+            for match in matches(arr, root, relevant, counts):
+                file = match.path.relative_to(root)
+                if reason := check_target(arr, match):
+                    report(counts, 'review', file, reason)
+                elif dry:
+                    report(counts, 'preview', file, f'eligible {app} target {match.target_id}')
+                else:
+                    submit(arr, root, match)
+                    report(counts, 'imported', file, f'{app} target {match.target_id}')
+        except ArrError as exc:
+            report(counts, 'error', file, f'{app}: {exc}')
+    print(' '.join(f'{key}={counts[key]}' for key in ('organized', 'imported', 'review', 'error', 'preview')))
+    return bool(counts['error'])
+
+
+def self_check():
+    with TemporaryDirectory() as directory:
+        root = Path(directory)
+        name = f'Tim and Eric - S01E01 - {"a" * 32}.MKV'
+        flat = root / name
+        flat.write_bytes(b'episode')
+        (root / f'.hidden - {"a" * 32}.mkv').write_bytes(b'hidden')
+        (root / f'Show - S01E01 - {"b" * 32}.partial').write_bytes(b'partial')
+        (root / f'Show - S01E01 - {"c" * 32}.mkv').symlink_to(flat)
+        counts = Counter()
+        organize(root, True, counts)
+        assert flat.is_file() and not (root / 'TV').exists() and counts == {'preview': 1}
+        organize(root, False, counts)
+        [(moved, media)] = structured(root, counts)
+        assert moved == root / 'TV/Tim and Eric/Season 01' / name
+        assert moved.read_bytes() == b'episode' and not flat.exists() and media.episode == 1
+        flat.write_bytes(b'collision')
+        organize(root, False, counts)
+        assert flat.read_bytes() == b'collision' and moved.read_bytes() == b'episode'
+        assert counts == {'preview': 1, 'organized': 1, 'review': 1}
+        flat.unlink()
+        check_import(root, moved)
+    print('Gelato import self-check passed')
+
+
+def check_import(root, episode):
+    movie_folder = root / 'Movies/abcde (2020)'
+    movie_folder.mkdir(parents=True)
+    movie = movie_folder / f'abcde (2020) - {"d" * 32}.mkv'
+    movie.write_bytes(b'movie')
+    installed = root / 'installed.mkv'
+
+    class Fake:
+        def __init__(self, app):
+            _, self.kind, self.library = APPS[app]
+            self.posts = 0
+            self.mode = 'good'
+            self.path = movie if self.kind == 'movie' else episode
+
+        def request(self, route, query=None, data=None):
+            movie_app = self.kind == 'movie'
+            title = {'id': 1, 'title': 'abcdf' if movie_app else 'Tim and Eric',
+                     'year': 2020, 'path': self.library + '/Title'}
+            ep = {'id': 2, 'seriesId': 1, 'seasonNumber': 1, 'episodeNumber': 1}
+            if route == self.kind:
+                if self.mode == 'unknown':
+                    return []
+                return [dict(title, year=2021 if self.mode == 'year' else 2020,
+                             title='abcfg' if self.mode == 'below' else title['title'])]
+            if route == 'manualimport':
+                row = {self.kind: title, 'episodes': [dict(ep, episodeNumber=2)] if self.mode == 'episode' else [ep],
+                       'rejections': [{'reason': 'Unknown Series'}] if self.mode == 'rejected' else [],
+                       'quality': {'quality': {'id': 1}}, 'languages': [{'id': 1}], 'folderName': 'Title',
+                       'releaseGroup': '', 'indexerFlags': 0}
+                assert query['folder'] == str(ARR_STAGING / self.path.parent.relative_to(root))
+                rows = [dict(row, path=str(ARR_STAGING / p.relative_to(root)))
+                        for p in self.path.parent.glob('*.mkv' if movie_app else '*.MKV')]
+                return rows * (2 if self.mode == 'ambiguous' else 1)
+            if route in ('movie/1', 'episode/2'):
+                return dict(title if movie_app else ep, hasFile=installed.exists() or self.mode == 'existing',
+                            **{('movie' if movie_app else 'episode') + 'FileId': 4 if installed.exists() else 0})
+            if route == 'command':
+                self.posts += 1
+                [entry] = data['files']
+                assert data['importMode'] == 'move' and data['name'] == 'ManualImport'
+                assert entry['path'] == str(ARR_STAGING / self.path.relative_to(root))
+                assert (entry['movieId'] == 1 if movie_app else entry['seriesId'] == 1 and entry['episodeIds'] == [2])
+                assert 'downloadId' not in entry
+                if self.mode != 'failed':
+                    self.path.rename(installed)
+                return {'id': 3}
+            if route == 'command/3':
+                return {'status': 'failed' if self.mode == 'failed' else 'completed'}
+            assert route == ('moviefile/4' if movie_app else 'episodefile/4')
+            return {'id': 4, 'path': self.library + '/Title/file.mkv', 'size': installed.stat().st_size}
+
+    radarr, sonarr = Fake('radarr'), Fake('sonarr')
+    connect = {'radarr': radarr, 'sonarr': sonarr}.__getitem__
+    sonarr.mode = 'unknown'
+    assert not run(root, True, connect) and movie.exists() and episode.exists() and radarr.posts == sonarr.posts == 0
+    for mode in ('year', 'below', 'ambiguous', 'existing', 'rejected', 'unknown'):
+        radarr.mode = mode
+        assert not run(root, False, connect) and radarr.posts == sonarr.posts == 0
+    radarr.mode, sonarr.mode = 'unknown', 'episode'
+    assert not run(root, False, connect) and sonarr.posts == 0
+    radarr.mode, sonarr.mode = 'good', 'unknown'
+    duplicate = movie.with_name(movie.name.replace('d' * 32, 'e' * 32))
+    duplicate.write_bytes(b'duplicate')
+    assert not run(root, False, connect) and radarr.posts == 0
+    duplicate.unlink()
+    radarr.mode = 'failed'
+    assert run(root, False, connect) and radarr.posts == 1 and movie.exists()
+    radarr.mode = 'good'
+    assert not run(root, False, connect) and radarr.posts == 2 and not movie.exists()
+    assert installed.read_bytes() == b'movie' and episode.exists()
+    installed.unlink()
+    sonarr.mode = 'good'
+    assert not run(root, False, connect) and sonarr.posts == 1 and not episode.exists()
+    assert installed.read_bytes() == b'episode'
+
+
+def main():
+    parser = argparse.ArgumentParser(description='Organize Gelato staging and import confident Arr matches')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--dry-run', action='store_true')
+    mode.add_argument('--self-check', action='store_true')
+    args = parser.parse_args()
+    if args.self_check:
+        self_check()
+        return 0
+    if not os.path.ismount(MOUNT) or not all(is_dir(p) for p in (MOUNT, STAGING.parent, STAGING)):
+        print('error: mounted pool and existing non-symlink Gelato staging required')
+        return 1
+    if args.dry_run:
+        return run(STAGING, True)
+    with open('/run/lock/homelab-gelato-import.lock', 'a') as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            print('skip: Gelato importer already running')
+            return 0
+        return run(STAGING, False)
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
