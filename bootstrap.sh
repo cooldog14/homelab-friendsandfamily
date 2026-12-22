@@ -90,6 +90,7 @@ sysctl --system > /dev/null
 ufw allow in on eth0 from 192.168.1.0/24 to any port 22 2>/dev/null || true
 ufw delete allow 53/tcp 2>/dev/null || true
 ufw delete allow 53/udp 2>/dev/null || true
+install -D -m 644 host/cockpit.conf /etc/cockpit/cockpit.conf
 # Cockpit is host admin + web terminal. Keep it a people-only path:
 # tailscale0 allow covers direct tailnet clients; 172.18.0.0/16 covers ONLY
 # the pinned edge_default subnet (edge Caddy proxies cockpit.h via

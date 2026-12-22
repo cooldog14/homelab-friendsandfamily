@@ -13,6 +13,8 @@ Tailscale is the people/admin path. VPS `chill0` ↔ chill `wg0` carries public 
 
 - AIOStreams publishes `127.0.0.1:8300` for an admin SSH tunnel only. No Caddy route, LAN or VPS binding.
 
+Cockpit's [origin allowlist](../../../host/cockpit.conf) must match its private HTTPS hostname. An HTTP 200 on the login page does not verify the authenticated WebSocket.
+
 ## Before changing
 
 Start from the root with `PUBLIC_CADDY_SITES_DIR=vps/sites PRIVATE_CADDYFILE=stacks/edge/Caddyfile host/public-check.sh --config-lint`. Preserve documented exceptions: Jellyfin LAN TV bind, Screego host networking and observability loopback bindings. Public non-HTTP forwards to chill are Mumble `64738`, Neko `52000`, Screego `3478` and UDP `52100–52200`, Minecraft TCP `25565`. Do not widen bindings or add ports as a troubleshooting shortcut. Keep the [root rules and fallback shell](../../../AGENTS.md#access-matrix); never touch `/etc/wireguard` contents or flush VPS nftables.
