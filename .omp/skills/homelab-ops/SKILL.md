@@ -33,4 +33,6 @@ See live timers in [Cockpit → Services → Timers](https://cockpit.h.malice.bi
 
 ## Verify
 
+Grafana Homelab overview shows Jellyfin playback negotiation, successful stream headers (initial ranges and segment zero), outgoing provider latency and failures over 15 minutes. The dashboard reads admin-only `/gelato/playback-metrics`; check `homelab_jellyfin_requests_total`, `homelab_jellyfin_milliseconds_total` and `homelab_jellyfin_failures_total` by `stage`. Client-reported failures and HTTP failures can overlap. These are server measurements, not time to first decoded frame.
+
 After authorized host or monitoring changes use `systemctl status` and `systemctl list-timers` on the affected host; check the affected scrape, probe or notification output. For a missing alert follow Prometheus rule state → Alertmanager routing/grouping → bridge delivery → Gotify; for timer alerts start with the unit and `notify@` journal. Do not simulate an outage for routine changes.

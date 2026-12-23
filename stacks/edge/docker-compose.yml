@@ -30,6 +30,8 @@ services:
         # Published ports must DNAT to the interface the listeners bind to.
         gw_priority: 1
       homelab-edge:
+        # Jellyfin trusts this proxy only, never the NAT gateway or whole bridge.
+        ipv4_address: 172.26.0.250
       homelab-dashboard:
         ipv4_address: 10.253.253.3
     ports:

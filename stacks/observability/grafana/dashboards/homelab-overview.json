@@ -5,7 +5,7 @@
   "timezone": "browser",
   "editable": true,
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "refresh": "30s",
   "time": { "from": "now-6h", "to": "now" },
   "panels": [
@@ -545,6 +545,39 @@
         "sortBy": [{ "displayName": "Value #A", "desc": true }],
         "footer": { "show": false }
       }
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "Jellyfin · démarrage côté serveur (moyenne 15 min)",
+      "description": "Temps avant les en-têtes HTTP : lecture directe, premier segment HLS et négociation séparément. Ne mesure pas le décodage client.",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 60 },
+      "fieldConfig": { "defaults": { "unit": "ms", "min": 0 }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "expr": "increase(homelab_jellyfin_milliseconds_total{stage=~\"audio|video|hls|playback_info\"}[15m]) / increase(homelab_jellyfin_requests_total[15m])", "legendFormat": "{{stage}}" }
+      ]
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "Jellyfin · fournisseurs (moyenne 15 min)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 60 },
+      "fieldConfig": { "defaults": { "unit": "ms", "min": 0 }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "expr": "increase(homelab_jellyfin_milliseconds_total{stage=~\"aiostreams|deezer|itunes|jellyfiesta\"}[15m]) / increase(homelab_jellyfin_requests_total[15m])", "legendFormat": "{{stage}}" }
+      ]
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "Jellyfin · échecs de lecture et fournisseurs (15 min)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 68 },
+      "targets": [
+        { "refId": "A", "expr": "increase(homelab_jellyfin_failures_total[15m])", "legendFormat": "{{stage}}" }
+      ]
     }
   ]
 }

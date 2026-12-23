@@ -42,7 +42,7 @@
 	@grafana host grafana.h.malice.biz
 	# Private Jellyfin: tailnet clients stream direct instead of hairpinning
 	# LAN -> internet -> VPS -> WG (jellyfin.malice.biz resolves to the VPS
-	# everywhere; see media compose for the LAN .28:8096 direct path).
+	# everywhere; see media compose for the LAN .200:8096 direct path).
 	@jellyfin host jellyfin.h.malice.biz
 	route {
 		reverse_proxy @files filebrowser:80
@@ -68,7 +68,7 @@
 		reverse_proxy @grafana grafana:3000
 		# No websocket config needed: Jellyfin WS is same-origin /socket on 8096,
 		# Caddy proxies Upgrade transparently.
-		reverse_proxy @jellyfin 10.44.0.2:8096
+		reverse_proxy @jellyfin jellyfin:8096
 		reverse_proxy @dashboard dashboard:8080
 		respond "unknown private service" 404
 	}

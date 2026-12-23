@@ -526,6 +526,7 @@ class Collectors:
                 ("session_payload", jellyfin.sessions),
                 ("info_payload", jellyfin.system_info),
                 ("recent_payload", jellyfin.recent),
+                ("playback_metrics", jellyfin.playback_metrics),
             ):
                 try:
                     entry[key] = call()

@@ -46,6 +46,10 @@ verify a known owned track streams byte-identically to disk, album acquisition p
 FLAC files, and a second album request skips them without downloading.
 Redeploy with the media and JellyFiesta env files and `compose.v2.yaml` plus the overlay.
 
+### Next-track preparation
+
+JellyFiesta uses authenticated play reports with `NowPlayingQueue` and progress at 70% to warm one successor. It reads up to 128 KiB of owned audio or calls the private engine `POST /prepare` for a two-minute metadata/owned-file lookup. No acquisition or play history for skipped tracks. Clients that omit the queue cannot use this optimization.
+
 ### Search latency
 
 JellyFiesta waits up to 200 ms for external music matches when local results
