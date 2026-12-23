@@ -1,6 +1,6 @@
 ---
 name: homelab-music
-description: Use when working on music acquisition, tagging, review, dedupe, library or playback through slskd, Codetta, Octo-Fiesta, Navidrome or Feishin.
+description: Use when working on music acquisition, tagging, review, dedupe, library or playback through slskd, Codetta, Navidrome, JellyFiesta or Jellyfin.
 ---
 
 ## Scope and inventory
@@ -11,9 +11,7 @@ description: Use when working on music acquisition, tagging, review, dedupe, lib
 |---|---|
 | `slskd` | Soulseek client. [Config](../../../stacks/media/config/slskd/slskd.yml) shares the music tree read-only; only `inbox/slskd` is writable within it. |
 | `codetta` | Music management, review and tagging. Mounts `/mnt/data/media/music` as `/music`. Replaces wrtag and the old import timer. |
-| `octo-fiesta` | Downloads missing tracks in album mode into `/mnt/data/media/music/inbox/octo-fiesta`. Public `fiesta.malice.biz`. |
 | `navidrome` | Reads `/mnt/data/media/music` as `/music:ro`; public `nvdr.malice.biz`. The mount does not establish which roots the live server indexes. |
-| `feishin` | Public `player.malice.biz`; plays through Octo-Fiesta. |
 | `jellyfiesta` | Separate private Compose project on `media_default`. Self-contained v2 engine: local Jellyfin/inbox lookup, direct Deezer FLAC/MP3 acquisition and album download, and temporary YouTube fallback. No Octo-Fiesta or Subsonic dependency. |
 
 slskd and Codetta are private. The user upload inbox is `/mnt/data/media/music/inbox/user` via `filebrowser-upload` ([apps](../homelab-apps/SKILL.md)). Load [edge](../homelab-edge/SKILL.md) for Gluetun or exposure changes.
@@ -37,10 +35,12 @@ Never publish companion ports. Keep `/mnt/fast/jellyfiesta/youtube` and its
 
 The v2 engine resolves owned files first through Jellyfin and its inbox catalog, streams
 the local file with the right audio MIME type and Range 206, acquires missing Deezer
-tracks directly as FLAC using the same `BF_CBC_STRIPE` Blowfish decryption as Octo-Fiesta,
+tracks directly as FLAC using Deezer's `BF_CBC_STRIPE` Blowfish decryption,
 and falls back to temporary YouTube only when no provider matches. Album acquisition
 writes `{artist}/{album}/{track} - {title}.flac` under
 `/mnt/data/media/music/inbox/jellyfiesta`, skips cached or owned tracks, and tags files.
+The retired Octo-Fiesta downloads remain under `/mnt/data/media/music/inbox/octo-fiesta`
+as library content; JellyFiesta uses its own inbox directory.
 Check `/health` for `provider: filesystem+deezer` and `local_library_configured: true`;
 verify a known owned track streams byte-identically to disk, album acquisition produces
 FLAC files, and a second album request skips them without downloading.

@@ -47,8 +47,6 @@ services:
   media/jellyseerr: {label: Requests, public_host: requests}
   media/navidrome: {label: Navidrome, public_host: nvdr}
   media/codetta: {label: Codetta, private_host: codetta}
-  media/octo-fiesta: {label: Octo-Fiesta, public_host: fiesta}
-  media/feishin: {label: Feishin, public_host: player}
   media/suwayomi: {label: Suwayomi, private_host: suwayomi, public_host: mg}
   media/slskd: {label: slskd, private_host: slskd}
   photos/immich-server: {label: Immich, private_host: immich, public_host: photos}
