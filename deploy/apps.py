@@ -310,11 +310,15 @@ def rollback():
     print('Previous configuration restored; application data untouched.')
 
 
+def record_revision(sha):
+    stamp = datetime.now(timezone.utc).isoformat()
+    install(LIVE / MARKERS[1], f'{sha}\n'.encode())
+    install(LIVE / MARKERS[0], f'commit={sha}\nbranch=main\ndirty=0\ndeployed_at={stamp}\n'.encode())
+
+
 def publish(sha):
     verify()
-    stamp = datetime.now(timezone.utc).isoformat()
-    install(LIVE / MARKERS[1], f'{sha}\\n'.encode())
-    install(LIVE / MARKERS[0], f'commit={sha}\\nbranch=main\\ndirty=0\\ndeployed_at={stamp}\\n'.encode())
+    record_revision(sha)
     if PENDING.exists():
         retire(PREVIOUS)
         PENDING.rename(PREVIOUS)
