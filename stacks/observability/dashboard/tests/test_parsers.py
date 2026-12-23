@@ -603,6 +603,7 @@ class PayloadTests(unittest.TestCase):
         )
         self.assertEqual(meta["commit"], "abc123")
         self.assertEqual(meta["dirty"], "0")
+        self.assertEqual(parsers.parse_deployed_meta("token=secret\nother\tvalue"), {"token": "secret"})
 
 
 # --------------------------------------------------------------------------- #

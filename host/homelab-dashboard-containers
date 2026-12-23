@@ -15,6 +15,7 @@ import time
 from pathlib import Path
 
 FEED = Path("/run/homelab-dashboard/containers.json")
+LOG_FEED = FEED.with_name("logs.json")
 DOCKER_SOCKET = "/var/run/docker.sock"
 LIST_LIMIT = 4 * 1024 * 1024
 INSPECT_LIMIT = 1024 * 1024
@@ -22,7 +23,7 @@ LOG_LIMIT = 64 * 1024
 MAX_INSPECT = 40
 
 # Only these services had dashboard log opt-in. Never export arbitrary logs,
-# and keep the snapshot root-only in /run until the dashboard redacts its keys.
+# and restrict the feed to root and the dedicated dashboard group.
 LOG_SERVICES = frozenset({
     "docs/paperless", "edge/caddy", "media/gluetun", "media/jellyfin",
     "media/jellyseerr", "media/prowlarr", "media/qbittorrent", "media/radarr",
@@ -121,6 +122,36 @@ def collect(get=docker_get) -> dict:
     return {"version": 1, "collected_at": stamp, "containers": rows, "logs": logs}
 
 
+def inventory(parsers, root: Path, musicbot: Path, sites: Path) -> dict:
+    # Parse literal manifests, never `compose config` with production secrets.
+    def text(path):
+        if path.resolve() != path or not path.is_file():
+            raise ValueError(f"invalid dashboard input: {path.name}")
+        return path.read_text(encoding="utf-8")
+
+    compose = {path.parent.name: parsers.parse_compose(text(path), path.parent.name)
+               for path in root.glob("*/docker-compose.yml")}
+    compose["musicbot"] = parsers.parse_compose(text(musicbot), "musicbot")
+    private = parsers.parse_private_caddy(text(root / "edge/Caddyfile"))
+    public = [route for path in sorted(sites.glob("*.caddy"))
+              for route in parsers.parse_public_caddy(text(path))]
+    if not private or not public:
+        raise ValueError("missing dashboard routes")
+    meta = root / ".deployed-meta"
+    fields = parsers.parse_deployed_meta(text(meta)) if meta.exists() else {}
+    git = {key: fields.get(key) for key in ("commit", "branch", "subject", "deployed_at")}
+    if not git["commit"] and (root / ".deployed-commit").exists():
+        git["commit"] = text(root / ".deployed-commit").strip()
+    git["short"] = git["commit"][:12] if git["commit"] else None
+    git["dirty"] = fields["dirty"] == "1" if fields.get("dirty") else None
+    return {"collected_at": time.time(), "inventory": {"compose": compose, "git": git},
+            "routes": {"private": private, "public": public, "public_error": None}}
+
+
+def collect_logs(get, limit: int) -> dict:
+    return {}
+
+
 def publish(snapshot: dict, path: Path = FEED) -> None:
     # mkstemp uses 0600; rename on the same filesystem leaves the last complete
     # snapshot visible on failure and works through the dashboard's directory mount.
@@ -128,6 +159,7 @@ def publish(snapshot: dict, path: Path = FEED) -> None:
         temporary = Path(target.name)
         try:
             json.dump(snapshot, target, separators=(",", ":"), allow_nan=False)
+            os.fchmod(target.fileno(), 0o640)
             target.close()
             os.replace(temporary, path)
         finally:
@@ -136,10 +168,24 @@ def publish(snapshot: dict, path: Path = FEED) -> None:
 
 def main() -> int:
     try:
-        publish(collect())
+        snapshot = collect()
+        publish({"version": 1, "collected_at": snapshot["collected_at"], "logs": snapshot["logs"]}, LOG_FEED)
+        publish({**snapshot, "logs": {}}, FEED)
     except (*_READ_ERRORS, AttributeError, IndexError, KeyError, TypeError) as exc:
         print(f"dashboard container collector: {exc}", file=sys.stderr)
         return 1
+    path = FEED.with_name("inventory.json")
+    if not path.exists() or time.time() - path.stat().st_mtime >= 30:
+        import homelab_dashboard_parsers as parsers
+        import yaml
+
+        try:
+            publish(inventory(parsers, Path("/opt/stacks"), Path("/opt/music-bot/compose.yaml"),
+                              Path("/usr/local/share/homelab-public-sites")), path)
+        except (OSError, ValueError, TypeError, AttributeError, yaml.YAMLError) as exc:
+            # Do not echo the candidate contents; a YAML error can contain credentials.
+            print(f"dashboard inventory failed: {type(exc).__name__}", file=sys.stderr)
+            return 1
     return 0
 
 

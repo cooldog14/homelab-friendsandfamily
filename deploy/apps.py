@@ -81,6 +81,7 @@ def inspect_stack(stack):
 
 
 def preflight():
+    run('getent', 'group', '54001', label='dashboard inventory group')
     for name in ('pool', 'data', 'fast'):
         run('mountpoint', '-q', '/mnt/' + name, label=f'/mnt/{name} mount')
     require(Path('/mnt/data').samefile('/mnt/pool/takeover-primary/r1/mnt/data'), 'Wrong data mount')

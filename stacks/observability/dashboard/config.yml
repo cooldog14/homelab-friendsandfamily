@@ -16,8 +16,6 @@ categories:
 stack_categories: {apps: apps, comms: comms, docs: docs, edge: edge,
                   games: games, media: media, observability: observability,
                   photos: photos, musicbot: comms}
-external_projects:
-  - {stack: musicbot, compose: /opt/music-bot/compose.yaml}
 services:
   apps/filebrowser: {label: Files, private_host: files}
   apps/filebrowser-family: {label: "Family files", public_host: files}

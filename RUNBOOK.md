@@ -41,6 +41,39 @@ Do not test by deleting data.
   against the last full generation before the Sunday run. Stop and review
   if headroom is insufficient; never delete archives to silence the alert.
 
+## backup protection review (2026-12-23)
+
+- Authenticated S3 metadata checks found no bucket versioning, object lock, or
+  bucket policy on either host. This doesn't prove all credentials lack delete
+  rights. Restic `restore-verified` tags prevent routine pruning only.
+- Local backup credentials live separately on chill and malice in root-only
+  environment files. Independence of key-recovery copies is not demonstrated.
+  Preserve independent recovery credentials outside the administrative session.
+  A provider-side retention policy is an optional future decision, not deployed.
+- `make restore-immich` is prepared for a disposable `homelab-restore-test.jpg`
+  and the next complete snapshot. It verifies original SHA-256 and recovered
+  PostgreSQL asset identity across local and cloud repositories, using a
+  networkless temporary PG18 container. It has not been run against a populated
+  photo yet. No production volume is opened for the drill.
+- Dashboard now runs UID/GID 54001 with only generated feeds and Tailscale's
+  socket. Host collector reads manifests in root context, produces sanitized
+  inventory/routes and a separate group-readable limited log feed. Missing or
+  stale inventory degrades the corresponding view; raw application directories,
+  secret files and Docker socket are not mounted.
+- Memory incident review: no guest swap; Jellyfin's 3 GiB cgroup kill occurred
+  before forced reboot, then diagnostic tmpfs later exhausted available memory.
+  Current host and guest limits total about 32 GiB excluding hypervisor use.
+  Do not run heavy copies in `/tmp`; bound diagnostic containers and inspect
+  memory pressure, OOMs and available memory. Database logical reads passed;
+  checksums are off. `pg_amcheck` is available in PG18 for index checks.
+- Vault currently has 72.1 GB free of 491.1 GB; the Dec 20 full VM generation
+  was 53.5 GB. Estimate margin before Sunday. The scheduled Jul/reconciliation
+  pruning must not be replaced with manual deletes. Check the next generation.
+- SMART history: sda has an extended pass, sdb/sde/sdf currently only short
+  completed; their next extended slots are Dec 24 sdf, Dec 26 sde, Dec 29 sdb.
+  sdd last extended pass is older. sdc is online writable/unmounted despite
+  retirement; it has no test schedule. Physical removal still needs approval.
+
 ## service expectations
 
 - Availability: best effort, not HA. There is one hypervisor, one app VM, and

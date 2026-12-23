@@ -436,8 +436,10 @@ class Collectors:
     # -- Host container feed ---------------------------------------------- #
 
     def _fetch_containers(self) -> dict:
+        path = Path(self.settings.container_feed)
+        logs_path = path.with_name("logs.json")
         try:
-            with Path(self.settings.container_feed).open("rb") as source:
+            with path.open("rb") as source:
                 body = source.read(CONTAINER_FEED_MAX_BYTES + 1)
         except OSError as exc:
             raise clients.ClientError(f"cannot read host container feed: {exc.strerror}") from exc
@@ -457,6 +459,17 @@ class Collectors:
         logs = feed.get("logs")
         if not isinstance(rows, list) or not isinstance(logs, dict):
             raise clients.ClientError("invalid host container feed payload")
+        # Root-only source, parsed in memory and stripped of configured keys.
+        try:
+            raw_logs = logs_path.read_bytes()
+            if len(raw_logs) > CONTAINER_FEED_MAX_BYTES:
+                raise clients.ClientError("host log feed exceeds size limit")
+            other = json.loads(raw_logs)
+            if other.get("collected_at") != stamp or not isinstance(other.get("logs"), dict):
+                raise ValueError("mismatched log feed")
+            logs = other["logs"]
+        except (OSError, ValueError, AttributeError) as exc:
+            raise clients.ClientError("cannot read host container feed") from exc
         by_key = {}
         for row in rows:
             if not isinstance(row, dict) or not all(
@@ -487,32 +500,15 @@ class Collectors:
 
     # -- Caddy routes ----------------------------------------------------- #
 
+    def _inventory_section(self, section: str) -> dict:
+        path = Path(self.settings.container_feed).with_name("inventory.json")
+        data = json.loads(path.read_bytes())
+        if not time.time() - 120 <= data["collected_at"] <= time.time():
+            raise clients.ClientError("host inventory is stale")
+        return data[section]
+
     def _fetch_routes(self) -> dict:
-        root = Path(self.settings.stacks_root)
-        private_file = root / "edge" / "Caddyfile"
-        try:
-            private_routes = parsers.parse_private_caddy(
-                private_file.read_text(encoding="utf-8")
-            )
-        except OSError as exc:
-            raise clients.ClientError(f"{private_file}: {exc}") from exc
-
-        public_routes: list[dict] = []
-        public_error = None
-        public_dir = Path(self.settings.public_caddy_dir)
-        try:
-            for site in sorted(public_dir.glob("*.caddy")):
-                public_routes.extend(
-                    parsers.parse_public_caddy(site.read_text(encoding="utf-8"))
-                )
-        except OSError as exc:
-            public_error = f"{public_dir}: {exc}"
-
-        return {
-            "private": private_routes,
-            "public": public_routes,
-            "public_error": public_error,
-        }
+        return self._inventory_section("routes")
 
     # -- Integrations ----------------------------------------------------- #
 
@@ -689,57 +685,4 @@ class Collectors:
     # -- Inventory and deployed git state --------------------------------- #
 
     def _fetch_inventory(self) -> dict:
-        root = Path(self.settings.stacks_root)
-        compose: dict[str, dict] = {}
-        files = [(path.parent.name, path) for path in root.glob("*/docker-compose.yml")]
-        files.extend(
-            (str(project["stack"]), Path(project["compose"]))
-            for project in self.config.external_projects
-            if project.get("stack") and project.get("compose")
-        )
-        for stack, path in sorted(files):
-            try:
-                text = path.read_text(encoding="utf-8")
-            except OSError:
-                continue
-            try:
-                compose[stack] = parsers.parse_compose(text, stack)
-            except Exception as exc:  # noqa: BLE001 - one bad file must not blank the table
-                print(f"dashboard: cannot parse {path}: {exc}", file=sys.stderr)
-                continue
-
-        meta_path = root / ".deployed-meta"
-        commit_path = root / ".deployed-commit"
-        git: dict = {
-            "commit": None,
-            "short": None,
-            "branch": None,
-            "subject": None,
-            "dirty": None,
-            "deployed_at": None,
-        }
-        try:
-            meta = parsers.parse_deployed_meta(meta_path.read_text(encoding="utf-8"))
-        except OSError:
-            meta = {}
-        if meta.get("commit"):
-            git.update(
-                {
-                    "commit": meta.get("commit"),
-                    "short": meta.get("short") or meta["commit"][:12],
-                    "branch": meta.get("branch"),
-                    "subject": meta.get("subject"),
-                    "dirty": meta.get("dirty") == "1" if meta.get("dirty") else None,
-                    "deployed_at": meta.get("deployed_at"),
-                }
-            )
-        else:
-            try:
-                commit = commit_path.read_text(encoding="utf-8").strip()
-            except OSError:
-                commit = ""
-            if commit:
-                git["commit"] = commit
-                git["short"] = commit[:12]
-
-        return {"compose": compose, "git": git}
+        return self._inventory_section("inventory")

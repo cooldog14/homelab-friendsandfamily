@@ -299,7 +299,7 @@ def main() -> int:
     signal.signal(signal.SIGINT, shutdown)
     print(
         f"dashboard: listening on {settings.bind}:{settings.port} "
-        f"(stacks={settings.stacks_root})",
+        f"(feed={settings.container_feed})",
         file=sys.stderr,
     )
     try:

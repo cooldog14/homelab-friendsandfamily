@@ -38,8 +38,6 @@ class Settings:
     prometheus_url: str = "http://prometheus:9090"
     container_feed: str = "/run/homelab-dashboard/containers.json"
     tailscale_socket: str = "/var/run/tailscale/tailscaled.sock"
-    stacks_root: str = "/opt/stacks"
-    public_caddy_dir: str = "/usr/local/share/homelab-public-sites"
     bind: str = "0.0.0.0"
     port: int = 8080
     timezone: str = "Europe/Paris"
@@ -71,10 +69,6 @@ class Settings:
             container_feed=get("CONTAINER_FEED", "/run/homelab-dashboard/containers.json"),
             tailscale_socket=get(
                 "TAILSCALE_SOCKET", "/var/run/tailscale/tailscaled.sock"
-            ),
-            stacks_root=get("STACKS_ROOT", "/opt/stacks"),
-            public_caddy_dir=get(
-                "PUBLIC_CADDY_DIR", "/usr/local/share/homelab-public-sites"
             ),
             bind=get("BIND", "0.0.0.0"),
             port=int(get("PORT", "8080") or 8080),
@@ -128,7 +122,6 @@ class DashboardConfig:
     stack_categories: Mapping[str, str] = field(default_factory=dict)
     services: Mapping[str, dict] = field(default_factory=dict)
     extra_services: tuple[dict, ...] = ()
-    external_projects: tuple[dict, ...] = ()
     dnat: tuple[dict, ...] = ()
 
     def meta(self, service_id: str) -> dict:
@@ -183,6 +176,5 @@ def load_config(path: str | os.PathLike[str] | None = None) -> DashboardConfig:
         stack_categories=as_dict(raw.get("stack_categories")),
         services={str(k): as_dict(v) for k, v in as_dict(raw.get("services")).items()},
         extra_services=tuple(as_dict(row) for row in as_tuple(raw.get("extra_services"))),
-        external_projects=tuple(as_dict(row) for row in as_tuple(raw.get("external_projects"))),
         dnat=tuple(as_dict(row) for row in as_tuple(raw.get("dnat"))),
     )

@@ -4,13 +4,19 @@ After=docker.service systemd-tmpfiles-setup.service
 
 [Service]
 Type=oneshot
-ExecStart=/usr/local/bin/homelab-dashboard-containers
+Group=54001
+RuntimeDirectory=homelab-dashboard
+RuntimeDirectoryMode=0750
+RuntimeDirectoryPreserve=yes
+ExecStart=/usr/bin/python3 -B /usr/local/bin/homelab-dashboard-containers
 TimeoutStartSec=20s
 NoNewPrivileges=true
 CapabilityBoundingSet=
 ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
+ProtectSystem=strict
 RestrictAddressFamilies=AF_UNIX
 ReadWritePaths=/run/homelab-dashboard
+ReadOnlyPaths=/opt/stacks /opt/music-bot /usr/local/share/homelab-public-sites
 UMask=0077

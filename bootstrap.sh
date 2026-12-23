@@ -16,8 +16,9 @@ echo "deb [signed-by=/usr/share/keyrings/tailscale-archive-keyring.gpg] https://
 apt-get update
 # wireguard is permanent, not transitional: wg0 carries the VPS return path for
 # chill public vhosts. Tailscale is for roaming devices only.
-apt-get install -y cockpit docker-ce docker-compose-plugin python3-mutagen qemu-guest-agent restic rsync shellcheck sqlite3 tailscale ufw unattended-upgrades wireguard
+apt-get install -y cockpit docker-ce docker-compose-plugin python3-mutagen python3-yaml qemu-guest-agent restic rsync shellcheck sqlite3 tailscale ufw unattended-upgrades wireguard
 
+getent group 54001 >/dev/null || groupadd --system --gid 54001 homelab-dashboard
 install -d /opt/stacks
 install -d -m 0755 /var/lib/node_exporter/textfile
 # Restart docker only when its config actually changed: an unconditional
@@ -34,7 +35,9 @@ install -m 755 host/homelab-metrics /usr/local/bin/homelab-metrics
 install -m 755 host/homelab-restic-check /usr/local/bin/homelab-restic-check
 install -m 755 host/homelab-restic-retention /usr/local/bin/homelab-restic-retention
 install -m 755 host/homelab-gelato-import host/homelab-alert-check host/homelab-audit host/homelab-dashboard-containers host/homelab-download-payloads host/homelab-pipeline-check /usr/local/bin/
+install -m 644 stacks/observability/dashboard/parsers.py /usr/local/bin/homelab_dashboard_parsers.py
 install -m 644 host/homelab-dashboard.conf /etc/tmpfiles.d/
+install -m 644 host/restore-immich.sh /usr/local/sbin/homelab-restore-immich
 systemd-tmpfiles --create /etc/tmpfiles.d/homelab-dashboard.conf
 install -m 755 host/homelab-music-dedupe /usr/local/bin/homelab-music-dedupe
 PUBLIC_SITES_SRC=public-sites
