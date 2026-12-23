@@ -22,14 +22,14 @@ See live timers in [Cockpit → Services → Timers](https://cockpit.h.malice.bi
 
 ## Before changing
 
-- Broad deploys are frozen. Reconcile scoped changes, preserve live env/state, run Compose dry-runs and review pending recreations before lifting the freeze. Dashboard `+` denotes changes beyond the last full deployment.
+- Bare `make` previews the committed application release. Review all file, image and recreation changes. The dashboard records the verified **application** revision, not the host/VPS revision. `unverified+` means a rollout has not passed verification.
 - Keep `/run/homelab-dashboard` root-only via tmpfiles and `homelab-dashboard-containers.timer`; never give dashboard Docker socket access. Musicbot's external manifest is required, not the optional tools profile. cAdvisor intentionally collects CPU, memory, network and OOM metrics only. Use `malice` node exporter for vault space.
 - Direct daily Gotify proof, local `homelab-pipeline-check` and WAN Worker → `health.malice.biz` → Healthchecks.io are distinct. Verify Worker schedule and failure routing in Cloudflare; a successful response alone only tests the endpoint.
 - Render [SMART configuration](../../../host/malice-smartd-config) on malice. Validate with `smartd -q showtests -c <candidate>` before installing and reloading `smartmontools`. Never prepend `DEVICESCAN`. Check completed results with `smartctl -l selftest`, not the schedule alone.
 
-- Use [`make check`](../../../Makefile) for repo validation. Commit/push the intended revision first; `make deploy` ships local stack files to chill-01 and preserves live env/state, but syncs the whole stacks tree, so inspect what is in the working tree. `make host` ships [`bootstrap.sh`](../../../bootstrap.sh) and host tooling to chill-01; `make vps` ships public edge settings via SSH. Run only the affected deploy target when authorized. Chill deploys require direct SSH/rsync and sudo; VPS uses key-only SSH and no rsync.
+- Run `make check`, commit and publish the intended revision. Preview via `make plan [SCOPE=host|vps]`. Apply only an authorized [target](../../../README.md#make-commands) with `APPROVE=<reviewed full SHA>`. Host mode deploys one named unit family without starting jobs. VPS mode validates Caddy and managed tables without bootstrapping. Keep SSH available. Do not mix provisioning with a rollout.
 - Keep [root access and host-key guidance](../../../AGENTS.md#access-matrix); a VM stop/start can rotate the cloud-init host key. Verify against the guest agent before updating known_hosts. Keep the known-good shell and console fallback.
-- Follow [deploy rollback](../../../RUNBOOK.md#deploy-rollback): redeploy the previous good revision of the affected surface before considering state restore; only restore for a confirmed data-changing migration.
+- Follow [deploy rollback](../../../RUNBOOK.md#deploy-rollback). Rollback is explicit and configuration-only. Check for migrations before restoring older images.
 
 ## Verify
 

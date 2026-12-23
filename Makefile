@@ -8,36 +8,25 @@ STACKS = apps comms docs edge games media observability photos
 # to the container so `make check` works everywhere.
 SHELLCHECK ?= $(shell command -v shellcheck 2>/dev/null || printf "docker run --rm -v %s:/mnt -w /mnt koalaman/shellcheck:stable" "$(CURDIR)")
 
-ifneq ($(filter deploy host vps,$(or $(MAKECMDGOALS),deploy)),)
-$(error Deployment frozen: reconcile the deployed configuration and recovery policy first)
-endif
+.DEFAULT_GOAL := plan
+export HOST VPS_SSH UNIT SCOPE
 
-# git is the source of truth.
-# Ship the local working tree (commit + push first). No git pull on the host,
-# so no deploy-key scoping issue when splitting repos.
+# Pin writes to the reviewed SHA; bare make is always read-only.
+export APPROVE
+plan:
+	python3 deploy/run.py plan
+
 deploy:
-	rsync -a --delete --exclude .env --exclude state/ --exclude __pycache__/ --exclude docs/config/stirling/ --exclude media/suwayomi-auth-password stacks/ $(HOST):/tmp/chill-stacks/
-	ssh $(HOST) 'set -e; \
-		for m in /mnt/data /mnt/fast /mnt/pool; do mountpoint -q "$$m"; done; \
-		test /mnt/data -ef /mnt/pool/takeover-primary/r1/mnt/data; \
-		test -f /opt/music-bot/compose.yaml; \
-		sudo rsync -a --exclude .env --exclude state/ --exclude docs/config/stirling/ --exclude media/suwayomi-auth-password /tmp/chill-stacks/ /opt/stacks/; \
-		for s in $(STACKS); do (cd /opt/stacks/$$s && sudo docker compose -p $$s config -q); done; \
-		cd /opt/stacks/observability; sudo docker compose build dashboard; \
-		sudo sh /opt/stacks/prepare-dirs.sh; \
-		for s in $(STACKS); do (cd /opt/stacks/$$s && sudo docker compose -p $$s up -d --pull missing --wait); done'
+	python3 deploy/run.py apply apps
 
 host:
-	rsync -a bootstrap.sh $(HOST):/tmp/chill/
-	rsync -a --delete host/ $(HOST):/tmp/chill/host/
-	rsync -a --delete vps/sites/ $(HOST):/tmp/chill/public-sites/
-	ssh $(HOST) 'cd /tmp/chill && sudo sh bootstrap.sh'
+	python3 deploy/run.py apply host
 
 vps:
-	# Git owns all public Caddy sites now; bootstrap.sh validates + reloads Caddy.
-	# NOTE: no rsync on the VPS — ship via tar over ssh.
-	tar -c -C vps . | $(VPS_SSH) 'rm -rf /tmp/chill-vps && mkdir -p /tmp/chill-vps && tar -x -C /tmp/chill-vps'
-	$(VPS_SSH) 'cd /tmp/chill-vps && sh bootstrap.sh'
+	python3 deploy/run.py apply vps
+
+rollback:
+	python3 deploy/run.py rollback
 
 # Smoke test only. A complete recovery also requires an isolated application restore.
 restore-test:
@@ -58,4 +47,7 @@ check:
 	python3 host/homelab-gelato-import --self-check
 	python3 host/homelab-music-dedupe --self-check
 
-.PHONY: deploy host vps restore-test check
+	python3 -m unittest discover -s deploy/tests
+	$(SHELLCHECK) deploy/host.sh deploy/vps.sh
+
+.PHONY: plan deploy host vps rollback restore-test check

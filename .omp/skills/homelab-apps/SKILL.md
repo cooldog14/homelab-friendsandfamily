@@ -17,6 +17,7 @@ description: Use when working on Filebrowser, Immich uploads, Paperless, Stirlin
 ## Before changing
 
 - Check the server's actual `/data` mount is a bind, not an anonymous volume. Stop uploads on mismatch. Preserve both trees until a restored original matches the DB and file hash; `/api/server/ping` alone proves neither.
+- Suwayomi requires `/opt/stacks/media/suwayomi-auth-password` to be a nonempty regular file readable by UID 1000 (mode 0600), never a Docker-created directory. Verify anonymous `/api/v1/settings/about` returns 401 after recreation. Never print the password.
 
 - Preserve `/opt/stacks/<stack>/state` and host-managed `.env` files; Filebrowser instances have separate DB directories (`filebrowser-quantum`, `filebrowser-family`, `filebrowser-upload`). Immich PostgreSQL is under photos `state/immich/db`; Paperless PostgreSQL is under docs `state/paperless-db`, separate from `/mnt/data/apps/paperless`. Stirling persists under `/mnt/data/apps/stirling`; Kavita books and DB are separate (`/mnt/data/media/books`, docs `state/kavita`). Mumble, Neko Firefox and Screego have separate comms state directories.
 - Load [edge](../homelab-edge/SKILL.md) when changing a route; use [storage](../homelab-storage/SKILL.md) for a mount or restore. The upload inbox feeds [music](../homelab-music/SKILL.md); an Immich guest path does not identify a physical disk.

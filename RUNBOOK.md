@@ -53,18 +53,21 @@ Do not test by deleting data.
 
 ## deploy rollback
 
-- During the freeze do not redeploy an older checkout. Use the affected
-  host's root-only `/root/20261223-pre-reconcile` copies for a scoped
-  rollback after review. Keep the corrected storage boundaries and SSH
-  access. After a scoped change mark `.deployed-meta` dirty; do not claim
-  the checkout is the deployed commit until a clean rollout is verified.
-- Detect: service regression after `make deploy`, `make host`, or `make vps`.
-- Repair: redeploy the previous good commit first:
-  `git checkout <good-commit>` then run only the affected deploy target.
-- Repair: restore app state only for a confirmed data-changing migration; do
-  not roll back databases just because a container image is bad.
-- Record: bad commit, good commit, affected stack, and whether state restore was
-  needed.
+- Stop on an unexpected plan, missing mount, dirty release or failed probe.
+  Check for schema changes before using older images. A failed application
+  rollout keeps `/var/lib/homelab-deploy/apps/pending`; another apply is
+  blocked. A successful rollout stores the prior files and image inventory
+  under `previous`. No-op deployments do not replace this copy.
+- `make rollback SCOPE=apps` selects pending first, then previous. It restores
+  the changed configuration and prior image tags, recreates affected consumers
+  and checks health before restoring revision metadata. It does not undo
+  database migrations, world updates, secrets or other application state.
+- `make rollback SCOPE=host UNIT=homelab-metrics` restores that family only.
+  Check the next normal invocation. `make rollback SCOPE=vps` restores the
+  last saved public configuration. Keep a second SSH session open, verify
+  fresh SSH and public routes, and use the provider console if needed.
+- For older recovery points inspect root-only `/root/20261223-pre-reconcile`
+  on the affected host. Never reintroduce the old guest storage mappings.
 
 ## public service down
 

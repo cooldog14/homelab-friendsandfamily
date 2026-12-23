@@ -415,7 +415,12 @@ services:
       AUTH_PASSWORD_FILE: /run/secrets/suwayomi-auth-password
     volumes:
       - /mnt/data/apps/suwayomi:/home/suwayomi/.local/share/Tachidesk
-      - /opt/stacks/media/suwayomi-auth-password:/run/secrets/suwayomi-auth-password:ro
+      - type: bind
+        source: /opt/stacks/media/suwayomi-auth-password
+        target: /run/secrets/suwayomi-auth-password
+        read_only: true
+        bind:
+          create_host_path: false
     restart: unless-stopped
 
   slskd:
