@@ -210,6 +210,9 @@ class Jellyfin:
     def system_info(self) -> Any:
         return self._get("/System/Info")
 
+    def playback_metrics(self) -> Any:
+        return self._get("/gelato/playback-metrics")
+
     def recent(self, limit: int = 12) -> Any:
         query = urllib.parse.urlencode(
             {

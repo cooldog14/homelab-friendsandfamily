@@ -109,6 +109,17 @@ def render(integrations: dict, containers: dict, now: float) -> str:
             labels += f',queue_id="{_label(queue_id)}"'
         samples.append(f"homelab_{name}{{{labels}}} {value}")
 
+    playback = (entries.get("jellyfin") or {}).get("playback_metrics")
+    if integration_fresh and isinstance(playback, dict):
+        for stage in ("audio", "video", "hls", "playback_info", "aiostreams", "deezer", "itunes", "jellyfiesta", "client"):
+            row = playback.get(stage)
+            if not isinstance(row, dict):
+                continue
+            for field in ("requests", "failures", "milliseconds"):
+                value = row.get(field)
+                if type(value) is int and 0 <= value <= 2**63 - 1:
+                    samples.append(f'homelab_jellyfin_{field}_total{{stage="{stage}"}} {value}')
+
     for app in APPS:
         entry = entries.get(app) or {}
         key = "edge/caddy" if app == "caddy" else f"media/{app}"

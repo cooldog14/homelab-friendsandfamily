@@ -163,6 +163,18 @@ class MetricsTests(unittest.TestCase):
             self.assertIn(f'homelab_arr_queue_check_success{{app="{name}"}} 1\n', text)
             self.assertIn(f'homelab_arr_health_issues{{app="{name}"}} 0\n', text)
 
+    def test_playback_exports_only_fresh_numeric_counters_and_known_stages(self) -> None:
+        self.integrations["data"]["jellyfin"] = {"playback_metrics": {
+            "video": {"requests": 3, "failures": 0, "milliseconds": 242, "url": "private"},
+            "private": {"requests": 42}, "audio": {"failures": -1, "requests": "private"},
+        }}
+        text = self.render()
+        self.assertIn('homelab_jellyfin_milliseconds_total{stage="video"} 242\n', text)
+        self.assertIn('homelab_jellyfin_failures_total{stage="video"} 0\n', text)
+        self.assertNotIn("private", text)
+        self.assertNotIn('stage="audio"', text)
+        self.assertNotIn("homelab_jellyfin_", self.render(now=1301))
+
     def test_epoch_timestamps_keep_observation_precision(self) -> None:
         epoch = 1_795_694_701.75
         self.integrations["updated_timestamp_seconds"] = epoch

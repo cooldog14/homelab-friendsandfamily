@@ -29,4 +29,6 @@ Start from the root with `PUBLIC_CADDY_SITES_DIR=vps/sites PRIVATE_CADDYFILE=sta
 
 ## Verify
 
+Jellyfin trusts forwarded headers only from VPS Caddy `10.44.0.1` and private Caddy `172.26.0.250` on `homelab-edge`. Keep the latter on `jellyfin:8096` rather than the host NAT gateway. Confirm authenticated `/System/Endpoint` reports public clients remote and tailnet clients local, even with a forged `X-Forwarded-For`.
+
 Compare declared and live public sites if a public check fails, before changing apps. After authorized changes test allowed and denied paths from the relevant sides (tailnet, public, VPS tunnel or LAN). Check expected route/backend and private-only rejection, not just DNS. See [private Caddy recovery](../../../RUNBOOK.md#private-caddy-bad-config) and [VPS Caddy recovery](../../../RUNBOOK.md#vps-caddy-bad-config).
