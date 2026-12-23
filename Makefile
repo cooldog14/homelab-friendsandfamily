@@ -19,6 +19,9 @@ plan:
 deploy:
 	python3 deploy/run.py apply apps
 
+verify:
+	python3 deploy/run.py verify apps
+
 host:
 	python3 deploy/run.py apply host
 
@@ -50,4 +53,4 @@ check:
 	python3 -m unittest discover -s deploy/tests
 	$(SHELLCHECK) deploy/host.sh deploy/vps.sh
 
-.PHONY: plan deploy host vps rollback restore-test check
+.PHONY: plan deploy verify host vps rollback restore-test check

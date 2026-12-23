@@ -2,6 +2,7 @@
 """Run from a private extracted Git archive on chill-01. Never store rendered Compose."""
 from datetime import datetime, timezone
 import fcntl
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -90,6 +91,25 @@ def preflight():
         run('docker', 'network', 'inspect', net, label=net)
 
 
+def runtime_state(row):
+    state = row['State']
+    return (row['Id'], row['Image'], state['StartedAt'], state['Status'],
+            state.get('Health', {}).get('Status', 'healthy'), row['HostConfig']['RestartPolicy']['Name'])
+
+
+def approval_key(changes, plans, runtime):
+    files_before = {str(p): hashlib.sha256((LIVE / p).read_bytes()).hexdigest()
+                    if (LIVE / p).is_file() else None for p in changes}
+    actions_before = {s: [sorted(todo), sorted(force)] for s, (_, todo, force) in plans.items()}
+    plan = json.dumps([files_before, actions_before, runtime], sort_keys=True)
+    return hashlib.sha256(plan.encode()).hexdigest()[:24]
+
+
+def stable(stack, expected):
+    actual = {name: runtime_state(row) for name, row in inspect_stack(stack).items()}
+    require(actual == expected, f'{stack}: runtime changed; do not overwrite concurrent maintenance')
+
+
 def preview(root):
     managed = set(files(root))
     for stack in STACKS:
@@ -104,7 +124,7 @@ def preview(root):
     build = any(p.is_relative_to(DASH) for p in changes)
     if build:
         print('build: dashboard + pipeline-health')
-    plans, images = {}, {}
+    plans, images, runtime = {}, {}, {}
     for stack in STACKS:
         env = LIVE / stack / '.env'
         require(env.is_file(), f'{stack}: missing .env')
@@ -114,6 +134,7 @@ def preview(root):
                     and all(p['host_ip'] != '127.0.0.1' for p in cfg['caddy']['ports']),
                     'edge: missing tailnet address or DNS credential')
         current = inspect_stack(stack)
+        runtime[stack] = {name: runtime_state(row) for name, row in current.items()}
         orphans = current.keys() - cfg.keys()
         require(not orphans, f'{stack}: review orphan services {sorted(orphans)}; no automatic removal')
         force = consumers(cfg, changes)
@@ -145,7 +166,7 @@ def preview(root):
             print(f'{stack}: image download required')
         print(f'{stack}: {len(cfg)} services; compose={sorted(todo - force)}, refresh mounts/build={sorted(force)}')
         plans[stack] = (cfg, todo, force)
-    return changes, plans, images, build
+    return changes, plans, images, build, runtime
 
 
 def validate(root, plans):
@@ -219,7 +240,7 @@ def activate(stack, services, force):
     if force:
         compose(LIVE, stack, *args, '--no-deps', '--force-recreate', *sorted(force))
     if services - force:
-        compose(LIVE, stack, *args, *sorted(services - force))
+        compose(LIVE, stack, *args, '--no-deps', *sorted(services - force))
 
 
 def verify():
@@ -228,6 +249,8 @@ def verify():
         current = inspect_stack(stack)
         require(expected.keys() == current.keys(), f'{stack}: service inventory mismatch')
         for name, row in current.items():
+            require(row['HostConfig']['RestartPolicy']['Name'] == expected[name].get('restart', 'no'),
+                    f'{stack}/{name}: live restart policy differs from Compose')
             state = row['State']
             require(state['Status'] == 'running' and state.get('Health', {}).get('Status', 'healthy') == 'healthy',
                     f'{stack}/{name} is not healthy')
@@ -287,20 +310,43 @@ def rollback():
     print('Previous configuration restored; application data untouched.')
 
 
-def main(action, sha):
+def publish(sha):
+    verify()
+    stamp = datetime.now(timezone.utc).isoformat()
+    install(LIVE / MARKERS[1], f'{sha}\\n'.encode())
+    install(LIVE / MARKERS[0], f'commit={sha}\\nbranch=main\\ndirty=0\\ndeployed_at={stamp}\\n'.encode())
+    if PENDING.exists():
+        retire(PREVIOUS)
+        PENDING.rename(PREVIOUS)
+    print('Verified release', sha)
+
+
+def main(action, sha, approval=None):
     preflight()
     if action == 'plan':
-        preview(SOURCE)
-        require(not PENDING.exists(), 'Unverified deployment; review rollback first')
+        changes, plans, _, _, runtime = preview(SOURCE)
+        if PENDING.exists():
+            print('Unverified deployment: verify the exact live release or review rollback.')
+        else:
+            print(f'APPROVE={sha}:{approval_key(changes, plans, runtime)}')
         return
     STATE.mkdir(mode=0o700, parents=True, exist_ok=True)
     with (STATE / 'lock').open('w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         if action == 'rollback':
             return rollback()
-        require(action == 'apply' and re.fullmatch('[a-f0-9]{40}', sha), 'Invalid application release')
-        require(not PENDING.exists(), 'Unverified deployment; review rollback first')
-        changes, plans, images, build = preview(SOURCE)
+        require(action in ('apply', 'verify') and re.fullmatch('[a-f0-9]{40}', sha), 'Invalid application release')
+        changes, plans, images, build, runtime = preview(SOURCE)
+        if action == 'verify':
+            require(not changes and not any(todo for _, todo, _ in plans.values()),
+                    'Candidate does not match running configuration; refusing to publish')
+            return publish(sha)
+        require(not PENDING.exists(), 'Unverified deployment; verify or review rollback first')
+        require(approval == approval_key(changes, plans, runtime), 'Plan changed; run make plan again')
+        for stack, rows in runtime.items():
+            for name, (_, _, _, status, health, _) in rows.items():
+                require(status == 'running' and health == 'healthy',
+                        f'{stack}/{name}: unhealthy or stopped; resolve incident first')
         require(all(f'{s}/{n}' in images for s, (cfg, _, _) in plans.items() for n in cfg),
                 'New services require an explicit provisioning review')
         for stack, (cfg, todo, _) in plans.items():
@@ -316,6 +362,9 @@ def main(action, sha):
         modified = changes or any(todo for _, todo, _ in plans.values())
         if modified:
             quiet_window({s: todo for s, (_, todo, _) in plans.items()})
+            for stack in STACKS:
+                stable(stack, runtime[stack])
+            require(approval == approval_key(changes, plans, runtime), 'Live files changed during staging')
             snapshot(changes, plans, images)
             install(LIVE / MARKERS[0], b'commit=unverified\ndirty=1\n')
             if build:
@@ -325,16 +374,10 @@ def main(action, sha):
                 install(LIVE / rel, src.read_bytes(), 0o755 if os.access(src, os.X_OK) else 0o644)
             for stack, (_, todo, force) in plans.items():
                 if todo:
+                    stable(stack, runtime[stack])
                     print('Applying', stack, sorted(todo), flush=True)
                     activate(stack, todo, force)
-        verify()
-        stamp = datetime.now(timezone.utc).isoformat()
-        install(LIVE / MARKERS[1], f'{sha}\n'.encode())
-        install(LIVE / MARKERS[0], f'commit={sha}\nbranch=main\ndirty=0\ndeployed_at={stamp}\n'.encode())
-        if modified:
-            retire(PREVIOUS)
-            PENDING.rename(PREVIOUS)
-        print('Verified release', sha)
+        publish(sha)
 
 
 if __name__ == '__main__':

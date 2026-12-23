@@ -58,6 +58,11 @@ Do not test by deleting data.
   rollout keeps `/var/lib/homelab-deploy/apps/pending`; another apply is
   blocked. A successful rollout stores the prior files and image inventory
   under `previous`. No-op deployments do not replace this copy.
+- If installation completed but a separate outage prevented verification,
+  resolve that incident first. Use `make plan` and `make verify APPROVE=<sha>`
+  for the published revision. This rechecks file parity, Compose convergence,
+  actual mounts, restart policy, service health and public routes. It only
+  finalizes the release record; it cannot start or recreate containers.
 - `make rollback SCOPE=apps` selects pending first, then previous. It restores
   the changed configuration and prior image tags, recreates affected consumers
   and checks health before restoring revision metadata. It does not undo
