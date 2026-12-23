@@ -974,3 +974,27 @@ Do not test by deleting data.
 - Verified: 0 failed units, 43 containers, all Prometheus targets up, public
   check green (`stirling.malice.biz` retired `000`), all private routes
   answer, Jellyfin LAN `200`, `make restore-test` ok.
+
+## incident 2026-12-23: Gelato 1622 Endgame versions OOM-looped Jellyfin
+
+- Playing Avengers: Endgame in Jellyfin via Gelato inserted 1622 stream rows
+  as linked alternate versions of the movie. Gelato stores one Jellyfin
+  Movie/Episode row per AIOStreams result, and AIOStreams had no result limit,
+  so a popular title returned 1622 usable streams. The next Jellyfin startup
+  hit the 3 GiB container cgroup limit in scheduled-task work and was killed
+  by the kernel OOM killer every ~8 s (exit 137, `OOMKilled`).
+- Recovery: stopped the loop, pruned the 1622 Endgame alternate-version rows
+  and their linked rows from `jellyfin.db`, set AIOStreams Result Limits to
+  Independent / Global Limit **25** (verified the addon now returns 25 streams
+  for `tt4154796`), and started Jellyfin with `restart: unless-stopped`.
+- Verified: startup tasks clean (`SyncSeriesTrees` 122 synced,
+  `SyncReleaseDates` 178 checked), health `200`, ~560 MiB RSS, Endgame page
+  builds 25 sources, and the selected version's `/Videos/.../stream` returned
+  HTTP 206 with bytes from Comet.
+- Guard: Gelato 0.26.31.1 has no per-title stream/version cap. Keep AIOStreams
+  Global Limit well below 100; if it is cleared or reset, popular titles can
+  recreate thousands of version rows and OOM Jellyfin again. Do not raise the
+  Jellyfin memory limit as a fix.
+- Diagnostic gotcha: chill-01 `/tmp` is tmpfs; do not put Jellyfin DB copies
+  or diagnostic containers there. Disk-backed test copies are fine, but kill
+  the test container before anything else.
