@@ -153,6 +153,21 @@ Do not test by deleting data.
   (proven 2026-10-19: host relay restored it).
 - Record: user impact and recovery command.
 
+## Incident 2026-12-23: public edge unreachable, private Jellyfin available
+
+- At 18:38 UTC, Prometheus lost public Jellyfin HTTPS and TCP probes for
+  25565, 3478, 52000 and 64738 within 18 seconds. The private HTTPS probe
+  stayed green. VPS SSH and public HTTPS timed out; the backend handshake
+  went stale and Gluetun became unhealthy. The LAN gateway and unrelated
+  internet destinations remained reachable.
+- Use `https://jellyfin.h.malice.biz` over Tailscale or
+  `http://192.168.1.200:8096` on the trusted LAN. Check provider status,
+  VM console, guest networking and upstream routing before changing the
+  tunnel or Caddy. A shared path failure does not prove a guest crash.
+- Recovery criteria: `ssh vps` works, backend and P2P handshakes are fresh,
+  Gluetun is healthy, and public HTTPS, TCP probes and `homelab-public-check`
+  recover. Keep P2P behind Gluetun throughout.
+
 ## VPS Caddy bad config
 
 - Drill: test a bad site file.
