@@ -1,8 +1,8 @@
 [Unit]
-Description=Weekly Gelato staging import
+Description=Daily Gelato staging import
 
 [Timer]
-OnCalendar=Sun *-*-* 06:30:00 Europe/Paris
+OnCalendar=*-*-* 06:30:00 Europe/Paris
 Persistent=true
 
 [Install]

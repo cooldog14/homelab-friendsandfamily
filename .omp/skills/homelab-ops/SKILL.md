@@ -20,6 +20,8 @@ Host timer failure → [`notify@.service`](../../../host/notify@.service) → Go
 
 See live timers in [Cockpit → Services → Timers](https://cockpit.h.malice.biz) on chill-01, or run `systemctl list-timers --all` on the host of interest. Repo-managed homelab schedules live in [`host/*.timer`](../../../host/), including the Tuesday Minecraft restart.
 
+`homelab-gelato-import.timer` runs daily at 06:30 Europe/Paris. For staging ownership and import preview see the [Jellyfin guide](../homelab-jellyfin/SKILL.md#gelato-staging-and-import).
+
 ## Before changing
 
 - Bare `make` previews the committed application release. Review all file, image and recreation changes. The dashboard records the verified **application** revision, not the host/VPS revision. `unverified+` means a rollout has not passed verification.

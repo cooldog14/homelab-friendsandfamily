@@ -66,6 +66,7 @@ def report(counts, kind, path, reason):
 
 
 def organize(root, dry, counts):
+    owner = root.stat()
     for source in sorted(root.iterdir()):
         if not candidate(source):
             continue
@@ -80,8 +81,10 @@ def organize(root, dry, counts):
                 parent /= component
                 if os.path.lexists(parent) and not is_dir(parent):
                     break
-                if not dry:
-                    parent.mkdir(exist_ok=True)
+                if not dry and not parent.exists():
+                    parent.mkdir()
+                    # The root-run importer must leave Jellyfin able to stage the next episode.
+                    os.chown(parent, owner.st_uid, owner.st_gid, follow_symlinks=False)
             else:
                 if not os.path.lexists(destination):
                     if not dry:
@@ -367,6 +370,10 @@ def run(root, dry, connect=Arr):
 def self_check():
     with TemporaryDirectory() as directory:
         root = Path(directory)
+        if os.geteuid() == 0:
+            # Make the root owner differ from root so a missing chown is caught.
+            os.chown(root, 1000, 1000)
+        root_owner = (root.stat().st_uid, root.stat().st_gid)
         name = f'Tim and Eric - S01E01 - {"a" * 32}.MKV'
         flat = root / name
         flat.write_bytes(b'episode')
@@ -377,6 +384,9 @@ def self_check():
         organize(root, True, counts)
         assert flat.is_file() and not (root / 'TV').exists() and counts == {'preview': 1}
         organize(root, False, counts)
+        for level in (root / 'TV', root / 'TV/Tim and Eric', root / 'TV/Tim and Eric/Season 01'):
+            stat = level.stat()
+            assert (stat.st_uid, stat.st_gid) == root_owner, f'wrong owner on {level}'
         [(moved, media)] = structured(root, counts)
         assert moved == root / 'TV/Tim and Eric/Season 01' / name
         assert moved.read_bytes() == b'episode' and not flat.exists() and media.episode == 1
