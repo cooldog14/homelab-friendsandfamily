@@ -1,4 +1,20 @@
 services:
+  aiostreams:
+    image: ghcr.io/viren070/aiostreams:v2.39.2
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 768m
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8300:3000"
+    environment:
+      BASE_URL: http://localhost:8300
+    env_file:
+      - path: ./state/aiostreams/instance.env
+        required: false
+    volumes:
+      - ./state/aiostreams/data:/app/data
+
   jellyfin:
     image: jellyfin/jellyfin:12.4
     security_opt:
@@ -38,22 +54,6 @@ services:
         aliases: [jellyfin]
     environment:
       TZ: Europe/Paris
-
-  aiostreams:
-    image: ghcr.io/viren070/aiostreams:v2.39.2
-    security_opt:
-      - no-new-privileges:true
-    mem_limit: 768m
-    restart: unless-stopped
-    ports:
-      - "127.0.0.1:8300:3000"
-    environment:
-      BASE_URL: http://localhost:8300
-    env_file:
-      - path: ./state/aiostreams/instance.env
-        required: false
-    volumes:
-      - ./state/aiostreams/data:/app/data
 
   # VPN egress for torrent/P2P traffic (qbittorrent, prowlarr, flaresolverr,
   # slskd). Ported from the arr LXC: without this, P2P egresses via the home
@@ -123,7 +123,7 @@ services:
       WEBUI_EXTERNAL_ACCESS: "true"
     volumes:
       - ./state/qbittorrent:/config
-      - /mnt/data:/data
+      - /mnt/data/downloads:/data/downloads
       - /mnt/pool/downloads:/pool/downloads
     restart: unless-stopped
 
@@ -189,7 +189,6 @@ services:
       TZ: Europe/Paris
     volumes:
       - ./state/radarr:/config
-      - /mnt/data:/data
       - /mnt/pool/media/movies:/pool/movies
       - /mnt/pool/downloads:/pool/downloads
 
@@ -215,7 +214,6 @@ services:
       TZ: Europe/Paris
     volumes:
       - ./state/sonarr:/config
-      - /mnt/data:/data
       - /mnt/pool/media/tv:/pool/tv
       - /mnt/pool/downloads:/pool/downloads
 
@@ -241,7 +239,6 @@ services:
       TZ: Europe/Paris
     volumes:
       - ./state/bazarr:/config
-      - /mnt/data:/data
       # Subtitles are written next to the video files (4TB disk).
       - /mnt/pool/media/movies:/pool/movies
       - /mnt/pool/media/tv:/pool/tv
@@ -297,36 +294,10 @@ services:
       - ./state/navidrome:/data
       - /mnt/data/media/music:/music:ro
     restart: unless-stopped
-
-  wrtag:
-    image: sentriz/wrtag:v0.30.0
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
-    user: "1000:1000"
     networks:
       default:
       homelab-edge:
-        aliases: [wrtag]
-    environment:
-      WRTAG_PATH_FORMAT: '/mnt/data/media/music/clean/{{ artists .Release.Artists | sort | join "; " | safepath }}/({{ .Release.ReleaseGroup.FirstReleaseDate.Year }}) {{ .Release.Title | safepath }}{{ if not (eq .ReleaseDisambiguation "") }} ({{ .ReleaseDisambiguation | safepath }}){{ end }}/{{ if gt (len .Release.Media) 1 }}d{{ pad0 2 .Media.Position }} {{ end }}{{ pad0 2 .Track.Position }}.{{ .Media.TrackCount | pad0 2 }} {{ if .IsCompilation }}{{ artistsString .Track.Artists | safepath }} - {{ end }}{{ .Track.Title | safepath }}{{ .Ext }}'
-      WRTAG_WEB_API_KEY: ${WRTAG_WEB_API_KEY}
-      WRTAG_WEB_LISTEN_ADDR: ":7373"
-      WRTAG_WEB_DB_PATH: /data/wrtag.db
-      WRTAG_WEB_NUM_WORKERS: "4"
-      # UI auth off on purpose: the only route is the private Caddy vhost over
-      # Tailscale, and the tailnet is the outer boundary. /op/ keeps its API
-      # key, so slskd and homelab-wrtag-import are unchanged.
-      WRTAG_WEB_AUTH: "disabled"
-      WRTAG_LOG_LEVEL: "info"
-      WRTAG_ADDON: "lyrics lrclib genius musixmatch"
-      WRTAG_KEEP_FILE: "origin.yaml,*.cue,*.log"
-      WRTAG_COVER_UPGRADE: "true"
-    volumes:
-      - ./state/wrtag:/data
-      - /mnt/data:/mnt/data
-    restart: unless-stopped
+        aliases: [navidrome]
 
   codetta:
     image: ghcr.io/gavndev/codetta:0.17.0
@@ -335,10 +306,6 @@ services:
     read_only: true
     tmpfs:
       - /tmp
-    networks:
-      default:
-      homelab-edge:
-        aliases: [codetta]
     environment:
       PUID: "1000"
       PGID: "1000"
@@ -349,7 +316,26 @@ services:
     volumes:
       - ./state/codetta/config:/config
       - /mnt/data/media/music:/music
-      - /mnt/data/media/music/inbox/slskd/complete:/inbox
+      # Hide the library-side alias so pruning downloads cannot unlink the
+      # host directory behind /inbox or touch the other staging areas.
+      - type: tmpfs
+        target: /music/inbox
+        read_only: true
+      - type: bind
+        source: /mnt/data/media/music/inbox/slskd/complete
+        target: /inbox
+        bind:
+          create_host_path: false
+    networks:
+      default:
+      homelab-edge:
+        aliases: [codetta]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null --header='Host: codetta.h.malice.biz' http://127.0.0.1:8111/api/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
     restart: unless-stopped
 
   octo-fiesta:
@@ -382,10 +368,8 @@ services:
       Deezer__Arl: ${DEEZER_ARL}
       Deezer__Quality: "flac"
     volumes:
-      # Stage downloads for review. Music must not enter `clean` here:
-      # `homelab-wrtag-import` queues reviewed directories through wrtag,
-      # which is the only writer to the Navidrome library.
-      - /mnt/data/media/downloads/octo-fiesta:/app/downloads
+      # Keep provider downloads staged outside the clean library.
+      - /mnt/data/media/music/inbox/octo-fiesta:/app/downloads
       - ./state/octo-fiesta:/config
     depends_on:
       - navidrome
@@ -458,7 +442,8 @@ services:
     volumes:
       - ./state/slskd:/app
       - ./config/slskd/slskd.yml:/app/slskd.yml:ro
-      - /mnt/data:/data
+      - /mnt/data/media/music:/data/media/music:ro
+      - /mnt/data/media/music/inbox/slskd:/data/media/music/inbox/slskd
     restart: unless-stopped
 
 networks:

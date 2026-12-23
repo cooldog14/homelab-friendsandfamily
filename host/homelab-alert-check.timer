@@ -1,8 +1,8 @@
 [Unit]
-Description=Daily Octo-Fiesta import and music review count
+Description=Daily Gotify delivery self-test
 
 [Timer]
-OnCalendar=*-*-* 06:15:00
+OnCalendar=*-*-* 05:30:00
 RandomizedDelaySec=15m
 Persistent=true
 

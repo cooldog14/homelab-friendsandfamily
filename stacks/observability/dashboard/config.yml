@@ -1,6 +1,6 @@
 # Dashboard catalogue. The Compose files stay the authority for what runs;
 # this file only adds the human labels, the hostnames each service owns, and
-# the handful of exceptions (hosts, DNAT ports, log opt-in).
+# the handful of exceptions (hosts and DNAT ports).
 public_domain: malice.biz
 private_domain: h.malice.biz
 categories:
@@ -15,44 +15,49 @@ categories:
   - {id: infra, label: Infrastructure, order: 90}
 stack_categories: {apps: apps, comms: comms, docs: docs, edge: edge,
                   games: games, media: media, observability: observability,
-                  photos: photos}
+                  photos: photos, musicbot: comms}
+external_projects:
+  - {stack: musicbot, compose: /opt/music-bot/compose.yaml}
 services:
   apps/filebrowser: {label: Files, private_host: files}
   apps/filebrowser-family: {label: "Family files", public_host: files}
   apps/filebrowser-upload: {label: "Upload drop", public_host: upload}
-  comms/mumble: {label: Mumble, note: "64738/tcp+udp"}
+  comms/mumble: {label: Mumble, note: "64738/tcp+udp", tcp_port: 64738}
+  musicbot/lavalink: {internal: true}
+  musicbot/lavamusic: {label: Musicbot, private_host: musicbot, public_host: bot}
   comms/neko: {label: Neko, public_host: neko}
   comms/screego: {label: Screego, public_host: screego}
   docs/kavita: {label: Kavita, public_host: kavita}
-  docs/paperless: {label: Paperless, public_host: paperless, logs: true}
+  docs/paperless: {label: Paperless, public_host: paperless}
   docs/stirling-pdf: {label: "Stirling PDF", private_host: stirling}
   docs/paperless-db: {internal: true}
   docs/paperless-redis: {internal: true}
   docs/gotenberg: {internal: true}
   docs/tika: {internal: true}
-  games/mc: {label: Minecraft, note: "25565"}
+  games/mc: {label: Minecraft, note: "25565", tcp_port: 25565}
+  media/aiostreams: {internal: true, note: "SSH tunnel · 127.0.0.1:8300"}
+  observability/pipeline-health: {label: Pipeline health, public_host: health}
   media/jellyfin: {label: Jellyfin, private_host: jellyfin, public_host: jellyfin,
-                   local: "http://192.168.1.200:8096", logs: true}
-  media/gluetun: {internal: true, logs: true}
-  media/qbittorrent: {label: qBittorrent, private_host: qbittorrent, logs: true}
-  media/prowlarr: {label: Prowlarr, private_host: prowlarr, logs: true}
+                   local: "http://192.168.1.200:8096"}
+  media/gluetun: {internal: true}
+  media/qbittorrent: {label: qBittorrent, private_host: qbittorrent}
+  media/prowlarr: {label: Prowlarr, private_host: prowlarr}
   media/flaresolverr: {internal: true}
-  media/radarr: {label: Radarr, private_host: radarr, logs: true}
-  media/sonarr: {label: Sonarr, private_host: sonarr, logs: true}
+  media/radarr: {label: Radarr, private_host: radarr}
+  media/sonarr: {label: Sonarr, private_host: sonarr}
   media/bazarr: {label: Bazarr, private_host: bazarr}
-  media/jellyseerr: {label: Requests, public_host: requests, logs: true}
+  media/jellyseerr: {label: Requests, public_host: requests}
   media/navidrome: {label: Navidrome, public_host: nvdr}
-  media/wrtag: {label: wrtag, private_host: wrtag}
+  media/codetta: {label: Codetta, private_host: codetta}
   media/octo-fiesta: {label: Octo-Fiesta, public_host: fiesta}
   media/feishin: {label: Feishin, public_host: player}
   media/suwayomi: {label: Suwayomi, private_host: suwayomi, public_host: mg}
-  media/slskd: {label: slskd, private_host: slskd, logs: true}
-  photos/immich-server: {label: Immich, private_host: immich, public_host: photos,
-                         logs: true}
+  media/slskd: {label: slskd, private_host: slskd}
+  photos/immich-server: {label: Immich, private_host: immich, public_host: photos}
   photos/immich-machine-learning: {internal: true}
   photos/immich-db: {internal: true}
   photos/immich-redis: {internal: true}
-  observability/gotify: {label: Gotify, private_host: gotify, logs: true}
+  observability/gotify: {label: Gotify, private_host: gotify}
   observability/grafana: {label: Grafana, private_host: grafana}
   observability/prometheus: {internal: true, note: "loopback 127.0.0.1:9091"}
   observability/alertmanager: {internal: true}
@@ -61,7 +66,7 @@ services:
   observability/cadvisor: {internal: true}
   observability/blackbox-exporter: {internal: true}
   observability/dashboard: {label: Home, private_host: home}
-  edge/caddy: {internal: true, logs: true}
+  edge/caddy: {internal: true}
 extra_services:
   # Only this VM is described here. malice, the VPS and debian-01 keep their
   # own monitoring (Prometheus rules + Gotify) and are not part of this view.

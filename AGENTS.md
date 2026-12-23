@@ -1,8 +1,9 @@
 # agents.md — homelab infrastructure reference for automation
 
 Read `AGENTS.md` first. Its hard rules apply to every session:
-git is source of truth, never print/commit secrets, Tailscale is the
-only people entry point, WireGuard is VPS<->chill-01 only, never touch
+git is source of truth, never print/commit secrets, use Tailscale for
+admin access except key-only local LAN SSH and console recovery.
+WireGuard is VPS<->chill-01 only, never touch
 `/etc/wireguard` contents, never flush VPS nftables, no `0.0.0.0`
 binds unless documented. Transient work lives in `TODO.md`,
 incidents in `RUNBOOK.md`.
@@ -35,17 +36,21 @@ Compose, Caddy and scripts remain authoritative when reconciling inventory.
 
 ## topology
 
-- `malice`: Proxmox VE 9.2.25 (kernel 7.0.14-26) bare metal, the only
-  hypervisor. PVE firewall disabled. No ZFS pools.
+- `malice`: Proxmox VE 9.2.28 (kernel 7.0.14-26) bare metal, the only
+  hypervisor. PVE firewall disabled. No ZFS pools. UPS failed; do not
+  assume power-loss protection. VM archives are host-only.
+- VM 100 `work-01`: 4 vCPU, 8G RAM, 150G `fast` disk under
+  `/mnt/fast/proxmox`, outside the VM 101 export.
 - VM 101 `chill-01` (running): 4 vCPU, 16G RAM, 80G `local-lvm` disk
   (`scsi0`, `virtio-scsi-single`, `iothread=1`),
   `hostpci0 00:02.0` Intel iGPU passthrough (UHD 630, vfio-pci).
-  Runs all Docker Compose apps (~44 containers). IP LAN `192.168.1.200`,
+  Runs 45 repo-managed containers plus two external Musicbot services.
+  IP LAN `192.168.1.200`,
   WG `10.44.0.2`, Tailscale `100.92.173.71`.
-- VM 103 `debian-01` (running, 16G+64G `scsi` disks). VM 102 `alpine-01` +
+- VM 103 `debian-01` (running, 4 vCPU, 8G RAM, 16G+64G `scsi` disks). VM 102 `alpine-01` +
   LXC 200 `friend` destroyed 2026-09-30 (final vzdumps
   `vzdump-qemu-102-2026_09_30*`, `vzdump-lxc-200-2026_09_30*` on
-  `/mnt/vault/dump`, keep-last 8). LXC 204 `hermes-01` destroyed 2026-09-30
+  `/mnt/vault/dump`; weekly job now keep-last 6). LXC 204 `hermes-01` destroyed 2026-09-30
   (persona/config saved to `/mnt/primary/users/francis/hermes`, final
   `vzdump-lxc-204-2026_09_30*` 2.4G retained).
 - VPS `debian-13` (`194.58.47.21:4522`): public edge, Caddy TLS +
@@ -72,7 +77,7 @@ Compose, Caddy and scripts remain authoritative when reconciling inventory.
   (`10.30.0.3` + `192.168.1.0/24`) was removed 2026-10-30.
 - f&f remote site terminates on `debian-01` (VM 103), which runs its own
   hub `10.10.0.0/24` with peers at `109.0.200.185`. It is not on the VPS.
-  People/admin access is Tailscale only.
+  Remote admin access is Tailscale only; local SSH requires a key.
 - LAN `192.168.1.0/24` (`vmbr0`): host `.2`, chill `.200` (outside the
   Livebox DHCP pool `.10-.150`). Chill SSH works from the workstation over the
   LAN (`ssh -i ~/.ssh/homelab-ansible-bootstrap deploy@192.168.1.200`) or via

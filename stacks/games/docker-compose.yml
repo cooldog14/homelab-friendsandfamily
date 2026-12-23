@@ -29,5 +29,5 @@ services:
       PLUGINS: |
         https://cdn.modrinth.com/data/fALzjamp/versions/MdY6JATr/Chunky-Bukkit-1.5.3.jar
     volumes:
-      # World + config live on the mirror disk: covered by restic /mnt/data.
+      # World + config are covered by nightly restic, not by the VM disk archive.
       - /mnt/data/apps/minecraft:/data

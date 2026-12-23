@@ -7,6 +7,7 @@ records the error, so a dead integration degrades one panel instead of the page.
 
 from __future__ import annotations
 
+import base64
 import json
 import re
 import sys
@@ -18,18 +19,15 @@ from typing import Any, Callable
 
 import clients
 import parsers
+import metrics
 from config import DashboardConfig, Settings
 
 DISK_MOUNTS = ("/", "/mnt/data", "/mnt/pool", "/mnt/fast", "/mnt/vault", "/mnt/backup")
 NETWORK_DEVICE = "eth0"
 LOG_CAPACITY = 500
-LOG_TAIL = 30
+CONTAINER_FEED_MAX_BYTES = 2 * 1024 * 1024
+CONTAINER_FEED_MAX_AGE = 45
 TITLE_TTL_SECONDS = 6 * 3600
-# Only unhealthy/stopped containers are inspected: the detail answers "why is
-# it down", and 43 extra API calls per 10 s would be pointless noise.
-MAX_INSPECT = 40
-
-_HEALTH_RE = re.compile(r"\((healthy|unhealthy|starting)\)")
 
 
 def iso(epoch: float | None) -> str | None:
@@ -67,21 +65,18 @@ def _net_query(direction: str) -> str:
 
 
 _FS_FILTER = 'fstype!~"tmpfs|overlay|squashfs|ramfs|autofs"'
-DISK_USED_Q = (
-    "max by (mountpoint, device) (100 * (1 - "
-    f'node_filesystem_avail_bytes{{job="node",{_FS_FILTER}}}'
-    " / "
-    f'node_filesystem_size_bytes{{job="node",{_FS_FILTER}}}'
-    "))"
-)
-DISK_SIZE_Q = (
-    f'max by (mountpoint, device) '
-    f'(node_filesystem_size_bytes{{job="node",{_FS_FILTER}}})'
-)
-DISK_AVAIL_Q = (
-    f'max by (mountpoint, device) '
-    f'(node_filesystem_avail_bytes{{job="node",{_FS_FILTER}}})'
-)
+
+
+def _disk_metric(metric: str) -> str:
+    return (
+        f'max by (mountpoint, device) ({metric}{{job="node",{_FS_FILTER}}} '
+        f'or {metric}{{job="malice",mountpoint="/mnt/vault"}})'
+    )
+
+
+DISK_SIZE_Q = _disk_metric("node_filesystem_size_bytes")
+DISK_AVAIL_Q = _disk_metric("node_filesystem_avail_bytes")
+DISK_USED_Q = f"100 * (1 - {DISK_AVAIL_Q} / {DISK_SIZE_Q})"
 
 # cAdvisor: what each container actually uses.
 CONTAINER_CPU_Q = (
@@ -91,8 +86,8 @@ CONTAINER_MEM_Q = 'sum by (name) (container_memory_working_set_bytes{name!=""})'
 CONTAINER_OOM_Q = 'sum by (name) (increase(container_oom_events_total{name!=""}[24h]))'
 # Restart counts are deliberately not derived here: a start-time delta cannot
 # tell a crash from a recreated container, and cAdvisor's timestamp jitters by
-# fractions of a second. Docker's RestartCount is read for stopped containers;
-# the Prometheus restart-loop rule covers the rest.
+# fractions of a second. The host collector publishes Docker's RestartCount
+# for problems; the Prometheus restart-loop rule covers the rest.
 
 
 class Store:
@@ -114,6 +109,7 @@ class Store:
             return {
                 "data": self._data,
                 "updated_at": iso(self._updated),
+                "updated_timestamp_seconds": self._updated,
                 "error": self._error,
             }
 
@@ -195,7 +191,6 @@ class Collectors:
         self.settings = settings
         self.config = config
         self.prometheus = clients.Prometheus(settings.prometheus_url)
-        self.docker = clients.Docker(settings.docker_socket)
         self.tailscale = clients.Tailscale(settings.tailscale_socket)
         jellyfin = settings.integration("jellyfin")
         self.jellyfin = clients.Jellyfin(jellyfin.url, jellyfin.key)
@@ -207,6 +202,9 @@ class Collectors:
         self.sonarr = clients.Arr("sonarr", sonarr.url, sonarr.key)
         radarr = settings.integration("radarr")
         self.radarr = clients.Arr("radarr", radarr.url, radarr.key)
+        bazarr = settings.integration("bazarr")
+        self.bazarr = clients.Bazarr(bazarr.url, bazarr.key)
+        self.navidrome = clients.Navidrome(settings.navidrome_url)
 
         self.telemetry = Store(10)
         self.infra = Store(15)
@@ -215,7 +213,6 @@ class Collectors:
         self.integrations = Store(60)
         self.network = Store(30)
         self.inventory = Store(60)
-        self.music_review = Store(30)
         self.logs = LogRing()
 
         self._title_cache: dict[tuple, tuple[str, float]] = {}
@@ -227,12 +224,11 @@ class Collectors:
         groups = (
             ("telemetry", self.telemetry, self._fetch_telemetry),
             ("infra", self.infra, self._fetch_infra),
-            ("docker", self.containers, self._fetch_docker),
+            ("containers", self.containers, self._fetch_containers),
             ("routes", self.routes, self._fetch_routes),
             ("integrations", self.integrations, self._fetch_integrations),
             ("tailscale", self.network, self._fetch_tailscale),
             ("inventory", self.inventory, self._fetch_inventory),
-            ("music-review", self.music_review, self._fetch_music_review),
         )
         for name, store, fetch in groups:
             thread = Refresher(name, store, fetch)
@@ -242,6 +238,13 @@ class Collectors:
     def stop(self) -> None:
         for thread in self._threads:
             thread.stop()
+
+    def render_metrics(self, now: float | None = None) -> str:
+        """Render cached stores only; scraping must never perform I/O."""
+        return metrics.render(
+            self.integrations.snapshot(), self.containers.snapshot(),
+            time.time() if now is None else now,
+        )
 
     # -- Prometheus ------------------------------------------------------- #
 
@@ -430,70 +433,57 @@ class Collectors:
             "prometheus_alerts": parsers.normalize_prometheus_alerts(prom.alerts()),
         }
 
-    # -- Docker ----------------------------------------------------------- #
+    # -- Host container feed ---------------------------------------------- #
 
-    def _fetch_docker(self) -> dict:
-        raw = self.docker.containers()
-        rows: list[dict] = []
-        by_key: dict[str, dict] = {}
-        for container in raw:
-            labels = container.get("Labels") or {}
-            project = labels.get("com.docker.compose.project")
-            service = labels.get("com.docker.compose.service")
-            status = str(container.get("Status") or "")
-            health_match = _HEALTH_RE.search(status)
-            row = {
-                "id": str(container.get("Id") or "")[:12],
-                "name": str(container.get("Names", [""])[0] if container.get("Names") else "").lstrip("/"),
-                "stack": project,
-                "service": service,
-                "state": str(container.get("State") or "unknown"),
-                "status": status,
-                "health": health_match.group(1) if health_match else None,
-                "image": container.get("Image"),
-                "image_id": container.get("ImageID"),
-                "created": container.get("Created"),
-            }
-            rows.append(row)
-            if project and service:
-                by_key[f"{project}/{service}"] = row
-
-        self._inspect_problems(rows)
-        self._collect_logs(by_key)
-        return {"containers": rows, "by_key": by_key}
-
-    def _inspect_problems(self, rows: list[dict]) -> None:
-        inspected = 0
+    def _fetch_containers(self) -> dict:
+        try:
+            with Path(self.settings.container_feed).open("rb") as source:
+                body = source.read(CONTAINER_FEED_MAX_BYTES + 1)
+        except OSError as exc:
+            raise clients.ClientError(f"cannot read host container feed: {exc.strerror}") from exc
+        if len(body) > CONTAINER_FEED_MAX_BYTES:
+            raise clients.ClientError("host container feed exceeds size limit")
+        try:
+            feed = json.loads(body)
+        except (ValueError, RecursionError) as exc:
+            raise clients.ClientError("invalid host container feed JSON") from exc
+        if not isinstance(feed, dict) or type(feed.get("version")) is not int or feed["version"] != 1:
+            raise clients.ClientError("unsupported host container feed")
+        stamp = feed.get("collected_at")
+        now = time.time()
+        if type(stamp) not in (int, float) or not now - CONTAINER_FEED_MAX_AGE <= stamp <= now:
+            raise clients.ClientError("host container feed timestamp is stale or invalid")
+        rows = feed.get("containers")
+        logs = feed.get("logs")
+        if not isinstance(rows, list) or not isinstance(logs, dict):
+            raise clients.ClientError("invalid host container feed payload")
+        by_key = {}
         for row in rows:
-            if inspected >= MAX_INSPECT:
-                return
-            if row["state"] == "running" and row["health"] != "unhealthy":
-                continue
-            try:
-                payload = self.docker.inspect(row["id"])
-            except clients.ClientError:
-                continue
-            row["detail"] = parsers.normalize_container_detail(payload)
-            inspected += 1
+            if not isinstance(row, dict) or not all(
+                isinstance(row.get(field), str) and row[field]
+                for field in ("name", "stack", "service", "state")
+            ):
+                raise clients.ClientError("invalid row in host container feed")
+            if (
+                row.get("health") not in (None, "healthy", "unhealthy", "starting")
+                or type(row.get("created")) is not int
+                or not isinstance(row.get("image_id"), str)
+            ):
+                raise clients.ClientError("invalid status in host container feed")
+            by_key.setdefault(f"{row['stack']}/{row['service']}", row)
 
-    def _collect_logs(self, by_key: dict[str, dict]) -> None:
         secrets = self.settings.secrets
-        for service_id, meta in self.config.services.items():
-            if not meta.get("logs"):
-                continue
-            container = by_key.get(service_id)
-            if not container:
-                continue
+        events = []
+        for key, encoded in logs.items():
+            if key not in by_key or not isinstance(encoded, str):
+                raise clients.ClientError("invalid log tail in host container feed")
             try:
-                raw = self.docker.logs(container["id"], tail=LOG_TAIL)
-            except clients.ClientError:
-                continue
-            except (OSError, ValueError):
-                continue
-            events = parsers.parse_docker_logs(
-                raw, service_id.partition("/")[2], secrets
-            )
-            self.logs.add(events)
+                raw = base64.b64decode(encoded, validate=True)
+            except ValueError as exc:
+                raise clients.ClientError("invalid log encoding in host container feed") from exc
+            events.extend(parsers.parse_docker_logs(raw, by_key[key]["service"], secrets))
+        self.logs.add(events)
+        return {"containers": rows, "by_key": by_key}
 
     # -- Caddy routes ----------------------------------------------------- #
 
@@ -528,7 +518,7 @@ class Collectors:
 
     def _fetch_integrations(self) -> dict:
         result: dict[str, dict] = {"jellyfin": {}, "jellyseerr": {}, "prowlarr": {},
-                                  "sonarr": {}, "radarr": {}}
+                                  "sonarr": {}, "radarr": {}, "bazarr": {}, "navidrome": {}}
 
         jellyfin = self.jellyfin
         if not jellyfin.configured:
@@ -569,6 +559,7 @@ class Collectors:
             entry["titles"] = self._seerr_titles(payloads)
             if errors:
                 entry["error"] = "; ".join(errors)
+            entry["health_checked_at"] = time.time()
             result["jellyseerr"] = entry
 
         for name, client, kind in (
@@ -576,8 +567,12 @@ class Collectors:
             ("sonarr", self.sonarr, "sonarr"),
             ("radarr", self.radarr, "radarr"),
         ):
+            checked_at = time.time()
             if not client.configured:
-                result[name] = {"configured": False, "error": None}
+                result[name] = {
+                    "configured": False, "error": None,
+                    "health_checked_at": checked_at, "queue_checked_at": checked_at,
+                }
                 continue
             entry = {"configured": True, "error": None}
             errors = []
@@ -589,61 +584,35 @@ class Collectors:
                     entry[key] = call()
                 except clients.ClientError as exc:
                     errors.append(f"{key.split('_')[0]}: {exc}")
+            entry["health_checked_at"] = time.time()
             if kind in ("sonarr", "radarr"):
                 try:
                     entry["queue_payload"] = client.queue(kind)
+                    entry["queue_success"] = True
                 except clients.ClientError as exc:
                     errors.append(f"queue: {exc}")
+                    entry["queue_success"] = False
+                entry["queue_checked_at"] = time.time()
             if errors:
                 entry["error"] = "; ".join(errors)
             result[name] = entry
 
-        return result
-
-    def _fetch_music_review(self) -> dict:
-        path = (
-            Path(self.settings.stacks_root)
-            / "observability"
-            / "state"
-            / "music-review.json"
-        )
-        try:
-            raw = json.loads(path.read_text(encoding="utf-8"))
-        except FileNotFoundError:
-            return {"available": False, "error": None}
-        except (OSError, ValueError) as exc:
-            return {"available": False, "error": str(exc)}
-        if not isinstance(raw, dict):
-            return {"available": False, "error": "unexpected status payload"}
-
-        result: dict[str, Any] = {"available": True, "error": None}
-        for key in (
-            "staged",
-            "queued",
-            "imported",
-            "processing",
-            "needs_input",
-            "errors",
-            "too_new",
-            "unmanaged",
-            "needs_review",
-            "manual_backlog",
+        if not self.seerr.configured:
+            result["jellyseerr"]["health_checked_at"] = time.time()
+        for name, client, call in (
+            ("bazarr", self.bazarr, self.bazarr.status),
+            ("navidrome", self.navidrome, self.navidrome.ping),
         ):
-            try:
-                result[key] = max(0, int(raw.get(key) or 0))
-            except (TypeError, ValueError):
-                result[key] = 0
-        result["generated_at"] = raw.get("generated_at")
-        try:
-            result["generated_ts"] = float(raw.get("generated_ts"))
-        except (TypeError, ValueError):
-            result["generated_ts"] = None
-        job_url = raw.get("job_url")
-        result["job_url"] = (
-            job_url if isinstance(job_url, str) and job_url.startswith("https://") else None
-        )
-        if raw.get("error"):
-            result["error"] = str(raw["error"])
+            configured = bool(client.configured) if name == "bazarr" else bool(self.settings.navidrome_url)
+            entry = {"configured": configured, "error": None}
+            if configured:
+                try:
+                    entry["status_payload"] = call()
+                except clients.ClientError as exc:
+                    entry["error"] = str(exc)
+            entry["health_checked_at"] = time.time()
+            result[name] = entry
+
         return result
 
     def _seerr_titles(self, payloads: dict[str, Any]) -> dict[str, str]:
@@ -722,13 +691,19 @@ class Collectors:
     def _fetch_inventory(self) -> dict:
         root = Path(self.settings.stacks_root)
         compose: dict[str, dict] = {}
-        for path in sorted(root.glob("*/docker-compose.yml")):
+        files = [(path.parent.name, path) for path in root.glob("*/docker-compose.yml")]
+        files.extend(
+            (str(project["stack"]), Path(project["compose"]))
+            for project in self.config.external_projects
+            if project.get("stack") and project.get("compose")
+        )
+        for stack, path in sorted(files):
             try:
                 text = path.read_text(encoding="utf-8")
             except OSError:
                 continue
             try:
-                compose[path.parent.name] = parsers.parse_compose(text, path.parent.name)
+                compose[stack] = parsers.parse_compose(text, stack)
             except Exception as exc:  # noqa: BLE001 - one bad file must not blank the table
                 print(f"dashboard: cannot parse {path}: {exc}", file=sys.stderr)
                 continue

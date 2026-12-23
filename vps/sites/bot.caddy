@@ -1,0 +1,9 @@
+bot.malice.biz {
+	import public_headers
+	import log_redacted
+
+	# The panel remains behind Discord /key; its admin API is never proxied.
+	@admin path /api/admin /api/admin/*
+	respond @admin 404
+	reverse_proxy 10.44.0.2:3330
+}

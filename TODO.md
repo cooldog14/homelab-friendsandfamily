@@ -1,5 +1,25 @@
 # todo
 
+## Current follow-up (2026-12-23; supersedes older plans below)
+
+- **Power:** repair or replace the failed UPS. Test battery runtime and
+  unattended graceful shutdown during an approved window.
+- **Cloudflare:** find the scheduled Worker probing `health.malice.biz`.
+  Verify the five-minute trigger, deployment source and owner, timeout,
+  handling of non-200 and `ok:false`, and destination for Healthchecks.io
+  “homelab f&f”. Confirm DOWN and UP recipients and grace time against
+  event history. UP received on Dec 23; do not paste secret ping URLs.
+- Check Gotify device subscriptions if push is expected. The direct marked
+  message was stored at 13:29:44 UTC, before the startup check and vault alerts.
+- Review next `weekly-vault` size and automatic six-generation retention;
+  verify new extended SMART results on sdb, sde and sdf after their slots.
+- Verify a disposable Immich asset and its database reference in a **new**
+  complete snapshot before retiring the old anonymous volume. Keep the
+  deployment freeze pending review; Compose dry-run predicts Minecraft
+  and FlareSolverr recreations. Do not restart them merely to clear hashes.
+
+## Historical notes (not current operating instructions)
+
 ## next (updated 2026-10-21)
 
 ### Music pipeline (2026-11-20)

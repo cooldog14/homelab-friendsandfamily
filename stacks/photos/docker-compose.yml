@@ -19,12 +19,10 @@ services:
       DB_PASSWORD: ${IMMICH_DB_PASSWORD}
       DB_DATABASE_NAME: immich
       REDIS_HOSTNAME: immich-redis
-      UPLOAD_LOCATION: /photos
-    # Photo library lives on the mirror disk (VM /mnt/data = primary 2TB
-    # disk per TODO storage layout), NOT on fast: SSD2 is cache/transcodes
-    # only. A second restic repo on /mnt/backup carries the local copy.
+      UPLOAD_LOCATION: /data
+    # /mnt/data is the pool takeover bind. Immich writes originals under /data.
     volumes:
-      - /mnt/data/photos:/photos
+      - /mnt/data/photos:/data
     depends_on:
       immich-db:
         condition: service_healthy

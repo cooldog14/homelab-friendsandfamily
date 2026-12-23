@@ -42,7 +42,7 @@ services:
       - ./state/prometheus:/prometheus
     networks:
       default:
-      homelab-dashboard:
+      homelab-dashboard: # Scrape the dashboard's private listener.
         ipv4_address: 10.253.253.4
     mem_limit: 1g
 
@@ -82,6 +82,10 @@ services:
       WEBHOOK_PATH: /gotify_webhook
       DEFAULT_PRIORITY: 5
       EXTENDED_DETAILS: "true"
+      # A rule missing summary/description is otherwise dropped silently
+      # (bridge returns 400, no Gotify message). Dispatch an error message
+      # instead; host/check-alert-rules.py prevents this in make check.
+      DISPATCH_ERRORS: "true"
     mem_limit: 64m
 
   node-exporter:
@@ -117,6 +121,7 @@ services:
     command:
       - --housekeeping_interval=30s
       - --docker_only=true
+      - --enable_metrics=cpu,memory,network,oom_event
     volumes:
       - /:/rootfs:ro
       - /var/run:/var/run:ro
@@ -139,10 +144,9 @@ services:
       - ./blackbox/blackbox.yml:/etc/blackbox_exporter/config.yml:ro
     mem_limit: 128m
 
-  # Read-only admin view of the whole homelab. Joins the internal edge network
-  # so private Caddy can proxy home.h.malice.biz here; publishes nothing.
-  # It reads Docker/Tailscale/Prometheus/Compose and exposes one JSON snapshot.
-  # Root is required to open the Docker socket; the process issues GETs only.
+  # Read-only admin view of the whole homelab. Listens only on the dedicated
+  # Caddy bridge, not on its other interfaces used to read upstream APIs.
+  # It reads a host-generated container feed, Tailscale, Prometheus and Compose.
   dashboard:
     build: ./dashboard
     image: homelab-dashboard:local
@@ -161,7 +165,7 @@ services:
       TZ: Europe/Paris
       BIND: 10.253.253.2
       PROMETHEUS_URL: http://prometheus:9090
-      DOCKER_SOCKET: /var/run/docker.sock
+      CONTAINER_FEED: /run/homelab-dashboard/containers.json
       TAILSCALE_SOCKET: /var/run/tailscale/tailscaled.sock
       STACKS_ROOT: /opt/stacks
       PUBLIC_CADDY_DIR: /usr/local/share/homelab-public-sites
@@ -175,16 +179,26 @@ services:
       SONARR_API_KEY: ${DASHBOARD_SONARR_API_KEY:-}
       RADARR_URL: http://radarr:7878
       RADARR_API_KEY: ${DASHBOARD_RADARR_API_KEY:-}
+      BAZARR_URL: http://bazarr:6767
+      BAZARR_API_KEY: ${DASHBOARD_BAZARR_API_KEY:-}
+      NAVIDROME_URL: http://navidrome:4533
     volumes:
       # Read-only mounts; a stopped tailscaled leaves a directory, not a stale
       # file, so the mount cannot wedge container start.
-      - /var/run/docker.sock:/var/run/docker.sock:ro
+      # Bind the directory so atomic snapshot replacement is visible here.
+      - type: bind
+        source: /run/homelab-dashboard
+        target: /run/homelab-dashboard
+        read_only: true
+        bind:
+          create_host_path: false
       - /var/run/tailscale:/var/run/tailscale:ro
       - /opt/stacks:/opt/stacks:ro
+      - /opt/music-bot/compose.yaml:/opt/music-bot/compose.yaml:ro
       - /usr/local/share/homelab-public-sites:/usr/local/share/homelab-public-sites:ro
     networks:
-      default:
-      homelab-edge:
+      default: # Dashboard queries Prometheus.
+      homelab-edge: # Media APIs; the dashboard listener is not on this network.
       homelab-dashboard:
         ipv4_address: 10.253.253.2
     healthcheck:
@@ -192,7 +206,7 @@ services:
         - CMD
         - python
         - -c
-        - import urllib.request; urllib.request.urlopen('http://10.253.253.2:8080/api/health', timeout=3)
+        - import os, urllib.request; urllib.request.urlopen(f"http://{os.environ['BIND']}:8080/api/health", timeout=3)
       interval: 30s
       timeout: 5s
       retries: 3
@@ -221,10 +235,48 @@ services:
       - ./state/grafana:/var/lib/grafana
     mem_limit: 1g
 
+  # Public, read-only status bit for the WAN Worker (vps/sites/health.caddy).
+  # The Worker probes https://health.malice.biz from the internet; this service
+  # answers {"ok": ...} and nothing else, so a broken pipeline fails the
+  # Healthchecks check without exposing any admin UI. Reuses the dashboard
+  # image so there is no second image to pin or build.
+  pipeline-health:
+    image: homelab-dashboard:local
+    command: ["python", "pipeline-health.py"]
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    user: "65534:65534"
+    read_only: true
+    tmpfs:
+      - /tmp
+    networks:
+      - public-health
+    environment:
+      PIPELINE_GAUGE: /textfile/homelab-alert-path.prom
+    volumes:
+      - /var/lib/node_exporter/textfile:/textfile:ro
+    # Same WireGuard-only bind as every other public backend; never 0.0.0.0.
+    ports:
+      - "10.44.0.2:8098:8080"
+    mem_limit: 64m
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/', timeout=3)
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
 networks:
-  homelab-edge:
-    external: true
-    name: homelab-edge
+  public-health: {}
   homelab-dashboard:
     external: true
     name: homelab-dashboard
+  homelab-edge:
+    external: true
+    name: homelab-edge

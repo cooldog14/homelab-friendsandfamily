@@ -36,13 +36,14 @@ class Integration:
 @dataclass(frozen=True)
 class Settings:
     prometheus_url: str = "http://prometheus:9090"
-    docker_socket: str = "/var/run/docker.sock"
+    container_feed: str = "/run/homelab-dashboard/containers.json"
     tailscale_socket: str = "/var/run/tailscale/tailscaled.sock"
     stacks_root: str = "/opt/stacks"
     public_caddy_dir: str = "/usr/local/share/homelab-public-sites"
     bind: str = "0.0.0.0"
     port: int = 8080
     timezone: str = "Europe/Paris"
+    navidrome_url: str = "http://navidrome:4533"
     integrations: tuple[Integration, ...] = field(default_factory=tuple)
 
     @property
@@ -67,7 +68,7 @@ class Settings:
 
         return cls(
             prometheus_url=get("PROMETHEUS_URL", "http://prometheus:9090"),
-            docker_socket=get("DOCKER_SOCKET", "/var/run/docker.sock"),
+            container_feed=get("CONTAINER_FEED", "/run/homelab-dashboard/containers.json"),
             tailscale_socket=get(
                 "TAILSCALE_SOCKET", "/var/run/tailscale/tailscaled.sock"
             ),
@@ -78,6 +79,7 @@ class Settings:
             bind=get("BIND", "0.0.0.0"),
             port=int(get("PORT", "8080") or 8080),
             timezone=get("TZ", "Europe/Paris"),
+            navidrome_url=get("NAVIDROME_URL", "http://navidrome:4533"),
             integrations=(
                 Integration(
                     "jellyfin",
@@ -104,6 +106,11 @@ class Settings:
                     get("RADARR_URL", "http://radarr:7878"),
                     get("RADARR_API_KEY"),
                 ),
+                Integration(
+                    "bazarr",
+                    get("BAZARR_URL", "http://bazarr:6767"),
+                    get("BAZARR_API_KEY"),
+                ),
             ),
         )
 
@@ -121,6 +128,7 @@ class DashboardConfig:
     stack_categories: Mapping[str, str] = field(default_factory=dict)
     services: Mapping[str, dict] = field(default_factory=dict)
     extra_services: tuple[dict, ...] = ()
+    external_projects: tuple[dict, ...] = ()
     dnat: tuple[dict, ...] = ()
 
     def meta(self, service_id: str) -> dict:
@@ -175,5 +183,6 @@ def load_config(path: str | os.PathLike[str] | None = None) -> DashboardConfig:
         stack_categories=as_dict(raw.get("stack_categories")),
         services={str(k): as_dict(v) for k, v in as_dict(raw.get("services")).items()},
         extra_services=tuple(as_dict(row) for row in as_tuple(raw.get("extra_services"))),
+        external_projects=tuple(as_dict(row) for row in as_tuple(raw.get("external_projects"))),
         dnat=tuple(as_dict(row) for row in as_tuple(raw.get("dnat"))),
     )

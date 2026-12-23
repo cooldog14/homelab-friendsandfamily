@@ -21,6 +21,9 @@ Jellyfin binds `10.44.0.2:8096` for `jellyfin.malice.biz` and `jellyfin.h.malice
 
 ## Before changing
 
+- Radarr and Sonarr get only their respective library and `/pool/downloads` plus config. qBittorrent keeps `/pool/downloads` and legacy `/data/downloads`, never all of `/mnt/data`. Check roots, queues and saved paths before narrowing further.
+- Manage indexers in Prowlarr and sync both apps. Knaben covers both, showRSS feeds Sonarr, and TorrentsCSV is search-only in Prowlarr unless categories match. Test through the actual VPN path, not from a laptop. Check both Arr health APIs after sync.
+
 - qBittorrent saves the cap in its persistent `state/qbittorrent` config, not in Compose. If rebuilding without that state, set **Settings → Speed → Global Rate Limits → Upload** to `30500` KiB/s (not the alternative limit). With alternative mode off, verify that `/api/v2/transfer/uploadLimit` returns `31232000` bytes/s.
 
 - Before starting AIOStreams on a new host, create `state/aiostreams/instance.env` with mode `0600` and a locally generated `SECRET_KEY` (32 random bytes, hex encoded). Never put the key, provider credentials or the configured manifest URL in Git. Forward localhost with `ssh -N -L 8300:127.0.0.1:8300 chill-01`, open `http://localhost:8300/stremio/configure`, and copy the saved manifest URL into Gelato with `http://aiostreams:3000` in place of `http://localhost:8300`. Keep AIOStreams playback proxying off so Gelato gets upstream media URLs directly.

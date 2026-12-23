@@ -164,6 +164,8 @@ def parse_compose(text: str, stack: str) -> dict:
     parsed: dict[str, dict] = {}
     for name, spec in services.items():
         spec = spec or {}
+        if spec.get("profiles"):
+            continue  # On-demand tools are not always-on services.
         ports: list[dict] = []
         for entry in spec.get("ports") or []:
             ports.extend(parse_port_entry(entry))
@@ -597,22 +599,6 @@ def normalize_prometheus_alerts(payload: Any) -> list[dict]:
             }
         )
     return rows
-
-
-def normalize_container_detail(payload: Any) -> dict:
-    """Why a container is not serving: exit code, OOM, restarts, error text."""
-    document = payload if isinstance(payload, dict) else {}
-    state = document.get("State") or {}
-    code = state.get("ExitCode")
-    restarts = document.get("RestartCount")
-    return {
-        "exit_code": code if isinstance(code, int) else None,
-        "oom_killed": bool(state.get("OOMKilled")),
-        "error": str(state.get("Error")) if state.get("Error") else None,
-        "restart_count": restarts if isinstance(restarts, int) else None,
-        "started_at": state.get("StartedAt") or None,
-        "finished_at": state.get("FinishedAt") or None,
-    }
 
 
 def normalize_arr_health(payload: Any) -> dict:

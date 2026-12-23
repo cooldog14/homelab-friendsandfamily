@@ -11,6 +11,8 @@ description: Use when working on reachability, private or public routes, DNS, ac
 
 Tailscale is the people/admin path. VPS `chill0` ↔ chill `wg0` carries public backends (`10.44.0.1` ↔ `10.44.0.2`, VPS UDP `51824`); VPS `wg0` ↔ gluetun is P2P exit (`10.30.0.1:51820` ↔ `10.30.0.4/32`). `10.30.0.5–7` are stale config, not live peers. The remote f&f site's separate hub is debian-01, not the VPS.
 
+- LAN SSH on chill-01 and tailnet SSH both require keys; no root, password or keyboard-interactive SSH. Test both new sessions and Proxmox console access before closing a known-good shell.
+- Public `bot.malice.biz` reaches the Musicbot socket proxy; `musicbot.h.malice.biz` is private. `health.malice.biz` returns only the health bit for the external Worker. No public admin shortcuts. UFW permits the VPS only the required host TCP 3330/5050/3478 and UDP 3478/52100–52200 on wg0. Docker forwarding is separate.
 - AIOStreams publishes `127.0.0.1:8300` for an admin SSH tunnel only. No Caddy route, LAN or VPS binding.
 
 Cockpit's [origin allowlist](../../../host/cockpit.conf) must match its private HTTPS hostname. An HTTP 200 on the login page does not verify the authenticated WebSocket.

@@ -1,7 +1,11 @@
 #!/bin/sh
 # Nightly restic. Dump live DBs first, else a restore is a coin flip.
-# Says nothing when it works; systemd OnFailure handles the other case.
+# Success stays silent. A hard failure is owned by OnFailure=notify@; the
+# alert() helper below is only for fail-open, partial failures where the unit
+# still exits 0. Never alert twice for one event.
 set -eu
+# Opt in only after the retention preview has been reviewed.
+apply_retention=${HOMELAB_BACKUP_APPLY_RETENTION:-0}
 # systemd oneshot has no HOME/XDG_CACHE_HOME; restic needs a cache dir.
 export HOME="${HOME:-/root}"
 export XDG_CACHE_HOME="${XDG_CACHE_HOME:-/root/.cache}"
@@ -10,7 +14,13 @@ set -a
 # shellcheck source=/dev/null
 . /etc/homelab.env
 set +a
-mountpoint -q /mnt/data
+if ! mountpoint -q /mnt/data || ! mountpoint -q /mnt/pool ||
+  ! source_identity=$(stat -c %d:%i /mnt/pool/takeover-primary/r1/mnt/data) ||
+  ! mounted_identity=$(stat -c %d:%i /mnt/data) ||
+  [ "$source_identity" != "$mounted_identity" ]; then
+  echo "backup: /mnt/data is not the expected takeover bind" >&2
+  exit 1
+fi
 mountpoint -q /mnt/fast
 DUMP_DIR=/mnt/fast/dumps
 mkdir -p "$DUMP_DIR"
@@ -18,7 +28,8 @@ chmod 700 "$DUMP_DIR"
 
 log() { printf '[%s] %s\n' "$(date -Is)" "$*"; }
 alert() {
-  curl -fsS -X POST -F "message=$1" -F "priority=5" "${ALERT_URL:-}" > /dev/null 2>&1 || true
+  curl -fsS -X POST -F "message=$1" -F "priority=5" "${ALERT_URL:-}" > /dev/null ||
+    logger -p user.err "homelab alert delivery failed: $1"
 }
 
 # VPS pull (Caddy, nftables, WireGuard identity) so restic carries it to cloud.
@@ -30,25 +41,19 @@ mkdir -p "$VPS_BAK"
 VPS_SSH="ssh -i /root/.ssh/vps-backup -p 4522 -o BatchMode=yes -o ConnectTimeout=15 root@194.58.47.21"
 VPS_TMP=$(mktemp -d "$VPS_BAK/.pull.XXXXXX")
 chmod 700 "$VPS_TMP"
+VPS_PULL_FAILED=
 if $VPS_SSH "sudo cat /etc/caddy/Caddyfile" > "$VPS_TMP/Caddyfile" 2>/dev/null \
 && $VPS_SSH "sudo cat /etc/nftables.conf" > "$VPS_TMP/nftables.conf" 2>/dev/null \
-&& scp -i /root/.ssh/vps-backup -P 4522 -o BatchMode=yes -o ConnectTimeout=15 -r \
-  "root@194.58.47.21:/etc/wireguard" \
-  "root@194.58.47.21:/etc/caddy/sites" \
-  "root@194.58.47.21:/etc/nftables.d" \
-  "$VPS_TMP/" 2>/dev/null; then
-  chmod 700 "$VPS_BAK" "$VPS_TMP"
-  chmod 600 "$VPS_TMP/Caddyfile" "$VPS_TMP/nftables.conf" 2>/dev/null
-  chmod 700 "$VPS_TMP/wireguard" "$VPS_TMP/sites" "$VPS_TMP/nftables.d" 2>/dev/null
-  chmod 600 "$VPS_TMP/wireguard/"* "$VPS_TMP/sites/"* "$VPS_TMP/nftables.d/"* 2>/dev/null || true
-  rm -rf "$VPS_BAK/wireguard" "$VPS_BAK/sites" "$VPS_BAK/nftables.d"
+&& scp -i /root/.ssh/vps-backup -P 4522 -o BatchMode=yes -o ConnectTimeout=15 -r "root@194.58.47.21:/etc/wireguard" "$VPS_TMP/wireguard" 2>/dev/null; then
+  chmod 700 "$VPS_BAK" "$VPS_TMP"; chmod 600 "$VPS_TMP/Caddyfile" "$VPS_TMP/nftables.conf" 2>/dev/null
+  chmod 700 "$VPS_TMP/wireguard" 2>/dev/null; chmod 600 "$VPS_TMP/wireguard/"* 2>/dev/null
+  rm -rf "$VPS_BAK/wireguard"
   mv "$VPS_TMP/Caddyfile" "$VPS_TMP/nftables.conf" "$VPS_BAK"/
   mv "$VPS_TMP/wireguard" "$VPS_BAK/wireguard"
-  mv "$VPS_TMP/sites" "$VPS_BAK/sites"
-  mv "$VPS_TMP/nftables.d" "$VPS_BAK/nftables.d"
   rmdir "$VPS_TMP"
   log "vps pull ok"
 else
+  VPS_PULL_FAILED=1
   rm -rf "$VPS_TMP"
   log "vps pull FAILED (continuing backup without it)"
   # Fail-open for data, fail-loud for awareness: a config drift during a VPS outage
@@ -62,13 +67,13 @@ pg_dump_container() {
   out=$2
   if ! docker exec "$container" sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' > "$out.new" \
     || [ ! -s "$out.new" ] \
-    || ! grep -q "PostgreSQL database dump" "$out.new"; then
+    || ! grep -q "PostgreSQL database dump" "$out.new" \
+    || ! mv -T -- "$out.new" "$out"; then
     rm -f "$out.new"
     log "postgres dump FAILED (continuing): $container"
     PG_FAILED="${PG_FAILED}${PG_FAILED:+, }$container"
     return 1
   fi
-  mv "$out.new" "$out"
   log "postgres dump ok: $out"
 }
 pg_dump_container photos-immich-db-1 "$DUMP_DIR/immich.sql" || true
@@ -87,8 +92,8 @@ sql_backup() {
     SQLITE_FAILED="${SQLITE_FAILED}${SQLITE_FAILED:+, }$src(missing)"
   elif sqlite3 "$src" ".backup '$tmp'" 2>/dev/null \
     && [ -s "$tmp" ] \
-    && sqlite3 "$tmp" "PRAGMA quick_check;" 2>/dev/null | grep -qx ok; then
-    mv "$tmp" "$out"
+    && sqlite3 "$tmp" "PRAGMA quick_check;" 2>/dev/null | grep -qx ok \
+    && mv -T -- "$tmp" "$out"; then
     log "sqlite dump ok: $out"
   else
     log "sqlite dump FAILED (continuing): $src"
@@ -113,13 +118,15 @@ sql_backup /opt/stacks/media/state/slskd/data/transfers.db "$DUMP_DIR/slskd-tran
 sql_backup /opt/stacks/media/state/slskd/data/events.db "$DUMP_DIR/slskd-events.db"
 sql_backup /opt/stacks/media/state/slskd/data/messaging.db "$DUMP_DIR/slskd-messaging.db"
 sql_backup /opt/stacks/media/state/slskd/data/search.db "$DUMP_DIR/slskd-search.db"
-sql_backup /opt/stacks/media/state/wrtag/wrtag.db "$DUMP_DIR/wrtag.db"
+# Codetta v0.17.0 keeps user listening state and MusicBrainz fingerprints in
+# /config. Its library index is disposable and rebuilt from the music files.
+sql_backup /opt/stacks/media/state/codetta/config/listening.sqlite3 "$DUMP_DIR/codetta-listening.sqlite3"
+sql_backup /opt/stacks/media/state/codetta/config/musicbrainz-refresh.sqlite3 "$DUMP_DIR/codetta-musicbrainz-refresh.sqlite3"
 sql_backup /opt/stacks/media/state/jellyfin-config/data/jellyfin.db "$DUMP_DIR/jellyfin.db"
-sql_backup /opt/stacks/media/state/jellyfin-config/data/library.db "$DUMP_DIR/jellyfin-library.db"
 sql_backup /opt/stacks/observability/state/gotify/gotify.db "$DUMP_DIR/gotify.db"
 sql_backup /opt/stacks/observability/state/grafana/grafana.db "$DUMP_DIR/grafana.db"
 if [ -n "$PG_FAILED" ] || [ -n "$SQLITE_FAILED" ]; then
-  alert "database dump incomplete on $(hostname): PG=[$PG_FAILED] SQLite=[$SQLITE_FAILED] (backup continuing)"
+  log "database dump incomplete: PG=[$PG_FAILED] SQLite=[$SQLITE_FAILED] (backup continuing; final status decides the alert)"
 fi
 
 # Minecraft: disable periodic saves and flush once. Suwayomi uses H2, which
@@ -164,8 +171,8 @@ filebrowser_bolt_copy() {
       return
     fi
   fi
-  if cp -a "$src" "$out.new" && [ -s "$out.new" ]; then
-    mv "$out.new" "$out"
+  if cp -a "$src" "$out.new" && [ -s "$out.new" ] &&
+    mv -T -- "$out.new" "$out"; then
     log "filebrowser state copied: $out"
   else
     rm -f "$out.new"
@@ -184,13 +191,21 @@ filebrowser_bolt_copy apps-filebrowser-family-1 /opt/stacks/apps/state/filebrows
 filebrowser_bolt_copy apps-filebrowser-upload-1 /opt/stacks/apps/state/filebrowser-upload/database.db "$DUMP_DIR/filebrowser-upload.boltdb"
 
 if docker inspect -f '{{.State.Running}}' games-mc-1 2>/dev/null | grep -qx true; then
-  if docker exec games-mc-1 rcon-cli save-off >/dev/null 2>&1 \
-    && docker exec games-mc-1 rcon-cli save-all flush >/dev/null 2>&1; then
+  if docker exec games-mc-1 rcon-cli save-off >/dev/null 2>&1; then
     MC_QUIESCED=1
-    sleep 2
-    log "minecraft writes quiesced"
+    if docker exec games-mc-1 rcon-cli save-all flush >/dev/null 2>&1; then
+      sleep 2
+      log "minecraft writes quiesced"
+    else
+      QUIESCE_FAILED="${QUIESCE_FAILED}${QUIESCE_FAILED:+, }minecraft-flush"
+      log "minecraft flush FAILED (raw snapshot may be inconsistent)"
+      # Restore autosave now; the exit trap retries if this attempt fails.
+      if docker exec games-mc-1 rcon-cli save-on >/dev/null 2>&1; then
+        MC_QUIESCED=
+      fi
+    fi
   else
-    QUIESCE_FAILED="${QUIESCE_FAILED}${QUIESCE_FAILED:+, }minecraft"
+    QUIESCE_FAILED="${QUIESCE_FAILED}${QUIESCE_FAILED:+, }minecraft-save-off"
     log "minecraft quiesce FAILED (raw snapshot may be inconsistent)"
   fi
 fi
@@ -217,21 +232,33 @@ if [ "$SUWAYOMI_PAUSED" = 1 ]; then
     SUWAYOMI_PAUSED=
     log "suwayomi resumed"
   else
+    QUIESCE_FAILED="${QUIESCE_FAILED}${QUIESCE_FAILED:+, }suwayomi-resume"
     log "suwayomi unpause FAILED"
   fi
 fi
 
 if [ -n "$QUIESCE_FAILED" ]; then
-  alert "live-state quiesce incomplete on $(hostname): $QUIESCE_FAILED (backup continuing)"
+  log "live-state quiesce incomplete: $QUIESCE_FAILED (backup continuing; final status decides the alert)"
 fi
 
-backup_and_prune() {
+# A run may save an incomplete snapshot even when restic exits nonzero.
+# Never create a snapshot tagged complete; promote only after clean reads.
+repository_failed=
+run_partial="${PG_FAILED}${SQLITE_FAILED}${QUIESCE_FAILED}${VPS_PULL_FAILED}"
+backup_repository() {
+  read_failed=0
   # /mnt/data covers the takeover tree; live database internals are excluded
   # because the consistent dumps above are the restore source.
-  restic backup /opt "$DUMP_DIR" /mnt/data /etc /root/.ssh \
+  if restic backup --tag backup-partial /opt "$DUMP_DIR" /mnt/data /etc /root/.ssh \
     --exclude /opt/stacks/apps/state/filebrowser-quantum/database.db \
     --exclude /opt/stacks/apps/state/filebrowser-family/database.db \
     --exclude /opt/stacks/apps/state/filebrowser-upload/database.db \
+    --exclude /opt/stacks/media/state/codetta/config/listening.sqlite3 \
+    --exclude '/opt/stacks/media/state/codetta/config/listening.sqlite3-*' \
+    --exclude /opt/stacks/media/state/codetta/config/musicbrainz-refresh.sqlite3 \
+    --exclude '/opt/stacks/media/state/codetta/config/musicbrainz-refresh.sqlite3-*' \
+    --exclude /opt/stacks/media/state/codetta/config/library-index.sqlite3 \
+    --exclude '/opt/stacks/media/state/codetta/config/library-index.sqlite3-*' \
     --exclude /mnt/data/apps/suwayomi \
     --exclude /mnt/data/downloads \
     --exclude /mnt/data/media/music/inbox/slskd/incomplete \
@@ -240,11 +267,45 @@ backup_and_prune() {
     --exclude /opt/stacks/photos/state/immich/db \
     --exclude /opt/stacks/photos/state/immich/model-cache \
     --exclude /opt/stacks/docs/state/paperless-db \
-    --exclude /opt/stacks/observability/state/prometheus
-  # Retention: the latest three snapshots, and only ones taken with this exact
-  # path set. The helper refuses to prune a changed layout unless explicitly
-  # told to, so a future backup-path edit cannot silently delete history.
-  if [ "${RESTIC_PRUNE:-1}" = 1 ]; then /usr/local/bin/homelab-restic-retention; fi
+    --exclude /opt/stacks/observability/state/prometheus --json > "$backup_result"; then
+    snapshot=$(python3 - "$backup_result" <<'PY'
+import json
+import re
+import sys
+
+with open(sys.argv[1]) as stream:
+    for line in stream:
+        event = json.loads(line)
+        if event.get("message_type") == "summary":
+            snapshot = event.get("snapshot_id", "")
+            if re.fullmatch(r"(?:[0-9a-f]{8}|[0-9a-f]{64})", snapshot):
+                print(snapshot)
+                sys.exit(0)
+sys.exit("missing restic backup snapshot ID")
+PY
+    ) || return 1
+    log "snapshot $snapshot saved before classification"
+    if [ -z "$run_partial" ] && [ "${RESTIC_PRUNE:-1}" = 1 ]; then
+      restic tag --add backup-complete,codetta-dumps-v1 --remove backup-partial "$snapshot" || return 1
+    fi
+  else
+    rc=$?
+    if [ "$rc" -ne 3 ]; then
+      log "restic backup failed (exit $rc)"
+      return "$rc"
+    fi
+    read_failed=3
+    log "restic read errors (exit 3); snapshot remains partial"
+  fi
+  if [ "${RESTIC_PRUNE:-1}" = 1 ]; then
+    if [ "$apply_retention" = 1 ]; then
+      /usr/local/bin/homelab-restic-retention || return 1
+    else
+      log "retention preview only; no snapshots will be pruned"
+      /usr/local/bin/homelab-restic-retention --dry-run || return 1
+    fi
+  fi
+  return "$read_failed"
 }
 
 # DELIBERATE OMISSIONS: movies and TV are re-downloadable bulk media (and live
@@ -255,25 +316,30 @@ backup_and_prune() {
 # and static enough that restic dedup makes them near-free after one pass.
 # (Sep 27 exclusion nearly lost both; only a retained Sep 27 cloud snapshot
 # saved them. Never exclude curated archives to save one-time upload.)
-# RESTIC_PRUNE=0 for an append-only remote: a popped host then cannot delete its own backups.
-backup_and_prune
+# Append-only mode neither promotes tags (which rewrites snapshot metadata)
+# nor prunes. Its snapshots remain unverified for automatic restore selection.
+backup_result=$(mktemp)
+trap 'rm -f "$backup_result"; cleanup_live_state' EXIT
+if ! backup_repository; then
+  repository_failed=offsite
+  log "offsite repository failed; attempting local backup"
+fi
 
 # Local restic drive (1TB, host /mnt/backup, guest via pve1-backup virtiofs).
 # Never mkdir past this point unguarded: a repo on the root disk would fill it.
 if ! mountpoint -q /mnt/backup; then
   log "local restic mount missing: /mnt/backup"
-  alert "local restic mount missing on $(hostname): /mnt/backup (cloud backup completed)"
+  repository_failed="${repository_failed}${repository_failed:+, }local"
+elif ! (export RESTIC_REPOSITORY=/mnt/backup/restic; backup_repository); then
+  repository_failed="${repository_failed}${repository_failed:+, }local"
+  log "local repository failed; initialize it explicitly if this is a new disk"
+fi
+if [ -n "$PG_FAILED$SQLITE_FAILED$QUIESCE_FAILED$repository_failed" ]; then
+  log "backup completed INCOMPLETE: PG=[$PG_FAILED] SQLite=[$SQLITE_FAILED] quiesce=[$QUIESCE_FAILED] repositories=[$repository_failed] (OnFailure=notify@ owns the page)"
   exit 1
 fi
-cloud_repo=$RESTIC_REPOSITORY
-export RESTIC_REPOSITORY=/mnt/backup/restic
-mkdir -p "$RESTIC_REPOSITORY"
-restic snapshots >/dev/null 2>&1 || restic init
-backup_and_prune
-export RESTIC_REPOSITORY="$cloud_repo"
-if [ -n "$PG_FAILED" ] || [ -n "$SQLITE_FAILED" ] || [ -n "$QUIESCE_FAILED" ]; then
-  alert "backup completed INCOMPLETE on $(hostname): PG=[$PG_FAILED] SQLite=[$SQLITE_FAILED] quiesce=[$QUIESCE_FAILED]"
-  exit 1
-fi
+# VPS config failures are already alerted directly. The data snapshot is
+# useful, but it doesn't advance the complete-backup watchdog.
+if [ -n "$VPS_PULL_FAILED" ]; then exit 0; fi
 # Success marker for the watchdog timer (a disabled timer fails silently otherwise).
 mkdir -p /var/lib && date -Is > /var/lib/homelab-backup.last-ok
