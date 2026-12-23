@@ -14,7 +14,7 @@ description: Use when working on music acquisition, tagging, review, dedupe, lib
 | `octo-fiesta` | Downloads missing tracks in album mode into `/mnt/data/media/music/inbox/octo-fiesta`. Public `fiesta.malice.biz`. |
 | `navidrome` | Reads `/mnt/data/media/music` as `/music:ro`; public `nvdr.malice.biz`. The mount does not establish which roots the live server indexes. |
 | `feishin` | Public `player.malice.biz`; plays through Octo-Fiesta. |
-| `jellyfiesta` | Separate private Compose project on `media_default`. Streaming uses the existing `octo-fiesta` Permanent/Album downloader, so a missing Deezer track is saved into `/mnt/data/media/music/inbox/octo-fiesta` and later plays from disk; YouTube remains a temporary fallback. No separate cache/staging containers. |
+| `jellyfiesta` | Separate private Compose project on `media_default`. Self-contained v2 engine: local Jellyfin/inbox lookup, direct Deezer FLAC/MP3 acquisition and album download, and temporary YouTube fallback. No Octo-Fiesta or Subsonic dependency. |
 
 slskd and Codetta are private. The user upload inbox is `/mnt/data/media/music/inbox/user` via `filebrowser-upload` ([apps](../homelab-apps/SKILL.md)). Load [edge](../homelab-edge/SKILL.md) for Gluetun or exposure changes.
 
