@@ -338,62 +338,6 @@ services:
       retries: 3
     restart: unless-stopped
 
-  octo-fiesta:
-    image: ghcr.io/v1ck3s/octo-fiesta:v0.11
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
-    user: "1000:1000"
-    ports:
-      - "10.44.0.2:5274:8080"
-    environment:
-      ASPNETCORE_ENVIRONMENT: Production
-      ASPNETCORE_URLS: "http://+:8080"
-      Library__DownloadPath: /app/downloads
-      Subsonic__Url: "http://navidrome:4533"
-      Subsonic__AdminUsername: ${SUBSONIC_ADMIN_USERNAME}
-      Subsonic__AdminPassword: ${SUBSONIC_ADMIN_PASSWORD}
-      Subsonic__MusicService: Deezer
-      Subsonic__StorageMode: Permanent
-      # Fill the whole album when one missing track is played; owned tracks are
-      # skipped via the Navidrome library search, so this only completes gaps.
-      Subsonic__DownloadMode: Album
-      Subsonic__AutoUpgradeQuality: "false"
-      Subsonic__DisableLibraryScan: "false"
-      Subsonic__EnableExternalPlaylists: "true"
-      Subsonic__PlaylistsDirectory: playlists
-      Subsonic__ExplicitFilter: All
-      Subsonic__FolderTemplate: "{artist}/({year}) {album}/{track} - {title}"
-      Deezer__Arl: ${DEEZER_ARL}
-      Deezer__Quality: "flac"
-    volumes:
-      # Keep provider downloads staged outside the clean library.
-      - /mnt/data/media/music/inbox/octo-fiesta:/app/downloads
-      - ./state/octo-fiesta:/config
-    depends_on:
-      - navidrome
-    restart: unless-stopped
-
-  feishin:
-    image: ghcr.io/jeffvli/feishin:1.17.0
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
-    ports:
-      - "10.44.0.2:9180:9180"
-    environment:
-      SERVER_NAME: "Octo-Fiesta"
-      SERVER_TYPE: subsonic
-      SERVER_URL: "https://fiesta.malice.biz"
-      SERVER_LOCK: "true"
-      LEGACY_AUTHENTICATION: "true"
-      ANALYTICS_DISABLED: "true"
-    depends_on:
-      - octo-fiesta
-    restart: unless-stopped
-
   suwayomi:
     image: ghcr.io/suwayomi/suwayomi-server:v2.4.2422-preview
     security_opt:

@@ -36,7 +36,6 @@ scrape_configs:
     static_configs:
       - targets:
           - https://bot.malice.biz
-          - https://fiesta.malice.biz
           - https://files.malice.biz
           - https://health.malice.biz
           - https://jellyfin.malice.biz
@@ -46,7 +45,6 @@ scrape_configs:
           - https://nvdr.malice.biz
           - https://paperless.malice.biz
           - https://photos.malice.biz
-          - https://player.malice.biz
           - https://requests.malice.biz
           - https://screego.malice.biz
           - https://upload.malice.biz
