@@ -46,6 +46,14 @@ verify a known owned track streams byte-identically to disk, album acquisition p
 FLAC files, and a second album request skips them without downloading.
 Redeploy with the media and JellyFiesta env files and `compose.v2.yaml` plus the overlay.
 
+### Search latency
+
+JellyFiesta waits up to 200 ms for external music matches when local results
+exist, 1.5 s otherwise. Artist album/video enrichment gets 250 ms when the
+page already has results. A slow provider can populate a later search.
+Compare cold and repeated `/Search/Hints` requests and verify owned hits
+still precede remote tracks. Only public metadata is shared across requests.
+
 ## Verify
 
 Run `python3 host/homelab-music-dedupe --self-check` as in `make check`. Start dedupe without `--apply`. Check a pre-existing track's SHA-256 before and after gap-fill, the added tracks and the review outcome.

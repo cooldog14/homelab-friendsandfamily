@@ -19,6 +19,17 @@ description: Use when working on Jellyfin, hardware transcodes, subtitles or the
 
 Jellyfin binds `10.44.0.2:8096` for `jellyfin.malice.biz` and `jellyfin.h.malice.biz`, and `192.168.1.200:8096` for direct LAN TV playback. Radarr, Sonarr, Bazarr, qBittorrent and Prowlarr have private management routes. FlareSolverr is an internal dependency.
 
+Prefer `https://jellyfin.h.malice.biz` for Tailscale clients (the dashboard's
+media link), `http://192.168.1.200:8096` for trusted LAN TVs, and the public
+hostname only for external clients. Saved client addresses must be changed
+on the device; do not globally advertise the LAN IP to remote users.
+
+Keep Gelato mixed mode off so local files skip remote source lookup. The
+one-hour stream TTL suppresses repeat syncs per user and title. **Purge
+streams** deletes alternate versions and invalidates warm results. Set its
+Jellyfin scheduled task to weekly Wednesday 01:10 Europe/Paris, not the
+default rolling seven-day interval. Do not purge to benchmark a warm open.
+
 ## Before changing
 
 - Radarr and Sonarr get only their respective library and `/pool/downloads` plus config. qBittorrent keeps `/pool/downloads` and legacy `/data/downloads`, never all of `/mnt/data`. Check roots, queues and saved paths before narrowing further.
@@ -44,6 +55,13 @@ and playback; confirm an owned library file streams from disk without Deezer or 
 acquisition. To roll back, move that plugin folder outside `plugins` and restart Jellyfin.
 
 ## Gelato staging and import
+
+The local Gelato build (`/home/francis/Document/git/Gelato`, not the upstream
+release ZIP) also limits each user's sync to eight distinct links after
+validating sources. Cached links rank above unknown and uncached links.
+Keep the upstream AIOStreams limit of 25 as a separate guard. Verify the
+Jellyfin version count per user; other users' versions may coexist. Preserve
+both the staging and version-selection changes when updating the plugin.
 
 Gelato stages movies under `Movies/Title (YYYY)/` and episodes under
 `TV/Series/Season NN/`. Missing metadata stays flat for review. The weekly
