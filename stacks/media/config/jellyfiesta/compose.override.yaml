@@ -1,0 +1,17 @@
+# Overlay for the separate JellyFiesta project, not the media stack.
+services:
+  jellyfiesta:
+    user: "1000:1000"
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 768m
+    environment:
+      HOME: /tmp
+    volumes:
+      - /mnt/fast/jellyfiesta/youtube:/tmp/ytmusic-cache
+  fiesta-cache:
+    mem_limit: 512m
+    volumes:
+      - /mnt/fast/jellyfiesta/deezer:/tmp/octo-fiesta-cache
+  fiesta-stage:
+    mem_limit: 512m

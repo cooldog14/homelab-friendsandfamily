@@ -31,6 +31,16 @@ Jellyfin binds `10.44.0.2:8096` for `jellyfin.malice.biz` and `jellyfin.h.malice
 - Preserve the read-only library, fast-disk cache and device mapping. Check the actual transcode method and render device; a configured device mapping alone does not prove hardware transcoding. See the [disk-full/cache recovery](../../../RUNBOOK.md#incident-2026-09-20-jellyfin-disk-full-then-green-glitch).
 - For shared gluetun namespace/bindings or private/public route changes, load [edge](../homelab-edge/SKILL.md). For underlying mounts, load [storage](../homelab-storage/SKILL.md). For acquisition failures see the [path and subnet incident](../../../RUNBOOK.md#incident-2026-10-14-requests-failed-stale-arr-paths--qbit-subnet-drift).
 
+## JellyFiesta music
+
+JellyFiesta 0.1.0.0 runs alongside Gelato in `state/jellyfin-config/plugins/JellyFiesta_0.1.0.0`.
+Use the [music guide](../homelab-music/SKILL.md#jellyfiesta) for its private companion
+`http://jellyfiesta:8077`. Build with `make -C plugin/source package` in the matching
+JellyFiesta checkout; extract the ZIP into the versioned folder, not alongside another
+Music Discovery plugin. Check for active playback before restarting only Jellyfin.
+Verify `/mdiscover/health`, local-first album results, cloud badges and playback.
+To roll back, move that plugin folder outside `plugins` and restart Jellyfin.
+
 ## Gelato staging and import
 
 Gelato stages movies under `Movies/Title (YYYY)/` and episodes under
