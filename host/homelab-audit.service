@@ -1,0 +1,16 @@
+[Unit]
+Description=Summarize homelab audit evidence
+OnFailure=notify@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/bin/homelab-audit
+TimeoutStartSec=60s
+DynamicUser=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_INET
+IPAddressDeny=any
+IPAddressAllow=localhost

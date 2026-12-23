@@ -1,0 +1,16 @@
+[Unit]
+Description=Publish the dashboard container inventory
+After=docker.service systemd-tmpfiles-setup.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/homelab-dashboard-containers
+TimeoutStartSec=20s
+NoNewPrivileges=true
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+RestrictAddressFamilies=AF_UNIX
+ReadWritePaths=/run/homelab-dashboard
+UMask=0077

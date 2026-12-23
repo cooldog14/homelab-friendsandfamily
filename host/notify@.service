@@ -5,6 +5,5 @@ Description=Alert that %i failed
 [Service]
 Type=oneshot
 EnvironmentFile=/etc/homelab.env
-# An empty/missing ALERT_URL must not fail silently: log it so it shows in
-# the journal instead of looking like a healthy, quiet system.
-ExecStart=/bin/sh -c 'curl -fsS -X POST -F "message=%i failed on %H" -F "priority=5" "${ALERT_URL:-}" >/dev/null || logger -p user.err "homelab alert delivery failed for %i"'
+# Keep the token out of argv and propagate curl's exit status to systemd.
+ExecStart=/bin/sh -ec 'test -n "$$ALERT_URL"; echo "url = $$ALERT_URL" | curl -fsS --config - --max-time 15 --retry 2 --retry-max-time 45 -o /dev/null --form-string "message=$$1 failed on %H" --form-string "priority=5"' notify %i

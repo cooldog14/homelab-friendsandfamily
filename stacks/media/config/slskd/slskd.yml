@@ -9,13 +9,20 @@ soulseek:
     child_limit: 25
 
 directories:
-  # Compose mounts /mnt/data at /data.
+  # Only the slskd inbox is writable inside the music tree.
   incomplete: /data/media/music/inbox/slskd/incomplete
   downloads: /data/media/music/inbox/slskd/complete
+
+transfers:
+  download:
+    destination:
+      # Preserve the remote album parent so its disc folders stay together.
+      subdirectory: '${SOURCE_USERNAME}/${SOURCE_PATH}'
 
 shares:
   directories:
     - "[Music]/data/media/music"
+    - "!/data/media/music/inbox"
   filters:
     - \.ini$
     - Thumbs.db$

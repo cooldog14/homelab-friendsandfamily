@@ -7,5 +7,7 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
+# The public probe runs as nobody, even when the build uses a private umask.
+RUN chmod 0644 pipeline-health.py
 EXPOSE 8080
 CMD ["python", "app.py"]

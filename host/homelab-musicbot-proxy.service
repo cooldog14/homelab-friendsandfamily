@@ -1,0 +1,7 @@
+[Unit]
+Description=Relay the VPS WireGuard socket to the local Discord music panel
+
+[Service]
+ExecStart=/usr/lib/systemd/systemd-socket-proxyd 127.0.0.1:3330
+DynamicUser=yes
+RestrictAddressFamilies=AF_INET

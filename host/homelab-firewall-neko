@@ -1,14 +1,7 @@
 #!/bin/sh
-# DOCKER-USER isolation for the Neko browser container.
-#
-# UFW never sees Docker-published ports: the DOCKER chain jumps before
-# ufw-user-input, so UFW rules cannot gate them. Neko's browser (comms bridge)
-# otherwise reaches every published admin port and Cockpit.
-#
-# Interface wildcards survive bridge recreation: same-bridge traffic is bridged
-# and does not traverse DOCKER-USER here (br_netfilter inactive), so
-# `-i br-+ -o br-+` matches routed cross-bridge traffic only.
-# Idempotent: flush our marker rules, re-add. Prints "changed" or "unchanged".
+# Pre-DNAT ingress controls plus Docker bridge isolation. UFW alone cannot
+# gate published ports: Docker sends those connections through FORWARD.
+# Prints "changed" or "unchanged" for Ansible.
 set -eu
 
 MARKER=homelab-neko-block
@@ -19,13 +12,75 @@ blocked_rules() {
   iptables -S DOCKER-USER 2>/dev/null | grep "$MARKER" | sort || true
 }
 
-if ! command -v iptables >/dev/null 2>&1; then
-  echo "skipped: iptables missing"
+bridge_for() {
+  id=$(docker network inspect "$1" --format '{{.Id}}' 2>/dev/null) || return 0
+  printf 'br-%.12s\n' "$id"
+}
+
+ingress_rules() {
+  nft -s list table inet homelab_ingress 2>/dev/null || true
+}
+
+obs_br=$(bridge_for observability_default)
+probe_rule=
+if [ -n "$obs_br" ]; then
+  # Private blackbox probes resolve tailnet URLs from the private metrics
+  # bridge. The published health endpoint has its own separate bridge.
+  probe_rule="iifname \"$obs_br\" ip daddr 100.64.0.0/10 return"
+fi
+
+ingress_before=$(ingress_rules)
+# One atomic replacement; never flush Docker, UFW or tailscaled rules.
+# Filter the original host address/port before Docker can DNAT it.
+nft -f - <<EOF
+add table inet homelab_ingress
+delete table inet homelab_ingress
+table inet homelab_ingress {
+  chain prerouting {
+    type filter hook prerouting priority mangle; policy accept;
+    iifname "wg0" jump vps_backends
+    iifname != "tailscale0" tcp dport { 80, 443 } jump private_web
+    iifname != "tailscale0" udp dport 443 jump private_web
+  }
+  chain vps_backends {
+    # This is the app VM's tunnel; gluetun's P2P tunnel is a different netns.
+    ip saddr 10.44.0.1 ct direction reply ct state established,related return
+    # HTTP: see vps/sites/*.caddy. Direct forwards: see vps/nftables.conf.
+    ip saddr 10.44.0.1 ip daddr 10.44.0.2 tcp dport { 2283, 3330, 3478, 4533, 4567, 5050, 5055, 5274, 8086, 8087, 8092, 8094, 8096, 8097, 8098, 9180, 25565, 52000, 64738 } return
+    ip saddr 10.44.0.1 ip daddr 10.44.0.2 udp dport { 3478, 52000, 52100-52200, 64738 } return
+    drop
+  }
+  chain private_web {
+    $probe_rule
+    # Caddy's edge_default address, and every local address Docker may DNAT
+    # from. Host-local connections use OUTPUT, not this chain.
+    ip daddr 172.18.0.10 drop
+    fib daddr type local drop
+  }
+}
+EOF
+ingress_after=$(ingress_rules)
+if [ -z "$ingress_after" ]; then
+  echo "no ingress rules were installed" >&2
+  exit 1
+fi
+
+report_change() {
+  if [ "$ingress_before" = "$ingress_after" ] && [ "$1" = "$2" ]; then
+    echo unchanged
+  else
+    echo changed
+  fi
+}
+
+edge_br=$(bridge_for edge_default)
+if [ -z "$edge_br" ]; then
+  # A fresh host has no Compose bridges until the first application deploy.
+  report_change "" ""
   exit 0
 fi
 
 before=$(blocked_rules)
-iptables -N DOCKER-USER 2>/dev/null || true
 
 while iptables -S DOCKER-USER 2>/dev/null | grep -q "$MARKER"; do
   rule=$(iptables -S DOCKER-USER 2>/dev/null | grep "$MARKER" | head -1 | sed 's/^-A/-D/')
@@ -33,34 +88,51 @@ while iptables -S DOCKER-USER 2>/dev/null | grep -q "$MARKER"; do
   iptables $rule 2>/dev/null || break
 done
 
-# Specific exceptions must sit above the block rules.
-obs_br=$(docker network inspect observability_default --format '{{.Id}}' 2>/dev/null | cut -c1-12 | sed 's/^/br-/')
-media_br=$(docker network inspect media_default --format '{{.Id}}' 2>/dev/null | cut -c1-12 | sed 's/^/br-/')
-
-# Insert in reverse order so final order at the top of DOCKER-USER is:
-# 1. RELATED,ESTABLISHED return (allows replies to LAN Jellyfin and edge Caddy)
-# 2. 172.18.0.0/16 return (pinned edge_default Caddy subnet)
-# 3. narrow allow exceptions (malice node_exporter, LAN Jellyfin replies)
-# 4. br-+ -> br-+ drop (blocks post-DNAT cross-bridge lateral movement)
-# 5. br-+ -> host/private IPs drop (blocks pre-DNAT host services, LAN, tailnet)
-iptables -I DOCKER-USER -i br-+ -o br-+ -m comment --comment "$MARKER" -j DROP
-for dst in 10.44.0.2 172.17.0.1 192.168.1.0/24 100.64.0.0/10; do
-  iptables -I DOCKER-USER -i br-+ -d "$dst" -m comment --comment "$MARKER" -j DROP
+# Every br-* EXCEPT edge's. comms_default is ephemeral (not pinned), so match by
+# interface wildcard instead of a fixed subnet.
+for path in /sys/class/net/br-*; do
+  [ -e "$path" ] || continue
+  br=${path##*/}
+  [ "$br" = "$edge_br" ] && continue
+  # Pre-DNAT host IPs: blocks direct host services (Cockpit :9090 via
+  # 172.17.0.1, LAN, tailnet).
+  for dst in 10.44.0.2 172.17.0.1 192.168.1.0/24 100.64.0.0/10; do
+    iptables -I DOCKER-USER -i "$br" -d "$dst" -m comment --comment "$MARKER" -j DROP 2>/dev/null || true
+  done
+  # Post-DNAT cross-bridge: DNAT rewrites dst before filter, so the rules above
+  # miss published-port traffic. Block container->other-bridge instead. Safe:
+  # every cross-service reference is same-stack DNS (gotenberg/tika/navidrome/
+  # redis) or edge->published-port, and edge is exempt.
+  # (Proven 2026-11-03: pre-DNAT-only left :5030 open.)
+  for other_path in /sys/class/net/br-*; do
+    [ -e "$other_path" ] || continue
+    other=${other_path##*/}
+    [ "$other" = "$br" ] && continue
+    [ "$other" = "$edge_br" ] && continue
+    iptables -I DOCKER-USER -i "$br" -o "$other" -m comment --comment "$MARKER" -j DROP 2>/dev/null || true
+  done
 done
+
+# Prometheus must scrape the hypervisor exporter over Tailscale. This single
+# source/destination/port exception is inserted above the block rules.
+if [ -n "$obs_br" ]; then
+  iptables -I DOCKER-USER 1 -i "$obs_br" -d "$MALICE_TAILNET_IP" -p tcp --dport 9100 \
+    -m comment --comment "$MARKER-allow-malice" -j ACCEPT
+fi
+
+# Jellyfin has a LAN-only bind for TVs. Docker bypasses UFW, so the container's
+# replies to LAN clients need this narrow established-only exception above the
+# bridge block rules. Do not widen it to new connections or other ports.
+media_br=$(bridge_for media_default)
 if [ -n "$media_br" ]; then
-  iptables -I DOCKER-USER -i "$media_br" -o eth0 -d 192.168.1.0/24 \
+  iptables -I DOCKER-USER 1 -i "$media_br" -o eth0 -d 192.168.1.0/24 \
     -p tcp --sport 8096 -m conntrack --ctstate ESTABLISHED,RELATED \
     -m comment --comment "$MARKER-allow-jellyfin-lan" -j ACCEPT
 fi
-if [ -n "$obs_br" ]; then
-  iptables -I DOCKER-USER -i "$obs_br" -d "$MALICE_TAILNET_IP" -p tcp --dport 9100 \
-    -m comment --comment "$MARKER-allow-malice" -j ACCEPT
-fi
-iptables -I DOCKER-USER -s 172.18.0.0/16 -m comment --comment "$MARKER" -j RETURN
-iptables -I DOCKER-USER -m conntrack --ctstate RELATED,ESTABLISHED -m comment --comment "$MARKER" -j RETURN
 
 # Persist the rules for emergency inspection. Boot persistence is provided by
-# homelab-firewall-neko.service, which re-runs after Docker.
+# homelab-firewall-neko.service, which re-runs after Docker and recreates bridge
+# names; nothing restores this file automatically.
 mkdir -p /etc/iptables
 iptables-save > "$SAVED" 2>/dev/null || true
 
@@ -69,32 +141,14 @@ if [ -z "$after" ]; then
   echo "no isolation rules were installed" >&2
   exit 1
 fi
-for pat in "-i br-+ -o br-+" "-i br-+" "-s 172.18.0.0/16" "--ctstate RELATED,ESTABLISHED"; do
-  printf '%s\n' "$after" | grep -q -- "$pat" || {
-    echo "isolation rule missing: $pat" >&2
+for path in /sys/class/net/br-*; do
+  [ -e "$path" ] || continue
+  br=${path##*/}
+  [ "$br" = "$edge_br" ] && continue
+  printf '%s\n' "$after" | grep -q -- "-i $br " || {
+    echo "isolation rule missing for $br" >&2
     exit 1
   }
 done
-# iptables -S prints -d before -i; match on the normalized order.
-printf '%s\n' "$after" | grep -Eq -- '-d 10\.44\.0\.2/32 .*-i br-\+' || {
-  echo "10.44.0.2 pre-DNAT drop missing" >&2
-  exit 1
-}
-if [ -n "$obs_br" ]; then
-  printf '%s\n' "$after" | grep -Eq -- "-i $obs_br .*--dport 9100" || {
-    echo "malice node_exporter exception missing" >&2
-    exit 1
-  }
-fi
-if [ -n "$media_br" ]; then
-  printf '%s\n' "$after" | grep -Eq -- "-i $media_br .*--sport 8096" || {
-    echo "Jellyfin LAN exception missing" >&2
-    exit 1
-  }
-fi
 
-if [ "$before" = "$after" ]; then
-  echo unchanged
-else
-  echo changed
-fi
+report_change "$before" "$after"

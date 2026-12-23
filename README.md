@@ -17,6 +17,5 @@ homelab for friends&family.
 ## make commands
 
 `make check` validates compose, Caddy/public checks, and shell scripts.
-`make deploy` updates chill-01 over Tailscale.
-`make vps` updates the VPS edge.
-`make host` bootstraps chill-01.
+`make deploy`, `make host` and `make vps` are frozen pending review. Use `make check` for validation. Never deploy an old checkout as a shortcut around the freeze.
+`make restore-test` checks selected files and dumps from both repositories in private scratch. It does not boot a VM or start a restored application.

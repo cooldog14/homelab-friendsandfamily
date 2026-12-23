@@ -48,23 +48,43 @@ def _service_links(config: DashboardConfig, service_id: str) -> dict:
     return links
 
 
+def _http_probes_by_host(infra: dict) -> dict:
+    # Routes are keyed by hostname; the probe may target a health endpoint.
+    return {
+        probe["instance"].removeprefix("https://").partition("/")[0]: probe
+        for probe in (infra or {}).get("http_probes") or []
+    }
+
+
 def _probe_for(
     service_id: str,
     config: DashboardConfig,
     private_routes: dict,
     public_routes: dict,
     http_probes: dict,
+    tcp_probes: dict,
     now: float,
 ) -> dict:
     meta = config.meta(service_id)
     if meta.get("internal"):
         return {"status": "internal", "source": None}
 
+    if port := meta.get("tcp_port"):
+        probe = tcp_probes.get(str(port))
+        if not probe:
+            return {"status": "unknown", "source": "tcp"}
+        duration = probe.get("duration")
+        return {
+            "status": "ok" if probe.get("success") else "fail",
+            "source": "tcp",
+            "latency_ms": round(duration * 1000, 1) if duration is not None else None,
+        }
+
     private_host = meta.get("private_host")
     if private_host:
         host = f"{private_host}.{config.private_domain}"
         route = private_routes.get(host)
-        probe = http_probes.get(f"https://{host}")
+        probe = http_probes.get(host)
         if route and probe:
             return {
                 "status": "ok" if probe.get("success") else "fail",
@@ -82,7 +102,7 @@ def _probe_for(
     if public_host:
         host = f"{public_host}.{config.public_domain}"
         route = public_routes.get(host)
-        probe = http_probes.get(f"https://{host}")
+        probe = http_probes.get(host)
         if route and probe:
             return {
                 "status": "ok" if probe.get("success") else "fail",
@@ -101,7 +121,7 @@ def _probe_for(
 def _build_services(
     config: DashboardConfig,
     inventory: dict,
-    containers: dict,
+    containers: dict | None,
     routes: dict,
     infra: dict,
     now: float,
@@ -113,8 +133,10 @@ def _build_services(
     public_routes = {
         route["host"]: route for route in (routes or {}).get("public") or []
     }
-    http_probes = {
-        probe["instance"]: probe for probe in (infra or {}).get("http_probes") or []
+    http_probes = _http_probes_by_host(infra)
+    tcp_probes = {
+        str(probe.get("instance")).rsplit(":", 1)[-1]: probe
+        for probe in (infra or {}).get("tcp_probes") or []
     }
     rows: list[dict] = []
     for stack in sorted(compose):
@@ -122,9 +144,9 @@ def _build_services(
             service_id = f"{stack}/{service}"
             entry = compose[stack]["services"][service]
             meta = config.meta(service_id)
-            container = containers.get(service_id) or {}
+            container = (containers or {}).get(service_id) or {}
             usage = (infra.get("containers") or {}).get(container.get("name") or "")
-            state = container.get("state") or "absent"
+            state = container.get("state") or ("unknown" if containers is None else "absent")
             uptime = None
             if state == "running" and container.get("created"):
                 uptime = max(0, int(now - float(container["created"])))
@@ -146,7 +168,7 @@ def _build_services(
                     "uptime_seconds": uptime,
                     "links": _service_links(config, service_id),
                     "probe": _probe_for(
-                        service_id, config, private_routes, public_routes, http_probes, now
+                        service_id, config, private_routes, public_routes, http_probes, tcp_probes, now
                     ),
                     "internal": bool(meta.get("internal")),
                     "note": meta.get("note"),
@@ -322,7 +344,7 @@ def _media_section(integrations: dict, config: DashboardConfig) -> dict:
     }
 
 
-def _pipeline_section(integrations: dict) -> dict:
+def _pipeline_section(integrations: dict, refresh_error: str | None = None) -> dict:
     def arr_entry(name: str, kind: str | None = None) -> dict:
         entry = integrations.get(name) or {}
         if not entry.get("configured"):
@@ -335,7 +357,9 @@ def _pipeline_section(integrations: dict) -> dict:
             "errors": health["errors"],
             "warnings": health["warnings"],
         }
-        if kind:
+        if refresh_error and not result["error"]:
+            result["error"] = refresh_error
+        if kind and not refresh_error and entry.get("queue_success") is True:
             queue = parsers.normalize_arr_queue(entry.get("queue_payload"), kind)
             result["queue"] = {
                 "total": queue["total"],
@@ -415,13 +439,11 @@ def _network_section(
     tailscale: dict,
     now: float,
 ) -> dict:
-    http_probes = {
-        probe["instance"]: probe for probe in (infra or {}).get("http_probes") or []
-    }
+    http_probes = _http_probes_by_host(infra)
     private_routes = []
     for route in (routes or {}).get("private") or []:
         host = route.get("host")
-        probe = http_probes.get(f"https://{host}")
+        probe = http_probes.get(host)
         private_routes.append(
             {
                 "exposure": "private",
@@ -441,7 +463,7 @@ def _network_section(
     public_routes = []
     for route in (routes or {}).get("public") or []:
         host = route.get("host")
-        probe = http_probes.get(f"https://{host}")
+        probe = http_probes.get(host)
         public_routes.append(
             {
                 "exposure": "public",
@@ -554,8 +576,6 @@ def _derive_alerts(
     pipeline: dict,
     media: dict,
     errors: dict,
-    music_review: dict | None = None,
-    now: float | None = None,
 ) -> list[dict]:
     """Checks that only this process can make.
 
@@ -589,7 +609,7 @@ def _derive_alerts(
         add(
             "alert",
             "docker-unreachable",
-            "Docker socket unreachable",
+            "Host container feed unavailable",
             errors["docker"],
             "#services",
         )
@@ -684,62 +704,6 @@ def _derive_alerts(
                 href,
             )
 
-    review = music_review or {}
-    moment = time.time() if now is None else now
-    if not review.get("available"):
-        add(
-            "warn",
-            "music-review-missing",
-            "Music review status missing",
-            review.get("error")
-            or "homelab-music-import has not written a status file yet",
-            "#media",
-        )
-    else:
-        if review.get("error"):
-            add(
-                "warn",
-                "music-review-error",
-                "Music review pass failed",
-                str(review["error"]),
-                "#media",
-            )
-        needs_review = int(review.get("needs_review") or 0)
-        if needs_review:
-            parts: list[str] = []
-            if review.get("needs_input"):
-                parts.append(f"{int(review['needs_input'])} need input")
-            if review.get("errors"):
-                parts.append(f"{int(review['errors'])} error(s)")
-            if review.get("unmanaged"):
-                parts.append(f"{int(review['unmanaged'])} not queued")
-            if review.get("imported"):
-                parts.append(f"{int(review['imported'])} imported")
-            add(
-                "warn",
-                "music-review",
-                f"{needs_review} {'album needs' if needs_review == 1 else 'albums need'} review",
-                ", ".join(parts) or "open wrtag to confirm",
-                "#media",
-            )
-        age = _age(moment, review.get("generated_ts"))
-        if age is None:
-            add(
-                "warn",
-                "music-review-stale",
-                "Music review status has no timestamp",
-                "homelab-music-import status is incomplete",
-                "#media",
-            )
-        elif age > 36 * 3600:
-            add(
-                "warn",
-                "music-review-stale",
-                "Music review status is stale",
-                f"last pass {int(age // 3600)}h ago",
-                "#media",
-            )
-
     severity_order = {"alert": 0, "warn": 1}
     alerts.sort(key=lambda item: (severity_order.get(item["severity"], 9), item["title"]))
     return alerts
@@ -823,7 +787,6 @@ def build_snapshot(
     integrations_store = collectors.integrations.snapshot()
     network_store = collectors.network.snapshot()
     inventory_store = collectors.inventory.snapshot()
-    music_review_store = collectors.music_review.snapshot()
 
     telemetry_data = _data(telemetry_store) or {}
     infra_data = _data(infra_store) or {}
@@ -832,9 +795,6 @@ def build_snapshot(
     integrations_data = _data(integrations_store) or {}
     network_data = _data(network_store) or {}
     inventory_data = _data(inventory_store) or {}
-    music_review = dict(_data(music_review_store) or {"available": False})
-    if music_review_store.get("error") and not music_review.get("error"):
-        music_review["error"] = music_review_store["error"]
 
     telemetry = {
         "nodes": telemetry_data.get("nodes") or [],
@@ -844,12 +804,14 @@ def build_snapshot(
     }
 
     services = _build_services(
-        config, inventory_data, docker_data.get("by_key") or {}, routes_data, infra_data, moment
+        config, inventory_data,
+        None if docker_store.get("error") else docker_data.get("by_key"),
+        routes_data, infra_data, moment,
     )
     hosts = _build_hosts(config, infra_data)
     groups = _build_groups(config, services, hosts)
     media = _media_section(integrations_data, config)
-    pipeline = _pipeline_section(integrations_data)
+    pipeline = _pipeline_section(integrations_data, integrations_store.get("error"))
     backups = _backups_section(infra_data, moment)
     network = _network_section(config, routes_data, infra_data, network_data, moment)
     inventory = _inventory_section(inventory_data, services)
@@ -862,7 +824,7 @@ def build_snapshot(
         "tailscale": network_store.get("error"),
     }
 
-    alerts = _derive_alerts(services, pipeline, media, errors, music_review, moment)
+    alerts = _derive_alerts(services, pipeline, media, errors)
     prometheus_alerts = prometheus_alerts_section(infra_data)
     name_to_service = {
         str(row.get("name")): f"{row.get('stack')}/{row.get('service')}"
@@ -883,7 +845,6 @@ def build_snapshot(
         "services": services,
         "hosts": hosts,
         "media": media,
-        "music_review": music_review,
         "pipeline": pipeline,
         "backups": backups,
         "network": network,

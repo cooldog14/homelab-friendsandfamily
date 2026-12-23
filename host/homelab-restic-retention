@@ -1,20 +1,11 @@
 #!/usr/bin/env python3
-"""Enforce the backup retention contract: latest three snapshots per repository.
-
-The backup path set is a contract, not an accident. A snapshot taken with a
-different set belongs to a historical layout whose restore instructions no
-longer apply (old stacks roots, /var/lib/docker/volumes, the pre-2026-09 photo
-paths). Such snapshots are pruned only under --cleanup-legacy, so a future
-path change fails the backup loudly instead of silently eating history.
-
-Runs against whatever RESTIC_REPOSITORY is exported (cloud and local are
-separate invocations). Credentials come from the caller's environment and are
-never read or printed here.
-"""
+"""Keep three complete app snapshots and three partial snapshots separately."""
 
 import argparse
+from datetime import datetime
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -23,6 +14,9 @@ import sys
 EXPECTED_PATHS = sorted(["/etc", "/mnt/data", "/mnt/fast/dumps", "/opt", "/root/.ssh"])
 
 KEEP = 3
+COMPLETE_TAG = "backup-complete"
+PARTIAL_TAG = "backup-partial"
+CODETTA_DUMP_SET = "codetta-dumps-v1"
 
 
 def die(message):
@@ -30,13 +24,16 @@ def die(message):
     raise SystemExit(1)
 
 
-def snapshots():
+def snapshots(read_only=False):
     """Return the repository's snapshots, or die trying."""
     if not os.environ.get("RESTIC_REPOSITORY"):
         die("RESTIC_REPOSITORY is not set")
+    command = ["restic"]
+    if read_only:
+        command += ["--no-lock", "--no-cache"]
     try:
         out = subprocess.run(
-            ["restic", "snapshots", "--json"],
+            [*command, "snapshots", "--json"],
             check=True,
             capture_output=True,
             text=True,
@@ -60,6 +57,53 @@ def paths_of(snapshot):
 
 def describe(snapshot):
     return f"{snapshot.get('short_id')} {str(snapshot.get('time'))[:19]}"
+
+
+def timestamp(snapshot):
+    if not re.fullmatch(r"[0-9a-f]{64}", snapshot["id"]):
+        raise ValueError("invalid snapshot ID")
+    stamp = datetime.fromisoformat(snapshot["time"].replace("Z", "+00:00"))
+    if stamp.tzinfo is None:
+        raise ValueError("snapshot timestamp has no timezone")
+    return stamp
+
+
+def classify(found):
+    groups = {name: [] for name in ("complete", "partial", "unclassified", "legacy")}
+    try:
+        for snapshot in sorted(found, key=timestamp, reverse=True):
+            tags = snapshot.get("tags") or []
+            if not isinstance(tags, list) or any(not isinstance(tag, str) for tag in tags):
+                raise ValueError("invalid snapshot tags")
+            if COMPLETE_TAG in tags and PARTIAL_TAG in tags:
+                raise ValueError("snapshot has conflicting status tags")
+            if paths_of(snapshot) != EXPECTED_PATHS:
+                group = "legacy"
+            elif COMPLETE_TAG in tags:
+                group = "complete"
+            elif PARTIAL_TAG in tags:
+                group = "partial"
+            else:
+                group = "unclassified"
+            groups[group].append(snapshot)
+    except (KeyError, AttributeError, TypeError, ValueError) as exc:
+        die(f"invalid snapshot metadata: {exc}")
+    return groups
+
+
+def plan(groups, cleanup_legacy):
+    legacy = [s for s in groups["legacy"] if "restore-verified" not in (s.get("tags") or [])]
+    if legacy and not cleanup_legacy:
+        for snapshot in legacy:
+            print(f"  legacy {describe(snapshot)} {paths_of(snapshot)}", file=sys.stderr)
+        die("snapshot path set differs; use --cleanup-legacy only for an intentional layout change")
+
+    complete = groups["complete"]
+    # Do not guess which pre-tag snapshots were good. Preserve all of them
+    # until a full generation of explicitly complete snapshots exists.
+    unclassified = groups["unclassified"] if len(complete) >= KEEP else []
+    excess = legacy + complete[KEEP:] + groups["partial"][KEEP:] + unclassified
+    return [s for s in excess if "restore-verified" not in (s.get("tags") or [])]
 
 
 def forget(ids, dry_run):
@@ -86,54 +130,50 @@ def main():
         action="store_true",
         help="print the snapshot IDs that would be forgotten and exit",
     )
-    args = parser.parse_args()
-
-    repo = os.environ["RESTIC_REPOSITORY"]
-    found = snapshots()
-    legacy = [s for s in found if paths_of(s) != EXPECTED_PATHS]
-    current = [s for s in found if paths_of(s) == EXPECTED_PATHS]
-    # Missing or unparsable timestamps must not silently reorder retention.
-    try:
-        current.sort(key=lambda s: s["time"], reverse=True)
-    except (KeyError, TypeError):
-        die("snapshot without a usable time field")
-
-    print(
-        f"{repo}: {len(found)} snapshot(s), {len(current)} current-path, "
-        f"{len(legacy)} legacy-path"
+    parser.add_argument(
+        "--select-complete",
+        action="store_true",
+        help="print the newest complete snapshot ID, falling back to pre-tag history",
     )
+    parser.add_argument(
+        "--with-dump-set",
+        action="store_true",
+        help="with --select-complete, append the required SQLite dump set",
+    )
+    args = parser.parse_args()
+    if args.with_dump_set and not args.select_complete:
+        parser.error("--with-dump-set requires --select-complete")
 
-    if legacy and not args.cleanup_legacy:
-        for snapshot in legacy:
-            print(f"  legacy {describe(snapshot)} {paths_of(snapshot)}", file=sys.stderr)
-        die(
-            f"{len(legacy)} snapshot(s) do not match the expected path set; "
-            "rerun with --cleanup-legacy to prune them"
-        )
-
-    excess = current[KEEP:]
-    if args.dry_run:
-        for snapshot in legacy:
-            print(f"legacy {describe(snapshot)} {paths_of(snapshot)}")
-        for snapshot in excess:
-            print(f"excess {describe(snapshot)}")
-        forget([s["short_id"] for s in legacy] + [s["short_id"] for s in excess], True)
+    found = snapshots(read_only=args.select_complete)
+    groups = classify(found)
+    if args.select_complete:
+        candidates = groups["complete"] or groups["unclassified"]
+        if not candidates:
+            die("no complete or pre-tag application snapshot")
+        if not groups["complete"]:
+            print("restic-retention: selecting pre-tag history; verify backup journal", file=sys.stderr)
+        selected = candidates[0]
+        if args.with_dump_set:
+            tags = selected.get("tags") or []
+            print(selected["id"], CODETTA_DUMP_SET if CODETTA_DUMP_SET in tags else "legacy")
+        else:
+            print(selected["id"])
         return
 
-    forget([s["short_id"] for s in legacy], False)
-    forget([s["short_id"] for s in excess], False)
+    excess = plan(groups, args.cleanup_legacy)
+    ids = {s["id"] for s in excess}
+    forget([s["id"] for s in excess], args.dry_run)
+    if args.dry_run:
+        return
 
-    # Re-read instead of trusting the forget calls: the post-condition is the
-    # contract, and a partially applied prune must not pass as success.
-    remaining = snapshots()
-    wrong = [s for s in remaining if paths_of(s) != EXPECTED_PATHS]
-    if wrong:
-        die(f"{len(wrong)} snapshot(s) still carry a non-current path set after prune")
-    if len(remaining) > KEEP:
-        die(f"{len(remaining)} snapshots remain, expected at most {KEEP}")
-    for snapshot in sorted(remaining, key=lambda s: s["time"], reverse=True):
-        print(f"kept {describe(snapshot)}")
-    print(f"{repo}: {len(remaining)} snapshot(s) retained")
+    remaining = snapshots() if ids else found
+    remaining_ids = {s["id"] for s in remaining}
+    if ids & remaining_ids or {s["id"] for s in found} - ids - remaining_ids:
+        die("snapshot inventory did not match retention plan")
+    for group, snapshots_in_group in classify(remaining).items():
+        for snapshot in snapshots_in_group:
+            print(f"kept {group}: {describe(snapshot)}")
+    print(f"{len(remaining)} snapshot(s) retained")
 
 
 if __name__ == "__main__":

@@ -11,6 +11,8 @@
 #
 {
 	email admin@malice.biz
+	# Never listen on the bridges shared with upstream containers.
+	default_bind 172.18.0.10
 }
 
 *.h.malice.biz {
@@ -34,7 +36,7 @@
 	@sonarr host sonarr.h.malice.biz
 	@bazarr host bazarr.h.malice.biz
 	@slskd host slskd.h.malice.biz
-	@wrtag host wrtag.h.malice.biz
+	@musicbot host musicbot.h.malice.biz
 	@codetta host codetta.h.malice.biz
 	@suwayomi host suwayomi.h.malice.biz
 	@grafana host grafana.h.malice.biz
@@ -60,14 +62,14 @@
 		reverse_proxy @sonarr sonarr:8989
 		reverse_proxy @bazarr bazarr:6767
 		reverse_proxy @slskd host.docker.internal:5030
-		reverse_proxy @wrtag wrtag:7373
+		reverse_proxy @musicbot musicbot-panel:3330
 		reverse_proxy @codetta codetta:8111
 		reverse_proxy @suwayomi 10.44.0.2:4567
 		reverse_proxy @grafana grafana:3000
 		# No websocket config needed: Jellyfin WS is same-origin /socket on 8096,
 		# Caddy proxies Upgrade transparently.
 		reverse_proxy @jellyfin 10.44.0.2:8096
-		reverse_proxy @dashboard 10.253.253.2:8080
+		reverse_proxy @dashboard dashboard:8080
 		respond "unknown private service" 404
 	}
 }

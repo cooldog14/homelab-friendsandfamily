@@ -14,6 +14,9 @@ scrape_configs:
     static_configs: [{targets: ["alertmanager:9093"]}]
   - job_name: grafana
     static_configs: [{targets: ["grafana:3000"]}]
+  - job_name: dashboard
+    # The dashboard listens only on its fixed address on homelab-dashboard.
+    static_configs: [{targets: ["10.253.253.2:8080"]}]
   - job_name: node
     static_configs: [{targets: ["node-exporter:9100"]}]
   - job_name: malice
@@ -24,13 +27,18 @@ scrape_configs:
     static_configs: [{targets: ["blackbox-exporter:9115"]}]
   - job_name: gotify-bridge
     static_configs: [{targets: ["alertmanager-gotify-bridge:8080"]}]
+  # Public targets come from vps/sites/*.caddy; private targets from the
+  # @host matchers in stacks/edge/Caddyfile; TCP ports from public-check.sh.
+  # Compare with the public check and private Caddy when changing routes.
   - job_name: blackbox-http
     metrics_path: /probe
     params: {module: [http_2xx]}
     static_configs:
       - targets:
+          - https://bot.malice.biz
           - https://fiesta.malice.biz
           - https://files.malice.biz
+          - https://health.malice.biz
           - https://jellyfin.malice.biz
           - https://kavita.malice.biz
           - https://mg.malice.biz
@@ -59,12 +67,14 @@ scrape_configs:
       - targets:
           - https://bazarr.h.malice.biz
           - https://cockpit.h.malice.biz
+          - https://codetta.h.malice.biz/api/health
           - https://files.h.malice.biz
           - https://gotify.h.malice.biz
           - https://grafana.h.malice.biz
           - https://home.h.malice.biz
           - https://immich.h.malice.biz
           - https://jellyfin.h.malice.biz
+          - https://musicbot.h.malice.biz
           - https://prowlarr.h.malice.biz
           - https://qbittorrent.h.malice.biz
           - https://radarr.h.malice.biz
@@ -72,7 +82,6 @@ scrape_configs:
           - https://sonarr.h.malice.biz
           - https://stirling.h.malice.biz
           - https://suwayomi.h.malice.biz
-          - https://wrtag.h.malice.biz
     relabel_configs:
       - source_labels: [__address__]
         target_label: __param_target

@@ -71,6 +71,7 @@ services:
     mem_reservation: 1g
     cpus: 2.0
     shm_size: "2gb"
+    tmpfs: ["/tmp:size=128m,mode=1777"]
     ports:
       - "10.44.0.2:8097:8080"   # public via VPS Caddy at neko.malice.biz
       - "10.44.0.2:52000:52000/udp"

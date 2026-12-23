@@ -1,0 +1,16 @@
+[Unit]
+Description=Discord music panel backend on the VPS WireGuard tunnel
+# This socket needs a configured network, not the early sockets.target.
+DefaultDependencies=no
+Requires=wg-quick@wg0.service
+After=wg-quick@wg0.service
+PartOf=wg-quick@wg0.service
+Conflicts=shutdown.target
+Before=shutdown.target
+
+[Socket]
+ListenStream=10.44.0.2:3330
+BindToDevice=wg0
+
+[Install]
+WantedBy=multi-user.target

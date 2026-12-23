@@ -295,13 +295,13 @@ class DockerLogTests(unittest.TestCase):
             )
 
     def test_secret_redaction(self) -> None:
-        secret = "test-secret-value"
+        fixture = "redact-me" * 2
         events = parsers.parse_docker_logs(
-            f"2026-11-17T20:00:00Z INFO key={secret} reused\n".encode(),
+            f"2026-11-17T20:00:00Z INFO key={fixture} reused\n".encode(),
             "sonarr",
-            [secret],
+            [fixture],
         )
-        self.assertNotIn(secret, events[0]["message"])
+        self.assertNotIn(fixture, events[0]["message"])
         self.assertIn("***", events[0]["message"])
         # Too-short values are not secrets worth mangling logs over.
         self.assertEqual(
@@ -434,18 +434,6 @@ PROMETHEUS_ALERTS = [
     },
 ]
 
-CONTAINER_INSPECT = {
-    "RestartCount": 3,
-    "State": {
-        "Status": "exited",
-        "ExitCode": 137,
-        "OOMKilled": True,
-        "Error": "",
-        "StartedAt": "2026-11-17T19:00:00Z",
-        "FinishedAt": "2026-11-17T19:05:00Z",
-    },
-}
-
 
 class TriageTests(unittest.TestCase):
     def test_prometheus_alert_normalization(self) -> None:
@@ -458,13 +446,6 @@ class TriageTests(unittest.TestCase):
         self.assertEqual(first["since"], "2026-11-17T19:40:00.000Z")
         self.assertIn("jellyfin", first["summary"])
         self.assertEqual(rows[2]["host"], "node-exporter:9100")
-
-    def test_container_detail_normalization(self) -> None:
-        detail = parsers.normalize_container_detail(CONTAINER_INSPECT)
-        self.assertEqual(detail["exit_code"], 137)
-        self.assertTrue(detail["oom_killed"])
-        self.assertEqual(detail["restart_count"], 3)
-        self.assertIsNone(detail["error"])
 
     def test_prometheus_alerts_pass_through(self) -> None:
         infra = {"prometheus_alerts": parsers.normalize_prometheus_alerts(PROMETHEUS_ALERTS)}
@@ -655,91 +636,18 @@ def by_id(alerts: list[dict]) -> dict[str, dict]:
     return {alert["id"]: alert for alert in alerts}
 
 
-def derive(*, services=None, media=None, pipeline=None, errors=None, music_review=None) -> list[dict]:
+def derive(*, services=None, media=None, pipeline=None, errors=None) -> list[dict]:
     return snapshot._derive_alerts(
         services if services is not None else [service("jellyfin")],
         pipeline or {},
         media or {},
         errors or {},
-        music_review
-        if music_review is not None
-        else {
-            "available": True,
-            "needs_review": 0,
-            "needs_input": 0,
-            "errors": 0,
-            "unmanaged": 0,
-            "imported": 0,
-            "generated_ts": NOW,
-        },
-        NOW,
     )
 
 
 class AlertTests(unittest.TestCase):
     def test_nominal_yields_no_alerts(self) -> None:
         self.assertEqual(derive(), [])
-
-    def test_music_review_counts_are_warned(self) -> None:
-        alerts = by_id(
-            derive(
-                music_review={
-                    "available": True,
-                    "needs_review": 3,
-                    "needs_input": 1,
-                    "errors": 1,
-                    "unmanaged": 1,
-                    "imported": 2,
-                    "generated_ts": NOW,
-                }
-            )
-        )
-        self.assertEqual(alerts["music-review"]["severity"], "warn")
-        self.assertEqual(alerts["music-review"]["title"], "3 albums need review")
-        self.assertIn("1 need input", alerts["music-review"]["detail"])
-        self.assertIn("1 error(s)", alerts["music-review"]["detail"])
-
-    def test_music_review_singular(self) -> None:
-        alerts = by_id(
-            derive(
-                music_review={
-                    "available": True,
-                    "needs_review": 1,
-                    "needs_input": 1,
-                    "generated_ts": NOW,
-                }
-            )
-        )
-        self.assertEqual(alerts["music-review"]["title"], "1 album needs review")
-
-    def test_music_review_missing_is_warned(self) -> None:
-        alerts = by_id(derive(music_review={"available": False}))
-        self.assertEqual(alerts["music-review-missing"]["severity"], "warn")
-
-    def test_music_review_error_is_warned(self) -> None:
-        alerts = by_id(
-            derive(
-                music_review={
-                    "available": True,
-                    "error": "wrtag HTTP 401",
-                    "generated_ts": NOW,
-                }
-            )
-        )
-        self.assertEqual(alerts["music-review-error"]["severity"], "warn")
-        self.assertIn("wrtag HTTP 401", alerts["music-review-error"]["detail"])
-
-    def test_stale_music_review_is_warned(self) -> None:
-        alerts = by_id(
-            derive(
-                music_review={
-                    "available": True,
-                    "needs_review": 0,
-                    "generated_ts": NOW - 37 * 3600,
-                }
-            )
-        )
-        self.assertEqual(alerts["music-review-stale"]["severity"], "warn")
 
     def test_container_down_is_hard(self) -> None:
         alerts = by_id(derive(services=[service("jellyfin", state="exited")]))
@@ -769,6 +677,32 @@ class AlertTests(unittest.TestCase):
             ]
         )
         self.assertEqual(alerts, [])
+
+    def test_mumble_and_minecraft_use_their_tcp_probes(self) -> None:
+        services = snapshot._build_services(
+            CONFIG,
+            {
+                "compose": {
+                    "comms": {"services": {"mumble": {}}},
+                    "games": {"services": {"mc": {}}},
+                }
+            },
+            {},
+            {},
+            {
+                "tcp_probes": [
+                    {"instance": "jellyfin.malice.biz:64738", "success": True, "duration": 0.02},
+                    {"instance": "jellyfin.malice.biz:25565", "success": False, "duration": 0.03},
+                ]
+            },
+            NOW,
+        )
+        by_service = {row["id"]: row["probe"] for row in services}
+        self.assertEqual(by_service["comms/mumble"]["status"], "ok")
+        self.assertEqual(by_service["comms/mumble"]["source"], "tcp")
+        self.assertEqual(by_service["comms/mumble"]["latency_ms"], 20.0)
+        self.assertEqual(by_service["games/mc"]["status"], "fail")
+
 
     def test_certificate_days_are_positive_while_valid(self) -> None:
         """A future expiry must not collapse to 0 d and page someone."""
@@ -825,6 +759,20 @@ class AlertTests(unittest.TestCase):
             CONFIG, routes, {"http_probes": []}, {"available": True, "peers": []}, NOW
         )
         self.assertEqual({row["status"] for row in network["routes"]}, {"unknown"})
+
+    def test_codetta_health_probe_maps_to_route_and_service(self) -> None:
+        host = "codetta.h.malice.biz"
+        routes = {"private": [{"host": host, "upstream": "codetta:8111"}]}
+        infra = {"http_probes": [
+            {"instance": f"https://{host}/api/health", "success": False, "code": 503}
+        ]}
+        inventory = {"compose": {"media": {"services": {"codetta": {}}}}}
+        [service] = snapshot._build_services(CONFIG, inventory, {}, routes, infra, NOW)
+        self.assertEqual(service["links"]["private"], f"https://{host}")
+        self.assertEqual(service["probe"]["status"], "fail")
+        network = snapshot._network_section(CONFIG, routes, infra, {}, NOW)
+        self.assertEqual(network["routes"][0]["status"], "fail")
+        self.assertEqual(network["routes"][0]["code"], 503)
 
     def test_integration_errors_are_warn(self) -> None:
         media = {

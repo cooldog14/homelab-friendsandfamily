@@ -4,6 +4,43 @@ Break one thing at a time.
 Use a quiet window.
 Do not test by deleting data.
 
+## recovery policy
+
+- **Gally and Musicbot (owner decision, 2026-12-23):** no dedicated data
+  backups, database exports, application restore guarantee or RPO for now.
+  Incidental inclusion in a VM archive or `/opt` is not a recovery contract.
+  Keep configuration in the owning projects. Revisit before either accepts
+  durable user data or a loss would require more than a rebuild. Define the
+  data paths and RPO, take a consistent copy, then test an isolated restore.
+- Power cuts with a failed UPS explain the recent unclean boots. After a cut,
+  check host mounts and filesystem errors before guest writes. Check SMART
+  history, database recovery, failed units and external probes. Repair the
+  UPS and verify graceful shutdown before relying on battery protection.
+- Restore VM archives to a spare ID with no NIC, passthrough, shared storage,
+  cloud-init or autostart before boot. Check actual app data and failed units.
+  An older VM 101 config can reintroduce `virtiofs2: pve1-vault` and a vault
+  fstab line: omit both. Export only `/mnt/fast/chill-01` as `pve1-fast`.
+  Leave `/mnt/fast/proxmox` and `/mnt/vault/dump` outside every guest export.
+  If a mapping fails, stop VM 101, correct that path and verify the four
+  subdirectories `dumps`, `imports`, `jellyfin-cache`, `scratch` before boot.
+  Never restore by exposing the whole SSD to the guest.
+- `make restore-test` selects one complete generation per repository. For a
+  real restore, use the same snapshot for database and files. Restore to
+  private scratch, load SQL into an isolated matching database, run SQLite
+  integrity checks and match a populated row to the file by size and hash.
+  Do not point a drill at production volumes, network or credentials.
+- Drill evidence (2026-12-23): VM 103's Dec 20 archive booted as disconnected
+  VM 903 with four healthy containers and no failed units. Paperless SQL
+  loaded into PostgreSQL 16 but had no documents. The Dec 23 local Navidrome
+  restore passed SQLite integrity, 34,929 media records, and a 1,008,067-byte
+  file matched its record and source SHA-256. These are sampled restores,
+  not a measured full-site RTO.
+- After an outage, check `homelab-public-check` again once Minecraft has
+  finished loading. `DiskUsageHigh` for the old guest vault can resolve
+  while the host alert remains real. Check `df -B1 /mnt/vault` on malice
+  against the last full generation before the Sunday run. Stop and review
+  if headroom is insufficient; never delete archives to silence the alert.
+
 ## service expectations
 
 - Availability: best effort, not HA. There is one hypervisor, one app VM, and
@@ -16,6 +53,11 @@ Do not test by deleting data.
 
 ## deploy rollback
 
+- During the freeze do not redeploy an older checkout. Use the affected
+  host's root-only `/root/20261223-pre-reconcile` copies for a scoped
+  rollback after review. Keep the corrected storage boundaries and SSH
+  access. After a scoped change mark `.deployed-meta` dirty; do not claim
+  the checkout is the deployed commit until a clean rollout is verified.
 - Detect: service regression after `make deploy`, `make host`, or `make vps`.
 - Repair: redeploy the previous good commit first:
   `git checkout <good-commit>` then run only the affected deploy target.

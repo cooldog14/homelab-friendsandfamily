@@ -16,7 +16,7 @@ echo "deb [signed-by=/usr/share/keyrings/tailscale-archive-keyring.gpg] https://
 apt-get update
 # wireguard is permanent, not transitional: wg0 carries the VPS return path for
 # chill public vhosts. Tailscale is for roaming devices only.
-apt-get install -y cockpit docker-ce docker-compose-plugin python3-mutagen qemu-guest-agent restic shellcheck sqlite3 tailscale ufw unattended-upgrades wireguard
+apt-get install -y cockpit docker-ce docker-compose-plugin python3-mutagen qemu-guest-agent restic rsync shellcheck sqlite3 tailscale ufw unattended-upgrades wireguard
 
 install -d /opt/stacks
 install -d -m 0755 /var/lib/node_exporter/textfile
@@ -33,52 +33,44 @@ install -m 755 host/homelab-firewall-neko /usr/local/bin/homelab-firewall-neko
 install -m 755 host/homelab-metrics /usr/local/bin/homelab-metrics
 install -m 755 host/homelab-restic-check /usr/local/bin/homelab-restic-check
 install -m 755 host/homelab-restic-retention /usr/local/bin/homelab-restic-retention
-install -m 755 host/homelab-music-import /usr/local/bin/homelab-music-import
-install -m 755 host/homelab-gelato-import /usr/local/bin/homelab-gelato-import
-install -m 755 host/homelab-wrtag-import /usr/local/bin/homelab-wrtag-import
+install -m 755 host/homelab-gelato-import host/homelab-alert-check host/homelab-audit host/homelab-dashboard-containers host/homelab-download-payloads host/homelab-pipeline-check /usr/local/bin/
+install -m 644 host/homelab-dashboard.conf /etc/tmpfiles.d/
+systemd-tmpfiles --create /etc/tmpfiles.d/homelab-dashboard.conf
 install -m 755 host/homelab-music-dedupe /usr/local/bin/homelab-music-dedupe
 PUBLIC_SITES_SRC=public-sites
 [ -d "$PUBLIC_SITES_SRC" ] || PUBLIC_SITES_SRC=vps/sites
 install -d -m 0755 /usr/local/share/homelab-public-sites
 rm -f /usr/local/share/homelab-public-sites/*.caddy
 install -m 644 "$PUBLIC_SITES_SRC"/*.caddy /usr/local/share/homelab-public-sites/
-install -m 644 host/homelab-backup.service host/homelab-backup.timer host/homelab-backup-watchdog.service host/homelab-backup-watchdog.timer host/homelab-public-check.service host/homelab-public-check.timer host/homelab-docker-prune.service host/homelab-docker-prune.timer host/homelab-firewall-neko.service host/homelab-metrics.service host/homelab-metrics.timer host/homelab-backup-stats.service host/homelab-backup-stats.timer host/homelab-restic-check.service host/homelab-restic-check.timer host/homelab-music-import.service host/homelab-music-import.timer 'host/notify@.service' /etc/systemd/system/
-install -m 644 host/homelab-minecraft-restart.service host/homelab-minecraft-restart.timer /etc/systemd/system/
-install -m 644 host/homelab-gelato-import.service host/homelab-gelato-import.timer /etc/systemd/system/
+install -m 644 host/homelab-*.service host/homelab-*.timer host/homelab-musicbot-proxy.socket host/notify@.service /etc/systemd/system/
 # Refuse Docker start when shared virtiofs mounts are missing: containers would
 # otherwise initialise empty root-disk dirs and write into them.
 install -d -m 0755 /etc/systemd/system/docker.service.d
 printf '[Unit]\nRequiresMountsFor=/mnt/data /mnt/pool /mnt/fast\n' > /etc/systemd/system/docker.service.d/homelab.conf
-# LAN keeps password SSH (no key needed on the home network); everywhere else
-# stays key-only, root never logs in directly.
-printf 'PasswordAuthentication no\nPermitRootLogin no\nMatch Address 192.168.1.0/24\n    PasswordAuthentication yes\n' > /etc/ssh/sshd_config.d/homelab.conf
+install -m 644 host/chill-sshd.conf /etc/ssh/sshd_config.d/homelab.conf
+sshd -t
 printf 'Unattended-Upgrade::Automatic-Reboot "true";\nUnattended-Upgrade::Automatic-Reboot-Time "02:30";\n' > /etc/apt/apt.conf.d/51homelab
 ensure_virtiofs() {
   tag=$1
   target=$2
-  # Takeover guard (2026-11-02): /mnt/data is a pool bind, not virtiofs.
-  # Never append over a live bind: check the mountpoint first.
-  if grep -Eq "[[:space:]]${target}[[:space:]]" /etc/fstab; then
-    echo "ensure_virtiofs: $target already in fstab, skipping $tag" >&2
-    return 0
+  if grep -Eq "^[^#[:space:]]+[[:space:]]+${target}[[:space:]]" /etc/fstab; then
+    grep -Eq "^${tag}[[:space:]]+${target}[[:space:]]+virtiofs[[:space:]]" /etc/fstab ||
+      { echo "unexpected $target mapping" >&2; exit 1; }
+  else
+    echo "$tag $target virtiofs rw,relatime,nofail 0 0" >> /etc/fstab
   fi
-  # Match the full mount line, not a substring: "pve1-primary" also appears in
-  # paths like /mnt/pool/takeover-primary, and a loose match skips the append.
-  grep -qE "^${tag}[[:space:]]+${target}[[:space:]]" /etc/fstab \
-    || echo "$tag $target virtiofs rw,relatime,nofail 0 0" >> /etc/fstab
 }
-# NOTE (2026-11-02): /mnt/data as a pool bind IS the live layout (takeover).
-# Never auto-delete it: the guard above skips ensure_virtiofs when present.
-# Renamed 2026-09-30: migrate old tags before ensuring the new ones.
-sed -i 's|pve1-mirror /mnt/data|pve1-primary /mnt/data|' /etc/fstab
-sed -i 's|pve1-archive /mnt/vault|pve1-vault /mnt/vault|' /etc/fstab
-ensure_virtiofs pve1-primary /mnt/data
 ensure_virtiofs pve1-fast /mnt/fast
-ensure_virtiofs pve1-vault /mnt/vault
 ensure_virtiofs pve1-pool /mnt/pool
 ensure_virtiofs pve1-backup /mnt/backup
-mkdir -p /mnt/data /mnt/fast /mnt/vault /mnt/pool /mnt/backup && mount -a
-rmdir /mnt/archive 2>/dev/null || true
+data_source=/mnt/pool/takeover-primary/r1/mnt/data
+if ! grep -Eq '^[^#[:space:]]+[[:space:]]+/mnt/data[[:space:]]' /etc/fstab; then
+  echo "$data_source /mnt/data none rbind,nofail,x-systemd.requires-mounts-for=/mnt/pool 0 0" >> /etc/fstab
+fi
+mkdir -p /mnt/data /mnt/fast /mnt/pool /mnt/backup
+mount -a
+for target in /mnt/fast /mnt/pool /mnt/data; do mountpoint -q "$target"; done
+[ "$data_source" -ef /mnt/data ] || { echo "unexpected /mnt/data source" >&2; exit 1; }
 install -d -m 0755 -o 1000 -g 1000 /mnt/fast/jellyfin-cache /mnt/fast/scratch /mnt/fast/imports
 install -d -m 0700 /mnt/fast/dumps
 
@@ -88,8 +80,8 @@ sysctl --system > /dev/null
 # Humans use Tailscale/private Caddy for admin apps.
 # Public app traffic arrives over the wg0 tunnel from the VPS.
 # No DNS service here.
-# LAN keeps plain SSH (no Tailscale/key needed on the home network).
-ufw allow in on eth0 from 192.168.1.0/24 to any port 22 2>/dev/null || true
+# Key-only SSH over both LAN and Tailscale, with Proxmox console fallback.
+ufw allow in on eth0 from 192.168.1.0/24 to any port 22 proto tcp
 ufw delete allow 53/tcp 2>/dev/null || true
 ufw delete allow 53/udp 2>/dev/null || true
 install -D -m 644 host/cockpit.conf /etc/cockpit/cockpit.conf
@@ -103,7 +95,14 @@ ufw delete deny in on wg0 to any port 9090 2>/dev/null || true
 ufw insert 1 deny in on wg0 to any port 9090
 ufw delete allow from 172.16.0.0/12 to any port 9090 proto tcp 2>/dev/null || true
 ufw allow from 172.18.0.0/16 to any port 9090 proto tcp
-ufw allow in on wg0 from 10.44.0.1 && ufw allow in on tailscale0 && ufw --force enable
+for port in 3330 5050 3478; do
+  ufw allow in on wg0 from 10.44.0.1 to 10.44.0.2 port "$port" proto tcp
+done
+for port in 3478 52100:52200; do
+  ufw allow in on wg0 from 10.44.0.1 to 10.44.0.2 port "$port" proto udp
+done
+ufw allow in on tailscale0
+ufw --force enable
 # DOCKER-USER isolation is installed by homelab-firewall-neko.service below.
 # The unit re-runs after Docker and its interface wildcards survive bridge
 # recreation; the legacy per-bridge loop is gone.
@@ -117,12 +116,13 @@ if [ "$daemon_changed" -eq 1 ]; then
 else
   echo "daemon.json unchanged, skipping docker restart"
 fi
+docker network inspect homelab-edge >/dev/null 2>&1 ||
+  docker network create --subnet 172.26.0.0/16 homelab-edge
 docker network inspect homelab-dashboard >/dev/null 2>&1 ||
   docker network create --internal --subnet 10.253.253.0/29 homelab-dashboard
 systemctl reload ssh
-systemctl enable --now qemu-guest-agent tailscaled cockpit.socket homelab-backup.timer homelab-backup-watchdog.timer homelab-public-check.timer homelab-docker-prune.timer homelab-metrics.timer homelab-backup-stats.timer homelab-restic-check.timer homelab-music-import.timer homelab-firewall-neko.service
-systemctl enable --now homelab-minecraft-restart.timer
-systemctl enable --now homelab-gelato-import.timer
+systemctl enable --now qemu-guest-agent tailscaled cockpit.socket homelab-firewall-neko.service homelab-musicbot-proxy.socket
+for timer in host/homelab-*.timer; do systemctl enable --now "${timer##*/}"; done
 # enable --now is a no-op for an already-active oneshot: restart re-applies
 # the current wildcard rules after the script or bridges changed.
 systemctl restart homelab-firewall-neko.service

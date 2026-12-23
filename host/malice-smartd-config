@@ -1,0 +1,20 @@
+#!/bin/sh
+# Render on malice. Only monitor the five active disks, never retired primary.
+set -eu
+schedule() {
+  day=$1
+  model=$2
+  disk=
+  for path in /dev/disk/by-id/ata-"$model"_*; do
+    case "$path" in *-part*) continue ;; esac
+    [ -b "$path" ] && [ -z "$disk" ] || { echo "missing or ambiguous: $model" >&2; exit 1; }
+    disk=$path
+  done
+  [ -n "$disk" ] || exit 1
+  printf '%s -a -n standby -s (S/../.././02|L/../../%s/01) -m root -M exec /usr/local/bin/smartd-notify\n' "$disk" "$day"
+}
+schedule 1 WDC_WD10TPVT-00U4RT1
+schedule 2 ST500DM009-2F110A
+schedule 3 ST4000DM004-2U9104
+schedule 4 PNY_CS900_500GB_SSD
+schedule 6 Samsung_SSD_850_EVO_250GB

@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+"""Summarize existing local Prometheus evidence without credentials or writes."""
+
+import json
+import math
+from collections import Counter
+from datetime import datetime, timezone
+from urllib.parse import urlencode
+from urllib.request import ProxyHandler, build_opener
+
+URL = "http://127.0.0.1:9091/api/v1/query"
+PROBE_JOBS = {"blackbox-http", "blackbox-private", "blackbox-tcp"}
+JOBS = PROBE_JOBS | {
+    "prometheus", "alertmanager", "grafana", "dashboard", "node", "malice",
+    "cadvisor", "blackbox", "gotify-bridge",
+}
+REPOSITORIES = {("chill-01", "local"), ("chill-01", "cloud"), ("malice", "cloud")}
+MOUNTS = {("node", m) for m in ("/", "/mnt/data", "/mnt/pool", "/mnt/fast", "/mnt/backup")} | {
+    ("malice", "/"), ("malice", "/mnt/vault")
+}
+
+
+def audit(query, emit=print):
+    incomplete = False
+
+    def collect(title, expr, labels, expected=(), bad=lambda n: False, unit="", *, show_ok=True):
+        nonlocal incomplete
+        emit(f"\n{title}")
+        try:
+            rows = {tuple(metric[label] for label in labels): value for metric, value in query(expr)}
+        except (OSError, ValueError, TypeError, KeyError, OverflowError):
+            incomplete = True
+            emit("  UNKNOWN: query failed or returned invalid data")
+            return {}
+        for key in sorted(set(expected) - rows.keys()):
+            incomplete = True
+            emit(f"  UNKNOWN: {' / '.join(key)} missing")
+        for key, value in sorted(rows.items()):
+            if not math.isfinite(value):
+                incomplete = True
+                emit(f"  UNKNOWN: {' / '.join(key)} non-finite")
+            elif show_ok or bad(value):
+                emit(f"  {'ISSUE' if bad(value) else 'OK'}: {' / '.join(key)} = {value:.3g}{unit}")
+        return rows
+
+    targets = collect("Scrape targets", "up", ("job", "instance"), bad=lambda n: n != 1, show_ok=False)
+    for job in sorted(JOBS - {job for job, _ in targets}):
+        incomplete = True
+        emit(f"  UNKNOWN: {job} has no scrape targets")
+    emit(f"  Targets returning up=1: {sum(v == 1 for v in targets.values())}/{len(targets)}")
+    probes = collect("Endpoint probes", "probe_success", ("job", "instance"),
+                     {key for key in targets if key[0] in PROBE_JOBS}, bad=lambda n: n != 1, show_ok=False)
+    for job in sorted(PROBE_JOBS):
+        samples = [v for (j, _), v in probes.items() if j == job]
+        emit(f"  {job}: {sum(v == 1 for v in samples)}/{len(samples)} observed successful")
+
+    collect("Successful backup marker age", "(time() - homelab_backup_last_success_timestamp_seconds) / 3600",
+            ("host", "source"), {("chill-01", "homelab"), ("malice", "malice")}, lambda n: not 0 <= n <= 48, "h")
+    collect("Backup stats collector success", "homelab_backup_stats_success",
+            ("host", "repository"), REPOSITORIES, lambda n: n != 1)
+    collect("Backup stats age", "(time() - homelab_backup_stats_timestamp_seconds) / 3600",
+            ("host", "repository"), REPOSITORIES, lambda n: not 0 <= n <= 12, "h")
+    collect("Latest reported snapshot age (not restore proof)",
+            "(time() - homelab_backup_latest_snapshot_timestamp_seconds) / 3600",
+            ("host", "repository"), REPOSITORIES, lambda n: not 0 <= n <= 48, "h")
+
+    collect("Pipeline component health (not recipient proof)", "homelab_alert_path_healthy",
+            ("component",), {(c,) for c in ("prometheus", "alertmanager", "bridge", "gotify")}, lambda n: n != 1)
+    collect("Pipeline evidence age",
+            'max by (job) ((time() - node_textfile_mtime_seconds{job="node",file=~".*homelab-alert-path[.]prom"}) / 60)',
+            ("job",), {("node",)}, lambda n: not 0 <= n <= 15, "m")
+    collect("Filesystem use (vault via malice)",
+            'max by (job, mountpoint) (100 * (1 - node_filesystem_avail_bytes{job=~"node|malice",mountpoint=~"/|/mnt/(data|pool|bulk|fast|vault|backup)"} / node_filesystem_size_bytes))',
+            ("job", "mountpoint"), MOUNTS, lambda n: n > 85, "%")
+    collect("Available memory", '100 * node_memory_MemAvailable_bytes{job=~"node|malice"} / node_memory_MemTotal_bytes',
+            ("job",), {("node",), ("malice",)}, lambda n: n < 10, "%")
+
+    alerts = collect("Active alert counts", "count by (alertstate, alertname) (ALERTS)",
+                     ("alertstate", "alertname"), bad=lambda n: n > 0)
+    counts = Counter()
+    for (state, _), count in alerts.items():
+        if math.isfinite(count):
+            counts[state] += count
+    emit(f"  Firing: {counts['firing']:.0f}; pending: {counts['pending']:.0f} (observed)")
+    emit("\nEvidence: " + ("INCOMPLETE" if incomplete else "collected; review ISSUE lines"))
+    return int(incomplete)
+
+
+def main():
+    opener = build_opener(ProxyHandler({}))
+
+    def query(expr):
+        with opener.open(f"{URL}?{urlencode({'query': expr})}", timeout=4) as response:
+            body = json.load(response)
+        if body["status"] != "success" or body.get("warnings") or body["data"]["resultType"] != "vector":
+            raise ValueError("unusable Prometheus response")
+        return [(row["metric"], float(row["value"][1])) for row in body["data"]["result"]]
+
+    print(f"Homelab audit {datetime.now(timezone.utc).isoformat(timespec='seconds')}")
+    return audit(query)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

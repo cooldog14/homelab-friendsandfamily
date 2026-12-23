@@ -1,0 +1,9 @@
+[Unit]
+Description=Collect a weekly homelab audit summary
+
+[Timer]
+OnCalendar=Mon *-*-* 12:00:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

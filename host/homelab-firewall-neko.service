@@ -1,8 +1,10 @@
 [Unit]
-Description=Enforce homelab DOCKER-USER isolation
+Description=Enforce homelab private ingress and Docker bridge isolation
 After=docker.service network-online.target
 Requires=docker.service
+PartOf=docker.service
 Wants=network-online.target
+OnFailure=notify@%n.service
 
 [Service]
 Type=oneshot
