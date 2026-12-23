@@ -15,6 +15,17 @@ class ReleaseTests(unittest.TestCase):
             setattr(apps, name, self.root / value)
         apps.STATE.mkdir()
 
+    def test_revision_is_readable_as_separate_dashboard_fields(self):
+        sha = 'a' * 40
+        apps.record_revision(sha)
+        lines = (apps.LIVE / '.deployed-meta').read_text().splitlines()
+        fields = dict(line.split('=', 1) for line in lines)
+        self.assertEqual(fields['commit'], sha)
+        self.assertEqual(fields['dirty'], '0')
+        self.assertEqual(fields['branch'], 'main')
+        self.assertIsNotNone(apps.datetime.fromisoformat(fields['deployed_at']).tzinfo)
+        self.assertEqual((apps.LIVE / '.deployed-commit').read_text().strip(), sha)
+
     def test_partial_install_recovery_keeps_live_state_and_credentials(self):
         path = Path('edge/Caddyfile')
         added = Path('edge/new.conf')
