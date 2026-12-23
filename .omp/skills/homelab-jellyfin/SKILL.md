@@ -34,13 +34,14 @@ Jellyfin binds `10.44.0.2:8096` for `jellyfin.malice.biz` and `jellyfin.h.malice
 
 ## JellyFiesta music
 
-JellyFiesta 0.1.0.0 runs alongside Gelato in `state/jellyfin-config/plugins/JellyFiesta_0.1.0.0`.
-Use the [music guide](../homelab-music/SKILL.md#jellyfiesta) for its private companion
+JellyFiesta 0.2.0.0 runs alongside Gelato in `state/jellyfin-config/plugins/JellyFiesta_0.2.0.0`.
+Use the [music guide](../homelab-music/SKILL.md#jellyfiesta) for its private engine
 `http://jellyfiesta:8077`. Build with `make -C plugin/source package` in the matching
 JellyFiesta checkout; extract the ZIP into the versioned folder, not alongside another
 Music Discovery plugin. Check for active playback before restarting only Jellyfin.
-Verify `/mdiscover/health`, local-first album results, cloud badges and playback.
-To roll back, move that plugin folder outside `plugins` and restart Jellyfin.
+Verify `/mdiscover/health` reports version 0.2.0, local-first album results, cloud badges
+and playback; confirm an owned library file streams from disk without Deezer or YouTube
+acquisition. To roll back, move that plugin folder outside `plugins` and restart Jellyfin.
 
 ## Gelato staging and import
 
