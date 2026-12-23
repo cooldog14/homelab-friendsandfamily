@@ -21,8 +21,10 @@ def main(action, scope=None):
         sys.exit('Specify SCOPE=apps, host or vps for rollback')
     scope = scope or os.getenv('SCOPE') or 'apps'
     unit = os.getenv('UNIT', '')
-    if scope not in PAYLOAD or action not in ('plan', 'apply', 'rollback'):
+    if scope not in PAYLOAD or action not in ('plan', 'apply', 'rollback', 'verify'):
         sys.exit('Choose SCOPE=apps, host or vps and plan, apply or rollback')
+    if action == 'verify' and scope != 'apps':
+        sys.exit('Only application releases have a verification marker')
     if unit and (scope != 'host' or not re.fullmatch(r'[a-z0-9@-]+', unit)):
         sys.exit('UNIT is only for a named host unit family')
     if scope == 'host' and action != 'plan' and not unit:
@@ -31,9 +33,11 @@ def main(action, scope=None):
     if action != 'rollback':
         if git('status', '--porcelain', '--untracked-files=all', '--', 'Makefile', 'deploy', 'host', 'stacks', 'vps', 'bootstrap.sh'):
             sys.exit('Deployment inputs are dirty. Review and commit them first.')
-        if action == 'apply':
-            if os.getenv('APPROVE') != sha:
-                sys.exit('Review make plan and pass APPROVE=<full reviewed commit>')
+        if action in ('apply', 'verify'):
+            approval = os.getenv('APPROVE', '')
+            pattern = sha + (r':[0-9a-f]{24}' if action == 'apply' and scope == 'apps' else '')
+            if not re.fullmatch(pattern, approval):
+                sys.exit('Review make plan and pass its approval value for this revision')
             if git('ls-remote', '--exit-code', 'origin', 'refs/heads/main').split()[0] != sha:
                 sys.exit('HEAD is not the published origin/main release')
     print(f'{scope} {action} {sha}', flush=True)
@@ -41,6 +45,8 @@ def main(action, scope=None):
     command = ['python3', script, action, sha] if scope == 'apps' else ['sh', script, action]
     if unit:
         command.append(unit)
+    if action == 'apply' and scope == 'apps':
+        command.append(approval.split(':')[1])
     ssh = shlex.split(os.environ['VPS_SSH']) if scope == 'vps' else ['ssh', os.environ['HOST']]
     data = sp.check_output(['git', 'archive', '--format=tar', sha, '--', script, *paths])
     # No user-writable staging directory between extraction and privileged use.

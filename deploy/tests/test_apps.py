@@ -48,6 +48,24 @@ class ReleaseTests(unittest.TestCase):
                          {'first', 'second', 'rules'})
         self.assertFalse(apps.consumers(services, ['edge/Caddyfile.bak']))
 
+    def test_approval_expires_on_concurrent_maintenance_or_file_edit(self):
+        rel = Path('media/docker-compose.yml')
+        apps.install(apps.LIVE / rel, b'original')
+        plans = {'media': ({}, {'flaresolverr'}, set())}
+        row = dict(Id='abc', Image='old', HostConfig={'RestartPolicy': {'Name': 'unless-stopped'}},
+                   State={'StartedAt': 'noon', 'Status': 'running'})
+        def approval():
+            return apps.approval_key([rel], plans, {'media': {'jellyfin': apps.runtime_state(row)}})
+        accepted = approval()
+        row['State']['Status'] = 'exited'
+        self.assertNotEqual(approval(), accepted)
+        row['State']['Status'] = 'running'
+        plans['media'][1].add('jellyfin')
+        self.assertNotEqual(approval(), accepted)
+        plans['media'][1].remove('jellyfin')
+        apps.install(apps.LIVE / rel, b'concurrent edit')
+        self.assertNotEqual(approval(), accepted)
+
     def test_release_refuses_secret_or_symlink_input(self):
         link = apps.SOURCE / 'apps/mounted'
         link.parent.mkdir(parents=True)

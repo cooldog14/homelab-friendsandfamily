@@ -19,11 +19,13 @@ homelab for friends&family.
 `make check` validates compose, Caddy/public checks, and shell scripts.
 Bare `make` is `make plan`. Read the preview before approving a write.
 The launcher archives a clean Git revision, never local env/state. Publish
-the reviewed commit to `origin/main` first, then use its full SHA from the plan:
+the reviewed commit to `origin/main` first. Use the full approval value from
+the plan. Application approval includes a fingerprint of live containers,
+pending actions and prior file contents. A changed plan requires fresh review.
 
 | Preview | Apply |
 |---|---|
-| `make plan` | `make deploy APPROVE=<sha>` |
+| `make plan` | `make deploy APPROVE=<sha>:<plan>` |
 | `make plan SCOPE=host` | `make host UNIT=homelab-metrics APPROVE=<sha>` |
 | `make plan SCOPE=vps` | `make vps APPROVE=<sha>` |
 
