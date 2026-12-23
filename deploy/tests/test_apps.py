@@ -1,0 +1,67 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from deploy import apps
+
+
+class ReleaseTests(unittest.TestCase):
+    def setUp(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        self.root = Path(work.name)
+        for name, value in {'LIVE': 'live', 'SOURCE': 'candidate', 'STATE': 'save', 'PENDING': 'save/pending'}.items():
+            self.addCleanup(setattr, apps, name, getattr(apps, name))
+            setattr(apps, name, self.root / value)
+        apps.STATE.mkdir()
+
+    def test_partial_install_recovery_keeps_live_state_and_credentials(self):
+        path = Path('edge/Caddyfile')
+        added = Path('edge/new.conf')
+        for rel in (path, added):
+            apps.install(apps.SOURCE / rel, b'new')
+        apps.install(apps.LIVE / path, b'previous')
+        apps.install(apps.LIVE / '.deployed-meta', b'commit=old')
+        private = ['edge/state/cert', 'edge/.env', 'media/suwayomi-auth-password']
+        for rel in private:
+            apps.install(apps.LIVE / rel, b'private', 0o600)
+        apps.snapshot([path, added], {}, {})
+        for rel in (path, added, '.deployed-meta'):
+            apps.install(apps.LIVE / rel, b'broken')
+        apps.restore_files(apps.PENDING, [path, added, *apps.MARKERS])
+        self.assertEqual((apps.LIVE / path).read_bytes(), b'previous')
+        self.assertEqual((apps.LIVE / '.deployed-meta').read_bytes(), b'commit=old')
+        self.assertFalse((apps.LIVE / added).exists())
+        for rel in private:
+            self.assertFalse((apps.PENDING / rel).exists())
+            with self.assertRaises(SystemExit):
+                apps.restore_files(apps.PENDING, [rel])
+            self.assertEqual((apps.LIVE / rel).read_bytes(), b'private')
+
+    def test_mounted_file_and_directory_refresh_only_consumers(self):
+        def bind(name):
+            return {'volumes': [{'type': 'bind', 'source': str(apps.LIVE / name)}]}
+        services = {'first': bind('edge/Caddyfile'), 'second': bind('edge/Caddyfile'),
+                    'rules': bind('observability/rules'), 'other': bind('edge/state'),
+                    'host-exporter': bind('/')}
+        self.assertEqual(apps.consumers(services, ['edge/Caddyfile', 'observability/rules/alerts.yml']),
+                         {'first', 'second', 'rules'})
+        self.assertFalse(apps.consumers(services, ['edge/Caddyfile.bak']))
+
+    def test_release_refuses_secret_or_symlink_input(self):
+        link = apps.SOURCE / 'apps/mounted'
+        link.parent.mkdir(parents=True)
+        link.symlink_to(self.root)
+        with self.assertRaises(SystemExit):
+            list(apps.files(apps.SOURCE))
+        link.unlink()
+        (link.parent / '.env').touch()
+        with self.assertRaises(SystemExit):
+            list(apps.files(apps.SOURCE))
+
+    def test_compose_recreate_does_not_count_running_or_temporary_containers(self):
+        output = ''' Container games-mc-1 Recreate
+ Container games-mc-1 Starting
+ Container 7ee2c6593e48_games-mc-1 Waiting
+ Container games-other-1 Running'''
+        self.assertEqual(apps.actions(output, 'games'), {'mc'})

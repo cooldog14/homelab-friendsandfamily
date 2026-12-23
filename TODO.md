@@ -14,9 +14,7 @@
 - Review next `weekly-vault` size and automatic six-generation retention;
   verify new extended SMART results on sdb, sde and sdf after their slots.
 - Verify a disposable Immich asset and its database reference in a **new**
-  complete snapshot before retiring the old anonymous volume. Keep the
-  deployment freeze pending review; Compose dry-run predicts Minecraft
-  and FlareSolverr recreations. Do not restart them merely to clear hashes.
+  complete snapshot before retiring the old anonymous volume.
 
 ## Historical notes (not current operating instructions)
 

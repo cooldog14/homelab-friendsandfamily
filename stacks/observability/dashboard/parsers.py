@@ -282,7 +282,7 @@ def parse_public_caddy(text: str) -> list[dict]:
 
 
 def parse_deployed_meta(text: str) -> dict:
-    """`key=value` lines written by host/deploy.sh."""
+    """`key=value` lines from the last verified application release."""
     meta: dict[str, str] = {}
     for line in text.splitlines():
         line = line.strip()

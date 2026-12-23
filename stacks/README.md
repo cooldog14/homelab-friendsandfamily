@@ -1,9 +1,11 @@
 # stacks
 
-Docker Compose stacks for chill-01. Deployment is frozen in the root Makefile.
-After review, sync only configuration to `/opt/stacks`; live `.env`, secrets
-and `state/` stay on the host. Restore the separately managed Musicbot manifest
-at `/opt/music-bot/compose.yaml` before creating the dashboard.
+Docker Compose stacks for chill-01. `make plan` checks the candidate against
+live env, mounts, images and Compose on the guest. `make deploy APPROVE=<sha>`
+is for an existing installation. Restore live secrets, state, bind sources
+and `/opt/music-bot/compose.yaml` first. Use `prepare-dirs.sh` only during
+authorized provisioning after verifying the storage graph. Never copy data
+or credentials from an operator checkout.
 
 Use the [AGENTS.md scope router](../AGENTS.md#choose-a-scope) to find the
 operating guide for a service or change. Public HTTP routes live in
