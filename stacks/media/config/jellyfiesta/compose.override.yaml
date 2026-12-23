@@ -9,9 +9,3 @@ services:
       HOME: /tmp
     volumes:
       - /mnt/fast/jellyfiesta/youtube:/tmp/ytmusic-cache
-  fiesta-cache:
-    mem_limit: 512m
-    volumes:
-      - /mnt/fast/jellyfiesta/deezer:/tmp/octo-fiesta-cache
-  fiesta-stage:
-    mem_limit: 512m

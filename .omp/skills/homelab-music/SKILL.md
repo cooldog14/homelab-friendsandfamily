@@ -14,7 +14,7 @@ description: Use when working on music acquisition, tagging, review, dedupe, lib
 | `octo-fiesta` | Downloads missing tracks in album mode into `/mnt/data/media/music/inbox/octo-fiesta`. Public `fiesta.malice.biz`. |
 | `navidrome` | Reads `/mnt/data/media/music` as `/music:ro`; public `nvdr.malice.biz`. The mount does not establish which roots the live server indexes. |
 | `feishin` | Public `player.malice.biz`; plays through Octo-Fiesta. |
-| `jellyfiesta` | Separate private Compose project on `media_default`. Jellyfin streams through `fiesta-cache` (Deezer, then YouTube fallback); favoriting a remote Deezer track uses `fiesta-stage` to save only that track under `/mnt/data/media/downloads/jellyfiesta`, outside the indexed music tree. No automatic import. |
+| `jellyfiesta` | Separate private Compose project on `media_default`. Streaming uses the existing `octo-fiesta` Permanent/Album downloader, so a missing Deezer track is saved into `/mnt/data/media/music/inbox/octo-fiesta` and later plays from disk; YouTube remains a temporary fallback. No separate cache/staging containers. |
 
 slskd and Codetta are private. The user upload inbox is `/mnt/data/media/music/inbox/user` via `filebrowser-upload` ([apps](../homelab-apps/SKILL.md)). Load [edge](../homelab-edge/SKILL.md) for Gluetun or exposure changes.
 
@@ -26,15 +26,17 @@ slskd and Codetta are private. The user upload inbox is `/mnt/data/media/music/i
 ## JellyFiesta
 
 The private source remote is `chill-01:/opt/jellyfiesta/repo.git`, branch `jellyfiesta`.
-Release `1a2fcc9cf2` runs from `/opt/jellyfiesta/source` with the
-[host overlay](../../../stacks/media/config/jellyfiesta/compose.override.yaml).
-From there use `sudo docker compose -p jellyfiesta --env-file /opt/stacks/media/.env --env-file /opt/jellyfiesta/.env -f compose.yaml -f /opt/stacks/media/config/jellyfiesta/compose.override.yaml`.
-The second env file holds the dedicated non-admin Navidrome login, `MEDIA_NETWORK=media_default`
-and `STAGING_PATH=/mnt/data/media/downloads/jellyfiesta`. After a media ARL change,
-dry-run then recreate `fiesta-cache fiesta-stage` too. Never publish companion ports.
-Pre-create both cache directories under `/mnt/fast/jellyfiesta` and staging as `1000:1000`;
-install [cache expiry](../../../stacks/media/config/jellyfiesta/jellyfiesta.conf) under `/etc/tmpfiles.d/`.
-Check a known remote track for `audio/flac`, HTTP 206 and a matching staged checksum.
+The [host overlay](../../../stacks/media/config/jellyfiesta/compose.override.yaml) runs only the
+`jellyfiesta` companion; it points `OCTO_URL`/`OCTO_DOWNLOAD_URL` at the existing
+`octo-fiesta` service on `media_default`. The second env file holds the dedicated
+Navidrome login and `MEDIA_NETWORK=media_default`. Give that account access to the full
+Navidrome library (`navidrome user edit -u jellyfiesta --library-ids 1`) so Octo-Fiesta
+recognizes owned files. Never publish companion ports. Keep `/mnt/fast/jellyfiesta/youtube`
+and its [cache expiry](../../../stacks/media/config/jellyfiesta/jellyfiesta.conf) under `/etc/tmpfiles.d/`.
+Because `octo-fiesta` uses Permanent storage and `DownloadMode: Album`, playback of a
+missing Deezer track writes into `/mnt/data/media/music/inbox/octo-fiesta` (Octo's mount),
+then later plays resolve to the local file/indexed track. Check a known remote track for
+`audio/flac`, HTTP 206, a new file in that inbox, and a second play served from the local mapping.
 
 ## Verify
 
