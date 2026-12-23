@@ -547,7 +547,7 @@
       }
     },
     {
-      "id": 12,
+      "id": 16,
       "type": "timeseries",
       "title": "Jellyfin · démarrage côté serveur (moyenne 15 min)",
       "description": "Temps avant les en-têtes HTTP : lecture directe, premier segment HLS et négociation séparément. Ne mesure pas le décodage client.",
@@ -559,7 +559,7 @@
       ]
     },
     {
-      "id": 13,
+      "id": 17,
       "type": "timeseries",
       "title": "Jellyfin · fournisseurs (moyenne 15 min)",
       "datasource": { "type": "prometheus", "uid": "prometheus" },
@@ -570,7 +570,7 @@
       ]
     },
     {
-      "id": 14,
+      "id": 18,
       "type": "timeseries",
       "title": "Jellyfin · échecs de lecture et fournisseurs (15 min)",
       "datasource": { "type": "prometheus", "uid": "prometheus" },
