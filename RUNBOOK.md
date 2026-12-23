@@ -66,9 +66,9 @@ Do not test by deleting data.
   Do not run heavy copies in `/tmp`; bound diagnostic containers and inspect
   memory pressure, OOMs and available memory. Database logical reads passed;
   checksums are off. `pg_amcheck` is available in PG18 for index checks.
-- Vault currently has 72.1 GB free of 491.1 GB; the Dec 20 full VM generation
-  was 53.5 GB. Estimate margin before Sunday. The scheduled Jul/reconciliation
-  pruning must not be replaced with manual deletes. Check the next generation.
+- Vault had 72.1 GB free of 491.1 GB before the Dec 20 run; the Dec 20 full VM
+  generation was 53.5 GB. Estimate margin before Sunday. Do not replace
+  scheduled six-generation pruning with manual deletes. Check the next generation.
 - SMART history: sda has an extended pass, sdb/sde/sdf currently only short
   completed; their next extended slots are Dec 24 sdf, Dec 26 sde, Dec 29 sdb.
   sdd last extended pass is older. sdc is online writable/unmounted despite
@@ -1031,3 +1031,132 @@ Do not test by deleting data.
 - Diagnostic gotcha: chill-01 `/tmp` is tmpfs; do not put Jellyfin DB copies
   or diagnostic containers there. Disk-backed test copies are fine, but kill
   the test container before anything else.
+
+## maintenance 2026-12-23: comprehensive audit remediation
+
+### Scope and safety
+
+Read-only audit covered Git, the Proxmox host, VMs 100/101/103, VPS, running
+containers, filesystems, timers, backups, monitoring and logs. Secret values
+were not printed. Initial root-only snapshots of deployed configuration and
+container/image inventories remain at `/root/20261223-pre-reconcile` on each
+host. The audit did not change application data or delete source volumes.
+Owner decisions: Gally and Musicbot have no dedicated data-backup guarantee
+(see [recovery policy](#recovery-policy)); Immich drill waits for an explicit
+upload and complete backup; Cloudflare remained read-only due sign-in gate.
+
+### Data and disposal fixes
+
+- **Immich:** Compose mounted `/mnt/data/photos` at `/photos`, but Immich wrote
+  `/data` to an anonymous volume. Changed `UPLOAD_LOCATION` to `/data` and
+  bind `/mnt/data/photos:/data`. Migrated the anonymous volume contents
+  (14 database backups plus files; hashes matched; `.immich` markers were
+  rewritten on start), preserved the original volume. One account, zero assets,
+  no API keys at review time. `make restore-immich` now verifies a test image
+  and DB row against both repositories; not completed until a photo exists.
+- **VM archive isolation:** Removed `virtiofs2: pve1-vault` from VM 101 and
+  its `/etc/fstab` entry. Vault `/mnt/vault/dump` is 0700 and archive files
+  0600. VM 100's production disk stays host-only under `/mnt/fast/proxmox`.
+  `pve1-fast` now exports only `/mnt/fast/chill-01`; moved `dumps`, `imports`,
+  `jellyfin-cache` and `scratch` there. `pvesm` `data` requires `/mnt/vault`
+  mounted. Guest mounts verified after controlled VM 101 stop/start.
+- **Immich/Paperless/SQLite restores:** VM 103 Dec 20 archive booted isolated
+  as VM 903 with no network/autostart/shared storage; all four containers
+  healthy, no failed units; VM removed after test. Paperless SQL loaded into
+  disposable PostgreSQL 16 with zero documents (empty library, not populated
+  proof). Local Navidrome restore passed SQLite integrity, 34,929 records and
+  one 1,008,067-byte file matched its DB record and source SHA-256. Immich and
+  Paperless logical reads passed; PostgreSQL checksums are off.
+- **Retention:** Git/live app retention separates three complete and three
+  partial snapshots, protects `restore-verified` snapshots and keeps legacy
+  history unless explicitly cleaned. Local and cloud Restic smoke checks pass.
+  Proxmox weekly VM retention changed from 8 to **keep-last 6 per guest**;
+  no manual deletion. Schedules unchanged: Sunday 03:30 Paris, zstd.
+- **SMART:** Removed overriding `DEVICESCAN`; rendered explicit stable-ID
+  schedules for five active disks (short daily 02, long weekly by weekday:
+  sda 1, sdb 2, sdd 3, sdf 4, sde 6). Validated with `smartd -q showtests`;
+  daemon monitors 5 ATA. sdc remains unmounted-but-online and unscheduled;
+  physical removal needs approval.
+- **Access:** Radarr/Sonarr no longer mount all `/mnt/data`; qBittorrent only
+  gets `/mnt/data/downloads` plus `/pool/downloads`; slskd gets music tree
+  read-only plus writable `inbox/slskd`. Suwayomi password path was an empty
+  directory (credential missing); restored regular file from existing trusted
+  local login value, UID/GID 1000 mode 0600, no password change; verify
+  unauthenticated API 401. Compose now refuses Docker-created directories.
+  Key-only SSH enforced and verified on LAN/Tailscale; known_hosts corrected
+  only after guest-agent key fingerprint verification.
+- **Notifications:** Healthchecks.io `homelab-f&f` had a one-day period and
+  one-hour grace, so missing Worker pings would alert only after 25 hours.
+  Changed (owner-approved) to **5-minute period + 10-minute grace**, verified
+  after reload. It receives GETs every five minutes; real Dec 23 outage logged
+  DOWN 17:20 UTC, UP 17:45; email enabled. Gotify test stored and visible in
+  All Messages; device push not independently established.
+- **Monitoring/dashboard:** Fixed `DiskUsageHigh` description double percent
+  (`printf("...%")` rather than `humanizePercentage`); vault now scraped from
+  malice host exporter instead of stale guest view. Radarr/Sonarr health
+  cleared after replacing failing public indexers (EZTV, ExtraTorrent.st,
+  Torrent Downloads, obsolete TR4KER) with tested Knaben, showRSS, TorrentsCSV.
+  cAdvisor limited to CPU/memory/network/OOM metrics; verified healthy with
+  ~70 MiB usage and zero restarts. Dashboard now recognizes Mumble/Minecraft
+  TCP probes, Musicbot external project, Pipeline health, and stale-vs-live
+  inventory. Jellyfin OOM incident handled separately below.
+- **Backup protection review:** Authenticated read-only S3 checks on both
+  buckets returned no versioning, object lock or bucket policy. This does not
+  prove credentials lack delete rights. Restic tags only guard routine pruning.
+  Keep recovery keys independently accessible; provider immutability remains
+  an owner decision.
+- **Memory/reboot:** No guest swap; host/guest peaks within capacity. Jellyfin
+  3 GiB OOMs were workload-driven (see incident below). Later a diagnostic
+  container in `/tmp` exhausted guest RAM and forced emergency reboot; read-only
+  boot review found correct four mount sources, no failed units, no host/guest
+  filesystem error matches, SQLite quick checks passed. Avoid `/tmp` copies.
+
+### Deployment safety and live release
+
+- Added git-first deployment path (`deploy/run.py`, `deploy/apps.py`,
+  `deploy/host.sh`, `deploy/vps.sh`). Bare `make` = read-only plan; only a
+  clean, pushed commit can deploy. Application approval is a full SHA plus
+  fingerprint of file contents, live container state and planned actions.
+  Stale approval, unexpected orphans, stopped/unhealthy services, symlinks or
+  missing mounts stop download/install. Installation is staged from `git
+  archive`, never the workstation working tree.
+- Reconcile commits: `89c7c63` production baseline; `b92daf9` pinned rollout
+  and rollback; `47e5f5d` plan-bound approval and verify-only recovery;
+  `7004190` dashboard marker serialization; `252cb8c` sanitized dashboard
+  inventory and dashboard non-root. One initial rollout left Jellyfin
+  unverified due its OOM loop; no release marker was fabricated. Final
+  `make verify APPROVE=<sha>` passed with no container restart. Rollback
+  state is under `/var/lib/homelab-deploy/apps/{pending,previous}` (root 0700);
+  image references retained under `homelab-rollback/`.
+- Host and VPS apply are independent of full bootstrap. Host requires a named
+  unit family and validates/configures files without starting jobs; VPS
+  validates Caddy and both nftables candidate files before installing only
+  changed sections. `make rollback SCOPE=apps|host|vps` restores config/images
+  or scoped files; no database rollback. `make restore-test` pins a complete
+  generation per repo; `make restore-immich` prepared as above.
+- Dashboard hardening deployed: UID/GID 54001; no `/opt/stacks`, application
+  secrets, Compose manifests, public site directory or Docker socket mounts.
+  Host `homelab-dashboard-containers.timer` creates `/run/homelab-dashboard`
+  root:homelab-dashboard 0750 and feeds 0640: container/log tails and sanitized
+  `inventory.json` (Compose metadata, private/public routes, selected revision
+  fields). Read-only Tailscale socket remains required for peer status/ping.
+  `make check` covers 76 dashboard tests, 10 deployment tests; live API showed
+  47 services, 32 routes, zero errors after release.
+
+### Verification snapshots and open work
+
+- Observed live final release: `252cb8c95e026794c6ba018a9bd3be0821edb736`,
+  dirty=0. Later docs/incident commits did not alter app code.
+- At review: vault 72.1 GB free before Dec 20 run, generation 53.5 GB;
+  seven earlier weekly generations per active guest remain subject to next
+  scheduled pruning. Confirm actual retention outcome and headroom afterward.
+  SMART extended results: sda/sdd passed historically; sdb/sde/sdf only short,
+  next long slots Dec 29/26/24. sdc stays online/unmounted.
+- Finish Immich: upload `homelab-restore-test.jpg`, wait for both complete
+  snapshots, run `make restore-immich`, compare SHA-256 and DB ID, then assess
+  retiring the preserved old anonymous volume.
+- Still open: replace dead UPS and verify graceful shutdown; review Cloudflare
+  Worker trigger/timeout/response handling when dashboard login accessible;
+  confirm Gotify push on a device; require independent/offline recovery of
+  backup keys or configure provider versioning/Object Lock if desired.
+  Existing unresolved owner-deferred work: no dedicated Gally/Musicbot backups.
