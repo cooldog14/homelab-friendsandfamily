@@ -26,7 +26,7 @@ slskd and Codetta are private. The user upload inbox is `/mnt/data/media/music/i
 ## JellyFiesta
 
 The private source remote is `chill-01:/opt/jellyfiesta/repo.git`, branch `jellyfiesta`.
-Release `e3d7dc9d20` runs from `/opt/jellyfiesta/source` with the
+Release `1a2fcc9cf2` runs from `/opt/jellyfiesta/source` with the
 [host overlay](../../../stacks/media/config/jellyfiesta/compose.override.yaml).
 From there use `sudo docker compose -p jellyfiesta --env-file /opt/stacks/media/.env --env-file /opt/jellyfiesta/.env -f compose.yaml -f /opt/stacks/media/config/jellyfiesta/compose.override.yaml`.
 The second env file holds the dedicated non-admin Navidrome login, `MEDIA_NETWORK=media_default`
