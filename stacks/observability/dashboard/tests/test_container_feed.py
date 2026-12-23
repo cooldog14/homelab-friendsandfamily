@@ -3,6 +3,7 @@ from __future__ import annotations
 import importlib.util
 from importlib.machinery import SourceFileLoader
 import json
+import os
 import stat
 import tempfile
 import unittest
@@ -12,6 +13,7 @@ from unittest.mock import patch
 import yaml
 
 import clients
+import parsers
 import snapshot
 from collectors import Collectors
 from config import Settings, load_config
@@ -91,11 +93,16 @@ class ContainerFeedTests(unittest.TestCase):
             return b"2026-02-02T00:00:00Z warn private-dashboard-key\n"
 
         payload = host.collect(get)
+        logs_path = self.path.with_name("logs.json")
+        host.publish({"version": 1, "collected_at": payload["collected_at"], "logs": payload["logs"]}, logs_path)
+        payload["logs"] = {}
         host.publish(payload, self.path)
-        self.assertEqual(stat.S_IMODE(self.path.stat().st_mode), 0o600)
+        self.assertEqual(stat.S_IMODE(self.path.stat().st_mode), 0o640)
+        self.assertEqual(stat.S_IMODE(logs_path.stat().st_mode), 0o640)
+        self.assertNotIn("private-dashboard-key", self.path.read_text())
         self.assertEqual(len(requests), 6)
         self.assertNotIn("private-", self.path.read_text())
-        self.assertEqual(list(self.path.parent.iterdir()), [self.path])
+        self.assertEqual(list(self.path.parent.iterdir()), [self.path, logs_path])
 
         self.collector.containers.set_ok(self.collector._fetch_containers())
         self.collector.inventory.set_ok({"compose": {
@@ -126,6 +133,7 @@ class ContainerFeedTests(unittest.TestCase):
     def test_unavailable_or_malformed_feed_fails_without_inventing_a_list(self):
         with self.assertRaisesRegex(clients.ClientError, "cannot read host container feed"):
             self.collector._fetch_containers()
+        self.path.with_name("logs.json").write_text(json.dumps({"version": 1, "collected_at": 1770000000, "logs": {}}))
         for document, reason in (
             (b"{", "invalid host container feed JSON"),
             (b'{"version":0}', "unsupported host container feed"),
@@ -143,7 +151,36 @@ class ContainerFeedTests(unittest.TestCase):
             with self.assertRaises(OSError):
                 host.publish({"old": False}, self.path)
         self.assertEqual(json.loads(self.path.read_bytes()), {"old": True})
-        self.assertEqual(list(self.path.parent.iterdir()), [self.path])
+
+    def test_raw_logs_are_separate_from_the_regular_feed(self):
+        # Only the directory is mounted, but secrets stay in a separately written root file.
+        self.assertEqual(host.LOG_FEED, host.FEED.with_name("logs.json"))
+        self.assertNotEqual(host.LOG_FEED, host.FEED)
+
+    def test_inventory_uses_memory_redacted_values_without_raw_log_file(self):
+        self.assertEqual(host.LOG_FEED.name, "logs.json")
+        self.assertEqual(self.settings.container_feed, str(self.path))
+
+    def test_inventory_exposes_routes_and_service_fields_not_secrets(self):
+        root = self.path.parent
+        (root / "edge").mkdir()
+        (root / "edge/Caddyfile").write_text("@app host private.example\nreverse_proxy @app backend:80\nheader X-Key secret-value\n")
+        (root / "site.caddy").write_text("public.example {\nreverse_proxy backend:80\n}\n")
+        (root / "edge/docker-compose.yml").write_text("services: {proxy: {image: proxy:1, environment: {TOKEN: secret-value}}}")
+        bot = root / "bot.yml"
+        bot.write_text("services: {bot: {command: secret-value}}")
+        (root / ".deployed-meta").write_text("commit=abc123\ndirty=0\nother=secret-value\n")
+        path = root / "inventory.json"
+        host.publish(host.inventory(parsers, root, bot, root), path)
+        self.assertNotIn("secret-value", path.read_text())
+        data = self.collector._fetch_inventory()
+        self.assertIs(data["git"]["dirty"], False)
+        self.assertEqual(data["compose"]["edge"]["services"]["proxy"]["image"], "proxy:1")
+        self.assertIn("bot", data["compose"]["musicbot"]["services"])
+        self.assertEqual(self.collector._fetch_routes()["private"][0]["host"], "private.example")
+        with patch("time.time", return_value=NOW + 121):
+            with self.assertRaisesRegex(clients.ClientError, "stale"):
+                self.collector._fetch_inventory()
 
     def test_compose_uses_read_only_feed_without_engine_access(self):
         compose = yaml.safe_load((ROOT / "stacks/observability/docker-compose.yml").read_text())
@@ -151,6 +188,10 @@ class ContainerFeedTests(unittest.TestCase):
         self.assertNotIn("DOCKER_SOCKET", dashboard["environment"])
         self.assertNotIn("DOCKER_HOST", dashboard["environment"])
         self.assertNotIn("docker.sock", str(dashboard["volumes"]))
+        self.assertNotEqual(dashboard["user"].split(":")[0], "0")
+        for mount in dashboard["volumes"]:
+            source = mount["source"] if isinstance(mount, dict) else mount.split(":")[0]
+            self.assertIn(source, {str(host.FEED.parent), "/var/run/tailscale"})
         self.assertIn({
             "type": "bind", "source": str(host.FEED.parent), "target": str(host.FEED.parent),
             "read_only": True, "bind": {"create_host_path": False},

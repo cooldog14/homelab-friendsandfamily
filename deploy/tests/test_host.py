@@ -53,6 +53,19 @@ class HostPlanTests(unittest.TestCase):
         self.assertIn("host deployment plan", result.stdout)
         self.assertIn("bin:homelab-metrics", result.stdout)
 
+    def test_dashboard_family_includes_sanitized_parser_and_feed_permissions(self):
+        temp, root = self.fixture()
+        with temp:
+            (root / "host/homelab-dashboard-containers").write_text("#!/usr/bin/env python3\nprint('x')\n")
+            (root / "host/homelab-dashboard-containers.service").write_text("[Unit]\nDescription=test\n[Service]\nExecStart=/bin/true\n")
+            (root / "stacks/observability/dashboard").mkdir(parents=True)
+            (root / "stacks/observability/dashboard/parsers.py").write_text('"""Pure parsers"""\nx = 1\n')
+            (root / "host/homelab-dashboard.conf").write_text("d /run/test 0750 root 54001 -\n")
+            result = self.run_cli(root, "plan", "homelab-dashboard-containers")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("bin:homelab_dashboard_parsers.py", result.stdout)
+        self.assertIn("bin:dashboard.conf", result.stdout)
+
     def test_mutations_require_known_explicit_chill_family(self):
         for args in (
             ("apply",),

@@ -22,6 +22,11 @@ The [2026-11-02 retirement and recovery](../../../RUNBOOK.md#maintenance-2026-11
 
 [Retention](../../../host/homelab-restic-retention) separates the newest three complete and three partial generations, protects `restore-verified` even during legacy cleanup, and retains unclassified history until three complete generations exist. Prefer `backup-complete` for restores. [Restic check](../../../host/homelab-restic-check) reads 5% weekly. [Malice backup](../../../host/malice-restic-backup) runs nightly at 04:45 to Hetzner S3 (host `/etc`, `/etc/pve`, `/root`, `/usr/local/sbin`); [weekly check](../../../host/malice-restic-check.timer) samples 5%.
 
+Cloud buckets currently have no versioning, object lock or bucket policy. Restic
+tags protect only against routine retention, not malicious deletion. Preserve
+independent key-recovery credentials; `make restore-immich` checks a disposable
+photo across both repositories once uploaded and captured in a complete snapshot.
+
 Proxmox `weekly-vault` backs up VM disks Sundays 03:30 Paris, zstd, **keep-last 6 per guest**. Budget space for the next run before pruning; no manual deletion. No dedicated data backups for Gally or Musicbot by owner decision; see [recovery policy](../../../RUNBOOK.md#recovery-policy). A whole-VM archive is not coverage for virtiofs data.
 
 ## Before changing

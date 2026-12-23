@@ -4,17 +4,23 @@
 
 - **Power:** repair or replace the failed UPS. Test battery runtime and
   unattended graceful shutdown during an approved window.
-- **Cloudflare:** find the scheduled Worker probing `health.malice.biz`.
-  Verify the five-minute trigger, deployment source and owner, timeout,
-  handling of non-200 and `ok:false`, and destination for Healthchecks.io
-  “homelab f&f”. Confirm DOWN and UP recipients and grace time against
-  event history. UP received on Dec 23; do not paste secret ping URLs.
-- Check Gotify device subscriptions if push is expected. The direct marked
-  message was stored at 13:29:44 UTC, before the startup check and vault alerts.
-- Review next `weekly-vault` size and automatic six-generation retention;
-  verify new extended SMART results on sdb, sde and sdf after their slots.
-- Verify a disposable Immich asset and its database reference in a **new**
-  complete snapshot before retiring the old anonymous volume.
+- **Cloudflare:** Worker configuration still needs review when its dashboard can
+  be signed into; the temporary Chromium session hit an account verification
+  error. Verify the five-minute trigger, timeout, non-200 and `ok:false`
+  handling. Healthchecks.io proved a GET every five minutes for homelab-f&f,
+  DOWN at 17:20 UTC and UP at 17:45 during the outage. Email notification is
+  enabled. Set to 5-minute period + 10-minute grace, so missing pings now alert
+  in 15 minutes instead of 25 hours. Do not paste secret ping URLs.
+- Gotify stored the marked audit message; owner confirmed it in the inbox.
+  Device push delivery remains unverified. Four Gotify clients are configured.
+- Verify the next weekly-vault run and retained generations. Dec 20 generation
+  was 53.5 GB with 72.1 GB available before that run (about 18.6 GB margin).
+  Long tests are scheduled for sdf Dec 24, sde Dec 26, sda Dec 28, sdb Dec 29
+  and sdd Dec 30. sdc is still online/unmounted and has no scheduled test.
+- Upload one `homelab-restore-test.jpg`, wait for the next complete snapshot,
+  then run `make restore-immich`. Keep the old anonymous volume until verified.
+- Both cloud buckets have no observed versioning, object lock or bucket policy.
+  Keep backup keys independently recoverable and assess provider protection.
 
 ## Historical notes (not current operating instructions)
 

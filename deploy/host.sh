@@ -87,11 +87,21 @@ path_for() {
     unit:*) printf '%s/%s' "$unit_dir" "${1#unit:}";;
     bin:backup.sh) printf '%s/homelab-backup' "$bin_dir";;
     bin:backup-watchdog.sh) printf '%s/homelab-backup-watchdog' "$bin_dir";;
+    bin:dashboard.conf) printf '/etc/tmpfiles.d/homelab-dashboard.conf';;
     bin:public-check.sh) printf '%s/homelab-public-check' "$bin_dir";;
     bin:*) printf '%s/%s' "$bin_dir" "${1#bin:}";;
   esac
 }
-source_for() { case $1 in unit:*) printf '%s/%s' "$src" "${1#unit:}";; bin:*) printf '%s/%s' "$src" "${1#bin:}";; esac; }
+case " $entries " in
+  *" bin:homelab-dashboard-containers "*) entries="bin:homelab_dashboard_parsers.py bin:dashboard.conf $entries";;
+esac
+source_for() {
+  case $1 in
+    bin:homelab_dashboard_parsers.py) printf '%s' stacks/observability/dashboard/parsers.py;;
+    bin:dashboard.conf) printf '%s' host/homelab-dashboard.conf;;
+    *) printf '%s/%s' "$src" "${1#*:}";;
+  esac
+}
 validate() {
   entry=$1
   file=$2
@@ -100,6 +110,8 @@ validate() {
     bin:*)
       shebang=$(head -n 1 "$file")
       case $shebang in
+        *'"""Pure parsers'*) python3 -c 'import ast, yaml, sys; ast.parse(open(sys.argv[1], encoding="utf-8").read())' "$file";;
+        *'d /run/homelab-dashboard'*) systemd-tmpfiles --root="${HOST_PLAN_ROOT:-/}" --cat-config "$file" >/dev/null 2>&1;;
         *python*) python3 -c 'import ast,sys; ast.parse(open(sys.argv[1], encoding="utf-8").read())' "$file";;
         *bash*) bash -n "$file";;
         *sh*) sh -n "$file";;
@@ -135,6 +147,9 @@ umask 077
 mkdir -p "$state_root/$unit"
 chmod 0700 /var/lib/homelab-deploy "$state_root" "$state_root/$unit"
 backup=$state_root/$unit
+if [ "$unit" = homelab-dashboard-containers ] && ! getent group 54001 >/dev/null; then
+  groupadd --system --gid 54001 homelab-dashboard
+fi
 
 if [ "$action" = rollback ]; then
   [ -f "$backup/current/manifest" ] || { echo "no saved deployment for $unit" >&2; exit 1; }
@@ -180,7 +195,11 @@ restore_on_error() {
 trap restore_on_error 0
 for entry in $changed_entries; do
   target=$(path_for "$entry")
-  case $entry in unit:*) mode=0644;; bin:*) mode=0755;; esac
+  case $entry in
+    bin:dashboard.conf) mode=0644;;
+    unit:*) mode=0644;;
+    bin:*) mode=0755;;
+  esac
   install -D -m "$mode" "$(source_for "$entry")" "$target"
 done
 systemctl daemon-reload

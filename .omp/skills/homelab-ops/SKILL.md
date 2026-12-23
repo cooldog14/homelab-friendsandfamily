@@ -23,7 +23,7 @@ See live timers in [Cockpit → Services → Timers](https://cockpit.h.malice.bi
 ## Before changing
 
 - Bare `make` previews the committed application release. Review all file, image and recreation changes. The dashboard records the verified **application** revision, not the host/VPS revision. `unverified+` means a rollout has not passed verification.
-- Keep `/run/homelab-dashboard` root-only via tmpfiles and `homelab-dashboard-containers.timer`; never give dashboard Docker socket access. Musicbot's external manifest is required, not the optional tools profile. cAdvisor intentionally collects CPU, memory, network and OOM metrics only. Use `malice` node exporter for vault space.
+- Keep `/run/homelab-dashboard` root-owned, group 54001, mode 0750. The host collector publishes isolated 0640 container/inventory/log feeds owned by group 54001; the dashboard UID/GID 54001 reads feeds, never application or secret-file mounts. Neither feed is writable by that group. Never expose the Docker socket. Logs are limited to the explicit allowlist and redacted before display. Musicbot's external manifest is required. cAdvisor collects CPU, memory and OOM metrics only.
 - Direct daily Gotify proof, local `homelab-pipeline-check` and WAN Worker → `health.malice.biz` → Healthchecks.io are distinct. Verify Worker schedule and failure routing in Cloudflare; a successful response alone only tests the endpoint.
 - Render [SMART configuration](../../../host/malice-smartd-config) on malice. Validate with `smartd -q showtests -c <candidate>` before installing and reloading `smartmontools`. Never prepend `DEVICESCAN`. Check completed results with `smartctl -l selftest`, not the schedule alone.
 

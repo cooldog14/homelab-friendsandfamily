@@ -35,6 +35,9 @@ rollback:
 restore-test:
 	ssh $(HOST) 'sudo sh -s' < host/restore-test.sh
 
+restore-immich:
+	ssh $(HOST) 'sudo bash -s' < host/restore-immich.sh
+
 check:
 	set -e; for s in $(STACKS); do (cd stacks/$$s; set -a; [ ! -f .env.example ] || . ./.env.example; set +a; docker compose config >/dev/null); done
 	# Edge uses adapt, not validate: the cloudflare DNS plugin rejects any
@@ -44,7 +47,7 @@ check:
 	PUBLIC_CADDY_SITES_DIR=vps/sites PRIVATE_CADDYFILE=stacks/edge/Caddyfile host/public-check.sh --config-lint
 	wide_binds=$$(grep -RInE '^[[:space:]]*-[[:space:]]*"?(:|0\.0\.0\.0:)' stacks/*/docker-compose.yml || true); test -z "$$wide_binds" || { echo "Undocumented wide port bind(s):" >&2; echo "$$wide_binds" >&2; exit 1; }
 	host_net=$$(grep -RInE '^[[:space:]]*network_mode:[[:space:]]*host' stacks/*/docker-compose.yml | grep -Ev 'stacks/(comms|observability)/docker-compose.yml' || true); test -z "$$host_net" || { echo "Undocumented host network service(s):" >&2; echo "$$host_net" >&2; exit 1; }
-	$(SHELLCHECK) bootstrap.sh stacks/prepare-dirs.sh host/backup.sh host/restore-test.sh host/backup-watchdog.sh host/public-check.sh host/homelab-firewall-neko host/homelab-metrics host/homelab-restic-check host/homelab-alert-check host/homelab-pipeline-check host/malice-smartd-config vps/bootstrap.sh vps/homelab-traffic-report
+	$(SHELLCHECK) bootstrap.sh stacks/prepare-dirs.sh host/backup.sh host/restore-test.sh host/restore-immich.sh host/backup-watchdog.sh host/public-check.sh host/homelab-firewall-neko host/homelab-metrics host/homelab-restic-check host/homelab-alert-check host/homelab-pipeline-check host/malice-smartd-config vps/bootstrap.sh vps/homelab-traffic-report
 	python3 -c 'import ast,sys; [ast.parse(open(f, encoding="utf-8").read(), f) for f in sys.argv[1:]]' host/homelab-backup-stats host/homelab-restic-retention host/homelab-audit host/homelab-download-payloads host/homelab-dashboard-containers host/homelab-music-dedupe stacks/observability/dashboard/*.py
 	cd stacks/observability/dashboard && python3 -m unittest discover -s tests
 	python3 host/homelab-gelato-import --self-check
@@ -53,4 +56,4 @@ check:
 	python3 -m unittest discover -s deploy/tests
 	$(SHELLCHECK) deploy/host.sh deploy/vps.sh
 
-.PHONY: plan deploy verify host vps rollback restore-test check
+.PHONY: plan deploy verify host vps rollback restore-test restore-immich check

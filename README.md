@@ -33,3 +33,5 @@ Host changes require a single unit family. Bootstrap scripts are for provisionin
 not routine updates. No automatic orphan removal or database rollback.
 See [rollback](RUNBOOK.md#deploy-rollback) before deploying.
 `make restore-test` checks selected files and dumps from both repositories in private scratch. It does not boot a VM or start a restored application.
+The dashboard reads sanitized inventory from the host collector, not application directories. Refresh its container image as part of a verified application release.
+After uploading one test image named `homelab-restore-test.jpg` and completing the next nightly backup, `make restore-immich` checks both repositories. It imports into a disposable, networkless matching PostgreSQL image and compares the asset record and original SHA-256; it removes its scratch copies. No old Docker volume is removed. It does not test the mobile upload client or the full authentication flow.

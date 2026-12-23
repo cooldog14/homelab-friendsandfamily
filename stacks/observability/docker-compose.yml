@@ -146,10 +146,11 @@ services:
 
   # Read-only admin view of the whole homelab. Listens only on the dedicated
   # Caddy bridge, not on its other interfaces used to read upstream APIs.
-  # It reads a host-generated container feed, Tailscale, Prometheus and Compose.
+  # Compose and Caddy are reduced to public inventory fields by the host timer.
   dashboard:
     build: ./dashboard
     image: homelab-dashboard:local
+    user: "54001:54001"
     init: true
     restart: unless-stopped
     security_opt:
@@ -167,8 +168,6 @@ services:
       PROMETHEUS_URL: http://prometheus:9090
       CONTAINER_FEED: /run/homelab-dashboard/containers.json
       TAILSCALE_SOCKET: /var/run/tailscale/tailscaled.sock
-      STACKS_ROOT: /opt/stacks
-      PUBLIC_CADDY_DIR: /usr/local/share/homelab-public-sites
       JELLYFIN_URL: http://jellyfin:8096
       JELLYFIN_API_KEY: ${DASHBOARD_JELLYFIN_API_KEY:-}
       JELLYSEERR_URL: http://jellyseerr:5055
@@ -193,9 +192,6 @@ services:
         bind:
           create_host_path: false
       - /var/run/tailscale:/var/run/tailscale:ro
-      - /opt/stacks:/opt/stacks:ro
-      - /opt/music-bot/compose.yaml:/opt/music-bot/compose.yaml:ro
-      - /usr/local/share/homelab-public-sites:/usr/local/share/homelab-public-sites:ro
     networks:
       default: # Dashboard queries Prometheus.
       homelab-edge: # Media APIs; the dashboard listener is not on this network.
