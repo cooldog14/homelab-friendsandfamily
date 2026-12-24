@@ -9,6 +9,7 @@ test('only a successful, affirmative monitoring response sends a heartbeat', asy
     [Response.json({ok: false}), '/test/fail'],
     [Response.json({ok: 'true'}), '/test/fail'],
     [Response.json({ok: true}, {status: 503}), '/test/fail'],
+    [Response.redirect('https://example.com'), '/test/fail'],
     [new Response('not json'), '/test/fail'],
     [new DOMException('timeout', 'TimeoutError'), '/test/fail'],
   ]) {
@@ -22,8 +23,8 @@ test('only a successful, affirmative monitoring response sends a heartbeat', asy
     await worker.scheduled(null, env);
     t.mock.restoreAll();
     assert.deepEqual(calls, [
-      ['https://health.malice.biz/monitoring', 'error', true],
-      ['https://hc-ping.com' + path, 'error', true],
+      ['https://health.malice.biz/monitoring', 'manual', true],
+      ['https://hc-ping.com' + path, 'manual', true],
     ]);
   }
   t.mock.method(globalThis, 'fetch', async () => { throw new Error(env.HEARTBEAT_URL); });

@@ -7,21 +7,26 @@ export default {
       throw new Error('Invalid Healthchecks ping configuration');
     }
     let healthy = false;
+    let probe = 'network';
     try {
       const response = await fetch(endpoint, {
-        redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(8000),
+        redirect: 'manual', cache: 'no-store', signal: AbortSignal.timeout(8000),
       });
+      probe = response.status;
       healthy = response.status === 200 && (await response.json()).ok === true;
-    } catch {
-      // A timeout, redirect or invalid body is not proof of health.
+    } catch (error) {
+      probe = error.name;
     }
     if (!healthy) ping.pathname = ping.pathname.replace(/\/$/, '') + '/fail';
+    let delivery;
     try {
-      const sent = await fetch(ping, {redirect: 'error', signal: AbortSignal.timeout(8000)});
-      if (sent.ok) return;
-    } catch {
+      const sent = await fetch(ping.href, {redirect: 'manual', signal: AbortSignal.timeout(8000)});
+      delivery = sent.status;
+    } catch (error) {
       // Never log a fetch exception containing the secret ping URL.
+      delivery = error.name;
     }
-    throw new Error('Healthchecks delivery failed');
+    console.log({probe, healthy, delivery});
+    if (!(delivery >= 200 && delivery < 300)) throw new Error('Healthchecks delivery failed');
   },
 };
