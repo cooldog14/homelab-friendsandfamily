@@ -33,7 +33,7 @@ music streams, and production `StagingTransfer` writing a 700 MB stream to
 
 Four heavy FHD hardware transcodes is the measured ceiling. Estimate 1-2
 concurrent 4K hardware transcodes (HDR tone mapping likely closer to 1); prefer
-4K direct play. Jellyfin container `mem_limit` remains 3 GiB. Benchmark clients
+4K direct play. Jellyfin container `mem_limit` was 3 GiB for this benchmark; it was later raised to 4 GiB. Benchmark clients
 used admin API-key HLS/audio URLs (no user sessions); virtiofs block counters are
 not exposed in `/proc/diskstats`; VPS-path streaming has not been benchmarked.
 Reusing a PlaySessionId can serve cached HLS without new FFmpeg workers; use
