@@ -125,7 +125,7 @@ def structured(root, counts):
                         yield path, media
 
 
-APPS = {'radarr': (7878, 'movie', '/pool/movies'), 'sonarr': (8989, 'series', '/pool/tv')}
+APPS = {'radarr': (7878, 'movie', '/pool/media/movies'), 'sonarr': (8989, 'series', '/pool/media/tv')}
 ARR_STAGING = PurePosixPath('/pool/downloads/gelato')
 
 

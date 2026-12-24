@@ -189,7 +189,6 @@ services:
       TZ: Europe/Paris
     volumes:
       - ./state/radarr:/config
-      - /mnt/pool/media/movies:/pool/movies
       - type: bind
         source: /mnt/pool
         target: /pool
@@ -254,7 +253,6 @@ services:
       TZ: Europe/Paris
     volumes:
       - ./state/sonarr:/config
-      - /mnt/pool/media/tv:/pool/tv
       - type: bind
         source: /mnt/pool
         target: /pool
@@ -320,8 +318,6 @@ services:
     volumes:
       - ./state/bazarr:/config
       # Subtitles are written next to the video files (4TB disk).
-      - /mnt/pool/media/movies:/pool/movies
-      - /mnt/pool/media/tv:/pool/tv
       - type: bind
         source: /mnt/pool/media/movies
         target: /pool/media/movies
