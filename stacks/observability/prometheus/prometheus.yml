@@ -12,8 +12,6 @@ scrape_configs:
     static_configs: [{targets: ["localhost:9090"]}]
   - job_name: alertmanager
     static_configs: [{targets: ["alertmanager:9093"]}]
-  - job_name: grafana
-    static_configs: [{targets: ["grafana:3000"]}]
   - job_name: dashboard
     # The dashboard listens only on its fixed address on homelab-dashboard.
     static_configs: [{targets: ["10.253.253.2:8080"]}]
@@ -53,7 +51,6 @@ scrape_configs:
           - https://codetta.h.malice.biz/api/health
           - https://files.h.malice.biz
           - https://gotify.h.malice.biz
-          - https://grafana.h.malice.biz
           - https://home.h.malice.biz
           - https://immich.h.malice.biz
           - https://jellyfin.h.malice.biz

@@ -857,7 +857,6 @@ def build_snapshot(
             "dirty": None,
             "deployed_at": None,
         },
-        "links": {"grafana": config.private_url("observability/grafana")},
         "inventory": inventory,
         "logs": collectors.logs.recent(250),
         "errors": {key: value for key, value in errors.items() if value},

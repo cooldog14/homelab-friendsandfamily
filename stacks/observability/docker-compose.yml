@@ -15,7 +15,7 @@ services:
     volumes:
       - ./state/gotify:/app/data
 
-  # Prometheus + Alertmanager + Grafana own host and per-container metrics.
+  # Prometheus collects host and per-container metrics and evaluates alerts.
   # Gotify stays the delivery path: Prometheus scrapes, Alertmanager routes,
   # and the bridge below turns alert payloads into Gotify messages.
   prometheus:
@@ -31,9 +31,7 @@ services:
       - --storage.tsdb.path=/prometheus
       - --storage.tsdb.retention.time=15d
       - --web.enable-lifecycle
-    # Loopback only: the query API stays on the box. Grafana talks to it over
-    # the compose network, never over a published port. Port 9091, not 9090:
-    # Cockpit's socket owns *:9090 on the host.
+    # Loopback only; the dashboard uses the Compose network. Cockpit owns 9090.
     ports:
       - "127.0.0.1:9091:9090"
     volumes:
@@ -207,30 +205,6 @@ services:
       interval: 30s
       timeout: 5s
       retries: 3
-
-  grafana:
-    image: grafana/grafana:13.3.0
-    restart: unless-stopped
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
-    user: "472:472"
-    networks:
-      default:
-      homelab-edge:
-        aliases: [grafana]
-    environment:
-      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
-      GF_USERS_ALLOW_SIGN_UP: "false"
-      GF_AUTH_ANONYMOUS_ENABLED: "false"
-      GF_SERVER_ROOT_URL: https://grafana.h.malice.biz
-      GF_SERVER_DOMAIN: grafana.h.malice.biz
-    volumes:
-      - ./grafana/provisioning:/etc/grafana/provisioning:ro
-      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
-      - ./state/grafana:/var/lib/grafana
-    mem_limit: 1g
 
   # Isolated public API: read local snapshots, never proxy Prometheus.
   pipeline-health:

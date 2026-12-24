@@ -115,7 +115,7 @@ def preview(root):
     managed = set(files(root))
     for stack in STACKS:
         # Never traverse state, delete live files or let a stale build input override Git.
-        for directory in ('config', 'dashboard', 'grafana', 'prometheus', 'alertmanager', 'blackbox'):
+        for directory in ('config', 'dashboard', 'prometheus', 'alertmanager', 'blackbox'):
             for path in (LIVE / stack / directory).rglob('*'):
                 if path.is_file() and '__pycache__' not in path.parts and path.suffix != '.md':
                     require(path.relative_to(LIVE) in managed, f'Review unmanaged config: {path}')

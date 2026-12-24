@@ -5,7 +5,7 @@ description: Use when working on music acquisition, tagging, review, dedupe, lib
 
 ## Scope and inventory
 
-[Media Compose](../../../stacks/media/docker-compose.yml) owns these declarations:
+[Media Compose](../../../stacks/media/docker-compose.yml) manages slskd, Codetta and Navidrome. [JellyFiesta](#jellyfiesta) deploys separately.
 
 | Service | Role |
 |---|---|

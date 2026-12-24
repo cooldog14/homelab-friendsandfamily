@@ -124,7 +124,6 @@ sql_backup /opt/stacks/media/state/codetta/config/listening.sqlite3 "$DUMP_DIR/c
 sql_backup /opt/stacks/media/state/codetta/config/musicbrainz-refresh.sqlite3 "$DUMP_DIR/codetta-musicbrainz-refresh.sqlite3"
 sql_backup /opt/stacks/media/state/jellyfin-config/data/jellyfin.db "$DUMP_DIR/jellyfin.db"
 sql_backup /opt/stacks/observability/state/gotify/gotify.db "$DUMP_DIR/gotify.db"
-sql_backup /opt/stacks/observability/state/grafana/grafana.db "$DUMP_DIR/grafana.db"
 if [ -n "$PG_FAILED" ] || [ -n "$SQLITE_FAILED" ]; then
   log "database dump incomplete: PG=[$PG_FAILED] SQLite=[$SQLITE_FAILED] (backup continuing; final status decides the alert)"
 fi

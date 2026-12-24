@@ -20,10 +20,10 @@ print(rows[0]["id"])')
   restic --no-lock --no-cache restore "$snapshot" --target "$dest" \
     --include /mnt/fast/dumps/immich.sql --include /mnt/fast/dumps/paperless.sql \
     --include /mnt/fast/dumps/kavita.db --include /mnt/fast/dumps/gotify.db \
-    --include /mnt/fast/dumps/grafana.db --include /etc/homelab.env \
+    --include /etc/homelab.env \
     --include /opt/vps-backup/Caddyfile --include /opt/vps-backup/nftables.conf >/dev/null
   for db in immich paperless; do grep -q 'PostgreSQL database dump complete' "$dest/mnt/fast/dumps/$db.sql"; done
-  for db in kavita gotify grafana; do
+  for db in kavita gotify; do
     file=$dest/mnt/fast/dumps/$db.db
     test -s "$file"
     test "$(sqlite3 -readonly "$file" 'PRAGMA integrity_check;')" = ok

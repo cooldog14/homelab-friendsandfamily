@@ -54,7 +54,6 @@ services:
   photos/immich-db: {internal: true}
   photos/immich-redis: {internal: true}
   observability/gotify: {label: Gotify, private_host: gotify}
-  observability/grafana: {label: Grafana, private_host: grafana}
   observability/prometheus: {internal: true, note: "loopback 127.0.0.1:9091"}
   observability/alertmanager: {internal: true}
   observability/alertmanager-gotify-bridge: {internal: true}

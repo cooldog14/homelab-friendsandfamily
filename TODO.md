@@ -1,6 +1,10 @@
 # todo
 
-## Current follow-up (2026-12-23; supersedes older plans below)
+## Current follow-up (2026-12-24; supersedes older plans below)
+
+- **Backup:** `homelab-backup.service` failed on chill-01 at 04:35 UTC on Dec 24.
+  Check the unit journal and latest complete local and cloud snapshots before
+  relying on either. The WAN heartbeat does not verify backup completion.
 
 - **Power:** repair or replace the failed UPS. Test battery runtime and
   unattended graceful shutdown during an approved window.
