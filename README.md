@@ -17,8 +17,9 @@ homelab for friends&family.
 
 ## monitoring
 
-Use [Home](https://home.h.malice.biz) on Tailscale for service status, resource
-usage and alerts. For historical queries, forward Prometheus over SSH:
+Use [Home](https://home.h.malice.biz) on Tailscale to launch services; its
+`/ops` page shows service status, resource usage and alerts. For historical
+queries, forward Prometheus over SSH:
 `ssh -N -L 9091:127.0.0.1:9091 chill-01`, then open `http://127.0.0.1:9091`.
 Prometheus retains 15 days. Alertmanager routes notifications to Gotify.
 

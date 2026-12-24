@@ -19,6 +19,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 import clients
+import home
 import parsers
 import snapshot as snapshot_module
 from collectors import Collectors
@@ -30,8 +31,12 @@ STATIC_FILES = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/index.html": ("index.html", "text/html; charset=utf-8"),
     "/static/index.html": ("index.html", "text/html; charset=utf-8"),
+    "/ops": ("ops.html", "text/html; charset=utf-8"),
+    "/ops/": ("ops.html", "text/html; charset=utf-8"),
     "/static/styles.css": ("styles.css", "text/css; charset=utf-8"),
     "/static/app.js": ("app.js", "text/javascript; charset=utf-8"),
+    "/static/home.css": ("home.css", "text/css; charset=utf-8"),
+    "/static/home.js": ("home.js", "text/javascript; charset=utf-8"),
     "/styles.css": ("styles.css", "text/css; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
 }
@@ -78,11 +83,18 @@ class DashboardServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
 
-    def __init__(self, address: tuple[str, int], collectors: Collectors, settings: Settings) -> None:
+    def __init__(
+        self,
+        address: tuple[str, int],
+        collectors: Collectors,
+        settings: Settings,
+        home_data: home.HomeData | None = None,
+    ) -> None:
         super().__init__(address, Handler)
         self.collectors = collectors
         self.settings = settings
         self.config = collectors.config
+        self.home_data = home_data if home_data is not None else home.HomeData(self.config, settings)
         self.gate = PingGate()
 
 
@@ -146,6 +158,15 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/api/snapshot":
             self._snapshot()
+            return
+        if path == "/api/home/services":
+            self._json({"groups": self.dashboard.home_data.services})
+            return
+        if path == "/api/home/weather":
+            self._json({"weather": self.dashboard.home_data.weather()})
+            return
+        if path == "/api/home/headlines":
+            self._json({"headlines": self.dashboard.home_data.headlines()})
             return
         if path == "/metrics":
             body = self.dashboard.collectors.render_metrics().encode("utf-8")

@@ -1,0 +1,29 @@
+/* Home launcher. Reuses the Ops palette from styles.css. */
+.home-shell{max-width:64rem;margin:0 auto;padding:var(--space-4);display:flex;flex-direction:column;gap:var(--space-4)}
+.home-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--space-2) var(--space-3)}
+.home-head h1{font-size:20px;letter-spacing:.04em}
+.home-search-label{font-size:12px;color:var(--muted)}
+.home-head input{flex:1 1 14rem;min-width:0}
+.home-ops-link{font-family:var(--font-mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+.home-group{margin-bottom:var(--space-4)}
+.home-group:last-child{margin-bottom:0}
+.home-group-head{display:flex;align-items:baseline;gap:var(--space-2);padding:var(--space-1) 0 var(--space-2);
+  border-bottom:1px solid var(--border-strong)}
+.home-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:var(--space-2);margin-top:var(--space-2)}
+.home-link{display:block;padding:var(--space-2) var(--space-3);background:var(--surface-2);border:1px solid var(--border);
+  color:var(--accent-2);text-decoration:none;font-size:13px;overflow-wrap:anywhere}
+.home-link:hover,.home-link:focus-visible{color:var(--fg);border-color:var(--accent)}
+.home-favorite .home-link{border-color:var(--border-strong);border-left:2px solid var(--accent);color:var(--fg)}
+.home-favorite .home-link:hover,.home-favorite .home-link:focus-visible{border-color:var(--accent);color:var(--accent-2)}
+.home-group-head h3{font-size:11px}
+.home-widgets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-4)}
+.home-weather{font-family:var(--font-mono);font-size:13px}
+.home-attribution{font-size:11px;color:var(--faint);margin:0}
+.home-headlines{list-style:none;margin:0;padding:0}
+.home-headlines li{padding:var(--space-1) 0;border-bottom:1px solid var(--border);font-size:13px;overflow-wrap:anywhere}
+.home-headlines li:last-child{border-bottom:none}
+.home-headlines:empty{display:none}
+.home-ops-link,.home-attribution a{color:var(--accent-2)}
+@media (max-width:720px){
+  .home-widgets{grid-template-columns:minmax(0,1fr)}
+}
