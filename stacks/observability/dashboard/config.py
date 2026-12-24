@@ -42,12 +42,15 @@ class Settings:
     port: int = 8080
     timezone: str = "Europe/Paris"
     navidrome_url: str = "http://navidrome:4533"
+    freshrss_feed_url: str = field(default="", repr=False)
     integrations: tuple[Integration, ...] = field(default_factory=tuple)
 
     @property
     def secrets(self) -> list[str]:
         """Configured API keys, longest first, for log redaction."""
         keys = {i.key for i in self.integrations if i.key}
+        if self.freshrss_feed_url:
+            keys.add(self.freshrss_feed_url)
         return sorted(keys, key=len, reverse=True)
 
     def integration(self, name: str) -> Integration:
@@ -74,6 +77,7 @@ class Settings:
             port=int(get("PORT", "8080") or 8080),
             timezone=get("TZ", "Europe/Paris"),
             navidrome_url=get("NAVIDROME_URL", "http://navidrome:4533"),
+            freshrss_feed_url=get("DASHBOARD_FRESHRSS_FEED_URL"),
             integrations=(
                 Integration(
                     "jellyfin",
