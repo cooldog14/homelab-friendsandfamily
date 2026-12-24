@@ -302,65 +302,105 @@ def add_settings(arr, tracked):
     tie = len(profiles) > 1 and profiles.most_common(2)[1][1] == top[0][1]
     if len(roots) != 1 or not top or tie:
         return None
-    availability = Counter(row.get('minimumAvailability') for row in tracked
-                           if isinstance(row.get('minimumAvailability'), str)
-                           and row.get('minimumAvailability')).most_common(1)
-    return roots[0]['path'], top[0][0], availability[0][0] if availability else 'released'
+    settings = {'root': roots[0]['path'], 'profile': top[0][0]}
+    if arr.kind == 'movie':
+        availability = Counter(row.get('minimumAvailability') for row in tracked
+                               if isinstance(row.get('minimumAvailability'), str)
+                               and row.get('minimumAvailability')).most_common(1)
+        settings['minimumAvailability'] = availability[0][0] if availability else 'released'
+        return settings
+    types = Counter(row.get('seriesType') for row in tracked
+                    if isinstance(row.get('seriesType'), str) and row.get('seriesType')).most_common(1)
+    settings['seriesType'] = types[0][0] if types else 'standard'
+    seasons = Counter(row.get('seasonFolder') for row in tracked
+                      if isinstance(row.get('seasonFolder'), bool)).most_common(1)
+    settings['seasonFolder'] = seasons[0][0] if seasons else True
+    languages = Counter(row.get('languageProfileId') for row in tracked
+                        if positive(row.get('languageProfileId'))).most_common(1)
+    settings['languageProfile'] = languages[0][0] if languages else 1
+    return settings
 
 
 def add_missing(arr, root, entries, tracked, counts, dry):
     settings = add_settings(arr, tracked)
     if settings is None:
         return set()
-    tracked_ids = {row.get('tmdbId') for row in tracked if positive(row.get('tmdbId'))}
+    movie = arr.kind == 'movie'
+    id_key = 'tmdbId' if movie else 'tvdbId'
+    lookup = 'movie/lookup' if movie else 'series/lookup'
+    label = 'movie' if movie else 'series'
+    tracked_ids = {row.get(id_key) for row in tracked if positive(row.get(id_key))}
     added = set()
     previewed = set()
     for path, media in entries:
-        if media.year is None:
+        if movie and media.year is None:
             continue
         relative = path.relative_to(root)
-        if any(item.get('year') == media.year and close_item(media.title, item) for item in tracked):
+        if any((not movie or item.get('year') == media.year) and close_item(media.title, item)
+               for item in tracked):
             continue
+        term = f'{media.title} {media.year}' if movie else media.title
         try:
-            rows = records(arr.request('movie/lookup', {'term': f'{media.title} {media.year}'}))
+            rows = records(arr.request(lookup, {'term': term}))
         except ArrError as exc:
-            report(counts, 'error', relative, f'movie lookup: {exc}')
+            report(counts, 'error', relative, f'{label} lookup: {exc}')
             continue
         candidates = {}
         for row in rows:
-            if (row.get('year') == media.year and positive(row.get('tmdbId'))
-                    and row.get('id') in (None, 0) and exact_item(media.title, row)):
-                candidates[row['tmdbId']] = row
+            if (positive(row.get(id_key)) and row.get('id') in (None, 0)
+                    and exact_item(media.title, row)
+                    and (not movie or row.get('year') == media.year)):
+                candidates[row[id_key]] = row
         if len(candidates) > 1:
-            report(counts, 'review', relative, 'ambiguous TMDB movie match')
+            report(counts, 'review', relative, f'ambiguous {"TMDB movie" if movie else "TVDB series"} match')
             continue
         if not candidates:
             continue
-        tmdb, row = next(iter(candidates.items()))
-        if tmdb in tracked_ids or tmdb in added:
+        candidate_id, row = next(iter(candidates.items()))
+        if candidate_id in tracked_ids:
+            continue
+        if candidate_id in added:
+            if dry:
+                previewed.add(path)
+                report(counts, 'preview', relative, f'would add {arr.app} {label} {candidate_id}')
             continue
         if dry:
-            added.add(tmdb)
+            added.add(candidate_id)
             previewed.add(path)
-            report(counts, 'preview', relative, f'would add radarr movie {tmdb}')
+            report(counts, 'preview', relative, f'would add {arr.app} {label} {candidate_id}')
             continue
-        folder, profile, availability = settings
-        payload = {
-            'title': row.get('title'), 'tmdbId': tmdb, 'year': row.get('year'),
-            'qualityProfileId': profile, 'rootFolderPath': folder,
-            'monitored': False, 'minimumAvailability': availability,
-            'addOptions': {'searchForMovie': False},
-        }
+        if movie:
+            payload = {
+                'title': row.get('title'), 'tmdbId': candidate_id, 'year': row.get('year'),
+                'qualityProfileId': settings['profile'], 'rootFolderPath': settings['root'],
+                'monitored': False, 'minimumAvailability': settings['minimumAvailability'],
+                'addOptions': {'searchForMovie': False},
+            }
+        else:
+            payload = {
+                'title': row.get('title'), 'tvdbId': candidate_id, 'year': row.get('year'),
+                'qualityProfileId': settings['profile'], 'languageProfileId': settings['languageProfile'],
+                'rootFolderPath': settings['root'], 'monitored': False,
+                'seasonFolder': settings['seasonFolder'], 'seriesType': settings['seriesType'],
+                'addOptions': {'monitor': 'none', 'searchForMissingEpisodes': False,
+                               'searchForCutoffUnmetEpisodes': False},
+            }
         try:
-            movie = arr.request('movie', data=payload)
+            item = arr.request(arr.kind, data=payload)
         except ArrError as exc:
-            report(counts, 'error', relative, f'radarr add: {exc}')
+            report(counts, 'error', relative, f'{arr.app} add: {exc}')
             continue
-        if not isinstance(movie, dict) or not positive(movie.get('id')) or movie.get('tmdbId') != tmdb:
-            report(counts, 'error', relative, 'radarr add response did not verify')
+        if not isinstance(item, dict) or not positive(item.get('id')) or item.get(id_key) != candidate_id:
+            report(counts, 'error', relative, f'{arr.app} add response did not verify')
             continue
-        added.add(tmdb)
-        report(counts, 'added', relative, f'radarr movie {tmdb} (unmonitored, no search)')
+        added.add(candidate_id)
+        report(counts, 'added', relative, f'{arr.app} {label} {candidate_id} (unmonitored, no search)')
+        if not movie:
+            deadline = time.monotonic() + 60
+            while time.monotonic() < deadline:
+                if any(coordinates(ep, media) for ep in records(arr.request('episode', {'seriesId': item['id']}))):
+                    break
+                time.sleep(2)
     return previewed
 
 
@@ -444,9 +484,9 @@ def run(root, dry, connect=Arr, add_missing_flag=False):
         try:
             arr = connect(app)
             skip = set()
-            if add_missing_flag and kind == 'movie':
+            if add_missing_flag:
                 try:
-                    tracked = records(arr.request('movie'))
+                    tracked = records(arr.request(arr.kind))
                     skip = add_missing(arr, root, relevant, tracked, counts, dry)
                 except ArrError as exc:
                     report(counts, 'error', file, f'{app}: add-missing: {exc}')
@@ -509,6 +549,7 @@ def check_import(root, episode):
 
     class Fake:
         def __init__(self, app):
+            self.app = app
             _, self.kind, self.library = APPS[app]
             self.posts = 0
             self.adds = 0
@@ -518,13 +559,19 @@ def check_import(root, episode):
 
         def request(self, route, query=None, data=None):
             movie_app = self.kind == 'movie'
+            adding_movie = movie_app and self.mode in ('add', 'add-ambiguous', 'add-year')
+            adding_series = not movie_app and self.mode in ('add-series', 'add-series-ambiguous')
+            series_id = self.added['id'] if (adding_series and self.added) else 1
             title = {'id': 1, 'title': 'abcdf' if movie_app else 'Tim and Eric',
                      'year': 2020, 'path': self.library + '/Title'}
-            ep = {'id': 2, 'seriesId': 1, 'seasonNumber': 1, 'episodeNumber': 1}
+            ep = {'id': 2, 'seriesId': series_id, 'seasonNumber': 1, 'episodeNumber': 1}
             existing = {'id': 6, 'title': 'Existing Movie', 'year': 1999,
                         'path': self.library + '/Existing Movie (1999)',
                         'qualityProfileId': 7, 'minimumAvailability': 'released', 'tmdbId': 99}
-            adding = self.mode in ('add', 'add-ambiguous', 'add-year')
+            existing_series = {'id': 6, 'title': 'Existing Show', 'year': 1999,
+                               'path': self.library + '/Existing Show', 'qualityProfileId': 4,
+                               'languageProfileId': 1, 'seasonFolder': True, 'seriesType': 'standard',
+                               'tvdbId': 99}
             if route == 'rootfolder':
                 return [{'id': 1, 'path': self.library, 'accessible': True}]
             if route == 'movie/lookup':
@@ -537,31 +584,58 @@ def check_import(root, episode):
                 if self.mode == 'add-year':
                     return [{'title': 'abcde', 'year': 2021, 'tmdbId': 10, 'id': None}]
                 return []
+            if route == 'series/lookup':
+                if self.mode == 'add-series':
+                    return [{'title': 'Tim and Eric', 'year': 2007, 'tvdbId': 20, 'id': None}]
+                if self.mode == 'add-series-ambiguous':
+                    return [{'title': 'Tim and Eric', 'year': 2007, 'tvdbId': 20, 'id': None},
+                            {'title': 'Tim and Eric', 'year': 2010, 'tvdbId': 21, 'id': None}]
+                return []
+            if route == 'episode':
+                assert query['seriesId'] == series_id
+                return [ep] if adding_series and self.added else []
             if route == self.kind:
                 if data is not None:
-                    assert movie_app and data['tmdbId'] == 10 and data['year'] == 2020
-                    assert data['monitored'] is False and data['addOptions'] == {'searchForMovie': False}
-                    assert data['qualityProfileId'] == 7 and data['rootFolderPath'] == self.library
-                    assert data['minimumAvailability'] == 'released'
                     self.adds += 1
-                    self.added = {'id': 7, 'title': 'abcde Extended Title', 'originalTitle': 'abcde Extended Title',
-                                  'alternateTitles': [{'title': 'abcde'}], 'year': 2020,
-                                  'path': self.library + '/abcde Extended Title (2020)', 'tmdbId': 10,
-                                  'qualityProfileId': 7, 'minimumAvailability': 'released'}
+                    if movie_app:
+                        assert data['tmdbId'] == 10 and data['year'] == 2020
+                        assert data['monitored'] is False and data['addOptions'] == {'searchForMovie': False}
+                        assert data['qualityProfileId'] == 7 and data['rootFolderPath'] == self.library
+                        assert data['minimumAvailability'] == 'released'
+                        self.added = {'id': 7, 'title': 'abcde Extended Title',
+                                      'originalTitle': 'abcde Extended Title',
+                                      'alternateTitles': [{'title': 'abcde'}], 'year': 2020,
+                                      'path': self.library + '/abcde Extended Title (2020)', 'tmdbId': 10,
+                                      'qualityProfileId': 7, 'minimumAvailability': 'released'}
+                    else:
+                        assert data['tvdbId'] == 20 and data['year'] == 2007
+                        assert data['monitored'] is False and data['seasonFolder'] is True
+                        assert data['seriesType'] == 'standard' and data['languageProfileId'] == 1
+                        assert data['qualityProfileId'] == 4 and data['rootFolderPath'] == self.library
+                        assert data['addOptions'] == {'monitor': 'none', 'searchForMissingEpisodes': False,
+                                                      'searchForCutoffUnmetEpisodes': False}
+                        self.added = {'id': 7, 'title': 'Tim and Eric', 'year': 2007,
+                                      'path': self.library + '/Tim and Eric', 'tvdbId': 20,
+                                      'qualityProfileId': 4, 'languageProfileId': 1,
+                                      'seasonFolder': True, 'seriesType': 'standard'}
                     return self.added
                 if self.mode == 'unknown':
                     return []
-                if adding:
+                if adding_movie:
                     return [existing] + ([self.added] if self.added else [])
+                if adding_series:
+                    return [existing_series] + ([self.added] if self.added else [])
                 return [dict(title, year=2021 if self.mode == 'year' else 2020,
                              title='abcfg' if self.mode == 'below' else title['title'])]
             if route == 'manualimport':
-                target = self.added if (movie_app and adding and self.added) else title
+                target = self.added if ((adding_movie or adding_series) and self.added) else title
                 rejections = []
                 if self.mode == 'rejected':
                     rejections = [{'reason': 'Unknown Series'}]
-                elif movie_app and adding and not self.added:
+                elif adding_movie and not self.added:
                     rejections = [{'reason': 'Unknown Movie'}]
+                elif adding_series and not self.added:
+                    rejections = [{'reason': 'Unknown Series'}]
                 row = {self.kind: target, 'episodes': [dict(ep, episodeNumber=2)] if self.mode == 'episode' else [ep],
                        'rejections': rejections,
                        'quality': {'quality': {'id': 1}}, 'languages': [{'id': 1}], 'folderName': 'Title',
@@ -570,7 +644,7 @@ def check_import(root, episode):
                 rows = [dict(row, path=str(ARR_STAGING / p.relative_to(root)))
                         for p in self.path.parent.glob('*.mkv' if movie_app else '*.MKV')]
                 return rows * (2 if self.mode == 'ambiguous' else 1)
-            target = self.added if (movie_app and adding and self.added) else title
+            target = self.added if ((adding_movie or adding_series) and self.added) else title
             target_id = target['id'] if movie_app else 2
             if route in (f'movie/{target_id}', 'episode/2'):
                 return dict(target if movie_app else ep, hasFile=installed.exists() or self.mode == 'existing',
@@ -581,7 +655,7 @@ def check_import(root, episode):
                 assert data['importMode'] == 'move' and data['name'] == 'ManualImport'
                 assert entry['path'] == str(ARR_STAGING / self.path.relative_to(root))
                 assert (entry['movieId'] == target_id if movie_app
-                        else entry['seriesId'] == 1 and entry['episodeIds'] == [2])
+                        else entry['seriesId'] == series_id and entry['episodeIds'] == [2])
                 assert 'downloadId' not in entry
                 if self.mode != 'failed':
                     self.path.rename(installed)
@@ -635,6 +709,22 @@ def check_import(root, episode):
     assert 'would add radarr movie 10' in output.getvalue() and 'Unknown Movie' not in output.getvalue()
     assert not run(root, False, connect, True) and radarr.adds == 1 and radarr.posts == 1
     assert not fresh.exists() and installed.read_bytes() == b'fresh'
+    installed.unlink()
+
+    tv_episode = root / 'TV/Tim and Eric/Season 01' / f'Tim and Eric - S01E01 - {"9" * 32}.MKV'
+    tv_episode.write_bytes(b'tv')
+    sonarr.path = tv_episode
+    sonarr.posts = sonarr.adds = 0
+    sonarr.mode, sonarr.added = 'add-series-ambiguous', None
+    assert not run(root, False, connect, True) and sonarr.adds == sonarr.posts == 0 and tv_episode.exists()
+    sonarr.mode, sonarr.added = 'add-series', None
+    output = StringIO()
+    with redirect_stdout(output):
+        assert not run(root, True, connect, True)
+    assert sonarr.adds == sonarr.posts == 0 and tv_episode.exists()
+    assert 'would add sonarr series 20' in output.getvalue() and 'Unknown Series' not in output.getvalue()
+    assert not run(root, False, connect, True) and sonarr.adds == 1 and sonarr.posts == 1
+    assert not tv_episode.exists() and installed.read_bytes() == b'tv'
 
 
 def main():
