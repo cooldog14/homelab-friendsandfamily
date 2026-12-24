@@ -4,7 +4,8 @@
 # the unit (=> notify@). No Uptime Kuma container by design.
 set -euo pipefail
 
-PUBLIC_CADDY_SITES_DIR=${PUBLIC_CADDY_SITES_DIR:-/usr/local/share/homelab-public-sites}
+PUBLIC_CADDY_SITES_DIR=${PUBLIC_CADDY_SITES_DIR:-vps/sites}
+PUBLIC_TARGETS=${PUBLIC_TARGETS:-/opt/stacks/observability/prometheus/public.json}
 FAIL=0
 
 list_public_hosts() {
@@ -38,15 +39,22 @@ if [[ ${1:-} == "--config-lint" ]]; then
   exit 0
 fi
 
-hosts=$(list_public_hosts)
-if [[ -z $hosts ]]; then
-  echo "FAIL no public hosts found in $PUBLIC_CADDY_SITES_DIR" >&2
-  exit 1
+if [[ ${1:-} == "--targets" ]]; then
+  list_public_hosts | python3 -c '
+import json, sys
+hosts = sys.stdin.read().split()
+if "health.malice.biz" not in hosts or len(hosts) < 2:
+    sys.exit("Missing health or application routes")
+print(json.dumps([{"targets": ["https://" + h + ("/live" if h == "health.malice.biz" else "") for h in hosts]}]))
+'
+  exit 0
 fi
 
+urls=$(python3 -c 'import json, sys; print("\n".join(json.load(sys.stdin)[0]["targets"]))' < "$PUBLIC_TARGETS")
+[[ -n $urls ]] || { echo "FAIL empty public inventory" >&2; exit 1; }
+
 check_http() {
-  local host=$1 code url
-  url="https://$host"
+  local url=$1 code
   code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$url" 2>/dev/null || true)
   case "$code" in
     2*|3*|401) echo "ok $code $url" ;;
@@ -64,12 +72,10 @@ check_tcp() {
   fi
 }
 
-first_host=
-while IFS= read -r host; do
-  [[ -n $host ]] || continue
-  [[ -n $first_host ]] || first_host=$host
-  check_http "$host"
-done <<< "$hosts"
+while IFS= read -r url; do
+  check_http "$url"
+done <<< "$urls"
+IFS=/ read -r _ _ first_host _ <<< "$urls"
 
 # UDP forwards exist too, but there is no cheap connect-only UDP smoke.
 for port in 64738 52000 3478 25565; do

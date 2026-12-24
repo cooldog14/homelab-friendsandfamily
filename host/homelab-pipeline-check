@@ -20,7 +20,8 @@ curl -fsS --max-time 5 https://gotify.h.malice.biz/health >/dev/null 2>&1 && g=1
 
 mkdir -p "$TEXTFILE_DIR"
 tmp="$OUT.$$"
-trap 'rm -f "$tmp"' EXIT
+snapshot="$TEXTFILE_DIR/homelab-public-health.json"
+trap 'rm -f "$tmp" "$snapshot.$$"' EXIT
 {
   echo '# HELP homelab_alert_path_healthy Local alert pipeline component health (1=ok, 0=down)'
   echo '# TYPE homelab_alert_path_healthy gauge'
@@ -30,6 +31,17 @@ trap 'rm -f "$tmp"' EXIT
   printf 'homelab_alert_path_healthy{component="gotify"} %s\n' "$g"
 } > "$tmp"
 mv "$tmp" "$OUT"
+
+# Export only recent probe results and a backup alarm bit. The public API
+# stays off the Prometheus network and cannot issue queries.
+query='(probe_success{job="blackbox-http"} and (timestamp(probe_success{job="blackbox-http"}) > time() - 120))
+       or count(ALERTS{alertstate="firing",alertname=~"Backup.*"})'
+if curl -fsS --max-time 5 -G --data-urlencode "query=$query" \
+    http://127.0.0.1:9091/api/v1/query > "$snapshot.$$"; then
+  mv "$snapshot.$$" "$snapshot"
+else
+  rm -f "$snapshot"
+fi
 
 if [ "$p" = 1 ] && [ "$a" = 1 ] && [ "$b" = 1 ] && [ "$g" = 1 ]; then
   printf 'ok\n' > "$STATE"

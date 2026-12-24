@@ -1,3 +1,6 @@
+import json
+import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -15,6 +18,19 @@ class ReleaseTests(unittest.TestCase):
             setattr(apps, name, self.root / value)
         apps.STATE.mkdir()
 
+    def test_public_inventory_tracks_route_changes_without_probing_the_aggregate(self):
+        def generate():
+            return subprocess.run(['bash', 'host/public-check.sh', '--targets'],
+                                  env={**os.environ, 'PUBLIC_CADDY_SITES_DIR': str(self.root)},
+                                  capture_output=True, text=True)
+        site = self.root / 'routes.caddy'
+        site.write_text('health.malice.biz {\n}\nold.malice.biz {\n}\n')
+        self.assertIn('https://old.malice.biz', json.loads(generate().stdout)[0]['targets'])
+        site.write_text('health.malice.biz {\n}\nnew.malice.biz {\n}\n')
+        self.assertEqual(json.loads(generate().stdout), [{'targets': [
+            'https://health.malice.biz/live', 'https://new.malice.biz']}])
+        site.unlink()
+        self.assertNotEqual(generate().returncode, 0)
     def test_revision_is_readable_as_separate_dashboard_fields(self):
         sha = 'a' * 40
         apps.record_revision(sha)

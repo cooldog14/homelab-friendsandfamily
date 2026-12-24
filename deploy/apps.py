@@ -273,7 +273,10 @@ def verify():
     status = run('curl', '-sS', '--max-time', '8', '--retry', '5', '--retry-connrefused',
                  '-o', '/dev/null', '-w', '%{http_code}', 'http://10.44.0.2:4567/api/v1/settings/about')
     require(status == '401', 'Suwayomi did not reject anonymous access')
-    run('/usr/local/bin/homelab-public-check', label='public route probes')
+    if (LIVE / 'observability/prometheus/public.json').is_file():
+        run('bash', 'host/public-check.sh', label='public route probes')
+    else:
+        run('/usr/local/bin/homelab-public-check', label='pre-inventory rollback probes')
     print('Verified Compose convergence, container health, monitoring and public routes.')
 
 
@@ -328,6 +331,9 @@ def publish(sha):
 
 def main(action, sha, approval=None):
     preflight()
+    if action != 'rollback':
+        targets = run('bash', 'host/public-check.sh', '--targets')
+        install(SOURCE / 'observability/prometheus/public.json', (targets + '\n').encode())
     if action == 'plan':
         changes, plans, _, _, runtime = preview(SOURCE)
         if PENDING.exists():

@@ -6,7 +6,7 @@ import shlex
 import subprocess as sp
 import sys
 
-PAYLOAD = {'apps': ('deploy/apps.py', 'stacks'),
+PAYLOAD = {'apps': ('deploy/apps.py', 'stacks', 'host/public-check.sh', 'vps/sites'),
            'host': ('deploy/host.sh', 'host', 'vps/sites', 'stacks/observability/dashboard/parsers.py', 'host/homelab-dashboard.conf'),
            'vps': ('deploy/vps.sh', 'vps/Caddyfile', 'vps/sites',
                    'vps/nftables.conf', 'vps/nftables-firewall.conf')}
