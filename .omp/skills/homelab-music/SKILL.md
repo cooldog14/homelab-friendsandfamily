@@ -23,7 +23,9 @@ slskd and Codetta are private. The user upload inbox is `/mnt/data/media/music/i
 
 ## JellyFiesta
 
-The private source remote is `chill-01:/opt/jellyfiesta/repo.git`; deploy branch
+The public fork is `github.com/cooldog14/jellyfiesta` (fork of
+`DrGitStone/JellyMusicDiscovery`, branch `jellyfiesta-v2`). The private deploy
+source is `chill-01:/opt/jellyfiesta/repo.git`; deploy branch
 `jellyfiesta-v2` at `/opt/jellyfiesta/source` (Compose project `jellyfiesta`) using
 `compose.v2.yaml` plus the [host overlay](../../../stacks/media/config/jellyfiesta/compose.override.yaml).
 The root-owned `/opt/jellyfiesta/.env` supplies the dedicated `JellyFiesta` Jellyfin API key,
