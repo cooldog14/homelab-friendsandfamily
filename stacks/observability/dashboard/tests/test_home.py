@@ -133,23 +133,27 @@ class HomeTests(unittest.TestCase):
 
     def test_service_groups_from_real_config(self):
         groups = home.service_groups(load_config())
-        self.assertEqual(groups[0]["label"], "Favorites")
-        favorites = groups[0]["links"]
         self.assertEqual(
-            [link["label"] for link in favorites],
-            ["Jellyfin", "Immich", "Files", "Requests", "Navidrome", "Paperless"],
+            [group["label"] for group in groups],
+            [
+                "Media",
+                "Photos",
+                "Documents",
+                "Files & Apps",
+                "Communications",
+                "Observability",
+            ],
         )
-        by_label = {link["label"]: link["url"] for link in favorites}
+        all_links = [link for group in groups for link in group["links"]]
+        by_label = {link["label"]: link["url"] for link in all_links}
         self.assertEqual(by_label["Jellyfin"], "https://jellyfin.h.malice.biz")
         self.assertEqual(by_label["Requests"], "https://requests.malice.biz")
         self.assertEqual(by_label["Files"], "https://files.h.malice.biz")
-
-        all_links = [link for group in groups for link in group["links"]]
         urls = [link["url"] for link in all_links]
         self.assertEqual(len(urls), len(set(urls)))
         labels = [link["label"] for link in all_links]
-        for favorite in ("Jellyfin", "Immich", "Files", "Requests", "Navidrome", "Paperless"):
-            self.assertEqual(labels.count(favorite), 1, favorite)
+        for service in ("Jellyfin", "Immich", "Files", "Requests", "Navidrome", "Paperless"):
+            self.assertEqual(labels.count(service), 1, service)
         self.assertFalse(any("home.h.malice.biz" in url for url in urls))
         self.assertFalse(any("192.168.1.200" in url for url in urls))
         for absent in ("Home", "Prometheus", "cAdvisor", "Mumble", "Minecraft"):
@@ -157,20 +161,29 @@ class HomeTests(unittest.TestCase):
         for group in groups:
             self.assertTrue(group["links"], group["label"])
         self.assertEqual(
-            [group["label"] for group in groups],
+            [link["label"] for link in groups[0]["links"]],
             [
-                "Favorites",
-                "Media",
-                "Documents",
-                "Files & Apps",
-                "Communications",
-                "Observability",
+                "Bazarr",
+                "Codetta",
+                "Jellyfin",
+                "Navidrome",
+                "Prowlarr",
+                "qBittorrent",
+                "Radarr",
+                "Requests",
+                "slskd",
+                "Sonarr",
+                "Suwayomi",
             ],
         )
-        media = groups[1]["links"]
+        self.assertEqual([link["label"] for link in groups[1]["links"]], ["Immich"])
         self.assertEqual(
-            [link["label"] for link in media],
-            ["Bazarr", "Codetta", "Prowlarr", "qBittorrent", "Radarr", "slskd", "Sonarr", "Suwayomi"],
+            [link["label"] for link in groups[2]["links"]],
+            ["Kavita", "Paperless", "Stirling PDF"],
+        )
+        self.assertEqual(
+            [link["label"] for link in groups[3]["links"]],
+            ["Family files", "Files", "Upload drop"],
         )
 
     def test_home_endpoints_do_not_need_monitoring_snapshot(self):
@@ -380,7 +393,7 @@ class HomeTests(unittest.TestCase):
         now[0] = 0.0
         self.assertEqual(self.get_json(failing, "/api/home/weather"), {"weather": None})
         self.assertEqual(self.get_json(failing, "/api/home/headlines"), {"headlines": None})
-        self.assertEqual(self.get_json(failing, "/api/home/services")["groups"][0]["label"], "Favorites")
+        self.assertEqual(self.get_json(failing, "/api/home/services")["groups"][0]["label"], "Media")
         self.assertEqual(failures, {"weather": 1, "feed": 1})
 
         now[0] = 59.9

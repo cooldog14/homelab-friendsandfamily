@@ -32,14 +32,6 @@ FAILURE_TTL = 60.0
 _DTD_OR_ENTITY = re.compile(r"<!\s*(?:DOCTYPE|ENTITY)\b", re.IGNORECASE)
 
 DASHBOARD_ID = "observability/dashboard"
-FAVORITES = (
-    "media/jellyfin",
-    "photos/immich-server",
-    "apps/filebrowser",
-    "media/jellyseerr",
-    "media/navidrome",
-    "docs/paperless",
-)
 
 
 def _link(config: DashboardConfig, service_id: str) -> dict | None:
@@ -55,16 +47,10 @@ def _link(config: DashboardConfig, service_id: str) -> dict | None:
 
 
 def service_groups(config: DashboardConfig) -> list[dict]:
-    """Browser shortcuts ordered favorites first, then configured categories."""
-    favorites = [
-        link for service_id in FAVORITES if (link := _link(config, service_id)) is not None
-    ]
-
+    """Browser shortcuts grouped by configured category."""
     order = config.category_order()
     buckets: dict[str, dict] = {}
     for service_id in config.services:
-        if service_id in FAVORITES:
-            continue
         link = _link(config, service_id)
         if link is None:
             continue
@@ -87,8 +73,6 @@ def service_groups(config: DashboardConfig) -> list[dict]:
         bucket["items"].append((link["label"].casefold(), service_id, link))
 
     groups: list[dict] = []
-    if favorites:
-        groups.append({"label": "Favorites", "links": favorites})
     for bucket in sorted(buckets.values(), key=lambda item: item["sort"]):
         links = [
             item[2] for item in sorted(bucket["items"], key=lambda item: (item[0], item[1]))
