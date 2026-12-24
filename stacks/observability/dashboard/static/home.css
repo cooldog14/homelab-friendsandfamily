@@ -13,8 +13,6 @@
 .home-link{display:block;padding:var(--space-2) var(--space-3);background:var(--surface-2);border:1px solid var(--border);
   color:var(--accent-2);text-decoration:none;font-size:13px;overflow-wrap:anywhere}
 .home-link:hover,.home-link:focus-visible{color:var(--fg);border-color:var(--accent)}
-.home-favorite .home-link{border-color:var(--border-strong);border-left:2px solid var(--accent);color:var(--fg)}
-.home-favorite .home-link:hover,.home-favorite .home-link:focus-visible{border-color:var(--accent);color:var(--accent-2)}
 .home-group-head h3{font-size:11px}
 .home-widgets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-4)}
 .home-weather{font-family:var(--font-mono);font-size:13px}

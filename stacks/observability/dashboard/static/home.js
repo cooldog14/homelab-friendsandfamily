@@ -64,7 +64,7 @@
       );
       if (!links.length) continue;
       const section = document.createElement('div');
-      section.className = 'home-group' + (group.label === 'Favorites' ? ' home-favorite' : '');
+      section.className = 'home-group';
       const head = document.createElement('div');
       head.className = 'home-group-head';
       const title = document.createElement('h3');
