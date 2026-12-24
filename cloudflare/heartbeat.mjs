@@ -2,7 +2,7 @@ const endpoint = 'https://health.malice.biz/monitoring';
 
 export default {
   async scheduled(_event, env) {
-    const ping = new URL(env.HEALTHCHECKS_URL);
+    const ping = new URL(env.HEARTBEAT_URL);
     if (ping.origin !== 'https://hc-ping.com' || ping.pathname === '/') {
       throw new Error('Invalid Healthchecks ping configuration');
     }
