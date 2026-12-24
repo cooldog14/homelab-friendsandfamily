@@ -41,6 +41,10 @@ tracks directly as FLAC using Deezer's `BF_CBC_STRIPE` Blowfish decryption,
 and falls back to temporary YouTube only when no provider matches. Album acquisition
 writes `{artist}/{album}/{track} - {title}.flac` under
 `/mnt/data/media/music/inbox/jellyfiesta`, skips cached or owned tracks, and tags files.
+Playing any JellyFiesta track with an album id schedules one background backfill of the
+album's missing tracks, including cached inbox tracks; playback resolves immediately.
+`JELLYFIESTA_ALBUM_DELAY` seconds (default 2) are waited before the job and between
+missing tracks. Local Jellyfin files never trigger downloads.
 The retired Octo-Fiesta downloads remain under `/mnt/data/media/music/inbox/octo-fiesta`
 as library content; JellyFiesta uses its own inbox directory.
 Check `/health` for `provider: filesystem+deezer` and `local_library_configured: true`;
