@@ -1135,6 +1135,13 @@ upload and complete backup; Cloudflare remained read-only due sign-in gate.
   unauthenticated API 401. Compose now refuses Docker-created directories.
   Key-only SSH enforced and verified on LAN/Tailscale; known_hosts corrected
   only after guest-agent key fingerprint verification.
+- **WAN heartbeat (Dec 24):** the Worker still probed retired `player` and
+  `fiesta` routes. It now checks only `https://health.malice.biz/monitoring`.
+  For a DOWN notification, compare `/live` with `/monitoring`, then check
+  `homelab-pipeline-check.timer` and the public Blackbox inventory on chill.
+  In the Worker tail, `healthy: true` and `delivery: 200` confirm a success
+  ping; `delivery: 200` alone can also mean Healthchecks accepted `/fail`.
+  Never paste ping URLs. See the [monitoring guide](.omp/skills/homelab-ops/SKILL.md#before-changing).
 - **Notifications:** Healthchecks.io `homelab-f&f` had a one-day period and
   one-hour grace, so missing Worker pings would alert only after 25 hours.
   Changed (owner-approved) to **5-minute period + 10-minute grace**, verified

@@ -4,13 +4,6 @@
 
 - **Power:** repair or replace the failed UPS. Test battery runtime and
   unattended graceful shutdown during an approved window.
-- **Cloudflare:** replace the stale endpoint list with `cloudflare/heartbeat.mjs`
-  on the existing Worker. Follow the [monitoring rollout](.omp/skills/homelab-ops/SKILL.md#before-changing)
-  and verify the five-minute trigger, secret binding and delivery.
-  Healthchecks.io proved a GET every five minutes for homelab-f&f,
-  DOWN at 17:20 UTC and UP at 17:45 during the outage. Email notification is
-  enabled. Set to 5-minute period + 10-minute grace, so missing pings now alert
-  in 15 minutes instead of 25 hours. Do not paste secret ping URLs.
 - Gotify stored the marked audit message; owner confirmed it in the inbox.
   Device push delivery remains unverified. Four Gotify clients are configured.
 - Verify the next weekly-vault run and retained generations. Dec 20 generation
