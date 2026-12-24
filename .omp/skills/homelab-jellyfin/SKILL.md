@@ -97,8 +97,9 @@ music streams and 700 MB Gelato staging saturated the UHD 630 `vcs0` engine
 (99.6%) with 2.18 GiB container peak, no OOM, 8.1 s cold video startup, 0
 playback failures, and 53 Mbps steady LAN TX. Four FHD hardware transcodes is
 the measured ceiling; estimate at most 1–2 concurrent 4K hardware transcodes and
-prefer 4K direct play. Do not add vCPU/RAM instead of GPU capacity. Full numbers
-are in the [RUNBOOK benchmark entry](../../../RUNBOOK.md#maintenance-2026-12-24-jellyfin-capacity-benchmark-and-vm-resize).
+prefer 4K direct play. Do not add vCPU/RAM instead of GPU capacity. Sample GPU
+engine use on chill-01 with `sudo timeout 5 intel_gpu_top -J -s 1000` (installed by bootstrap).
+Full numbers are in the [RUNBOOK benchmark entry](../../../RUNBOOK.md#maintenance-2026-12-24-jellyfin-capacity-benchmark-and-vm-resize).
 
 ## Verify
 
