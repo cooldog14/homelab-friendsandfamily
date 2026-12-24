@@ -31,6 +31,7 @@ class ReleaseTests(unittest.TestCase):
             'https://health.malice.biz/live', 'https://new.malice.biz']}])
         site.unlink()
         self.assertNotEqual(generate().returncode, 0)
+
     def test_revision_is_readable_as_separate_dashboard_fields(self):
         sha = 'a' * 40
         apps.record_revision(sha)

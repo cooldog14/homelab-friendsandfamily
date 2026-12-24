@@ -3,7 +3,7 @@ import test from 'node:test';
 import worker from './heartbeat.mjs';
 
 test('only a successful, affirmative monitoring response sends a heartbeat', async t => {
-  const env = {HEALTHCHECKS_URL: 'https://hc-ping.com/test'};
+  const env = {HEARTBEAT_URL: 'https://hc-ping.com/test'};
   for (const [result, path] of [
     [Response.json({ok: true}), '/test'],
     [Response.json({ok: false}), '/test/fail'],
@@ -26,6 +26,6 @@ test('only a successful, affirmative monitoring response sends a heartbeat', asy
       ['https://hc-ping.com' + path, 'error', true],
     ]);
   }
-  t.mock.method(globalThis, 'fetch', async () => { throw new Error(env.HEALTHCHECKS_URL); });
+  t.mock.method(globalThis, 'fetch', async () => { throw new Error(env.HEARTBEAT_URL); });
   await assert.rejects(worker.scheduled(null, env), {message: 'Healthchecks delivery failed'});
 });

@@ -1,5 +1,5 @@
 {
-  // Supply --name for the existing Worker. Keep HEALTHCHECKS_URL in its secrets.
+  "name": "homelab-wan-heartbeat",
   "main": "heartbeat.mjs",
   "compatibility_date": "2026-01-01",
   "workers_dev": false,
