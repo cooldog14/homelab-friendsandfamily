@@ -71,14 +71,21 @@ Gelato stages movies under `Movies/Title (YYYY)/` and episodes under
 `TV/Series/Season NN/`. Missing metadata stays flat for review. The daily
 `homelab-gelato-import.timer` (06:30 Europe/Paris) organizes recognizable
 flat files and moves only files with an accepted Arr proposal, a unique
-tracked title at or above 80% similarity, matching year or episode coordinates,
-and no existing library file. Radarr/Sonarr alone write to the final libraries.
-The importer neither adds titles nor triggers searches.
+tracked title at or above 80% similarity (canonical, original or alternate
+title), matching year or episode coordinates, and no existing library file.
+Radarr/Sonarr alone write to the final libraries and the importer never triggers
+searches.
+With `--add-missing` (enabled in the systemd service), the importer first adds
+an untracked movie when Radarr's TMDB lookup returns exactly one candidate not
+already in the library with the exact staged title (or alias) and year, using the
+library's majority quality profile, `/pool/movies`, `monitored=false` and
+`searchForMovie=false`. It never adds TV series; ambiguous or inexact lookups
+stay in review.
 
-Preview with `sudo /usr/local/bin/homelab-gelato-import --dry-run`; run manually
-with `sudo systemctl start homelab-gelato-import.service`. Review decisions with
-`sudo journalctl -u homelab-gelato-import.service` or inspect staged files in
-Radarr/Sonarr Manual Import.
+Preview with `sudo /usr/local/bin/homelab-gelato-import --dry-run --add-missing`;
+run manually with `sudo systemctl start homelab-gelato-import.service`. Review
+decisions with `sudo journalctl -u homelab-gelato-import.service` or inspect
+staged files in Radarr/Sonarr Manual Import.
 
 ## Capacity and benchmark limits
 
