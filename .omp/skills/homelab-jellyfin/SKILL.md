@@ -77,11 +77,14 @@ title), matching year or episode coordinates, and no existing library file.
 Radarr/Sonarr alone write to the final libraries and the importer never triggers
 searches.
 With `--add-missing` (enabled in the systemd service), the importer first adds
-an untracked movie when Radarr's TMDB lookup returns exactly one candidate not
-already in the library with the exact staged title (or alias) and year, using the
-library's majority quality profile, `/pool/movies`, `monitored=false` and
-`searchForMovie=false`. It never adds TV series; ambiguous or inexact lookups
-stay in review.
+an untracked movie or TV series when the Arr TMDB/TVDB lookup returns exactly one
+candidate not already in the library with an exact staged title (or alias).
+Movies also require a matching year and use the majority quality profile,
+`/pool/movies`, `monitored=false` and `searchForMovie=false`; series match by
+exact unique title because staged episode names carry no year, and use the
+majority quality/language profile, series type and season-folder setting,
+`/pool/tv`, `monitor=none` and no searches. Ambiguous or inexact lookups stay in
+review.
 
 Preview with `sudo /usr/local/bin/homelab-gelato-import --dry-run --add-missing`;
 run manually with `sudo systemctl start homelab-gelato-import.service`. Review
