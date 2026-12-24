@@ -4,10 +4,10 @@
 
 - **Power:** repair or replace the failed UPS. Test battery runtime and
   unattended graceful shutdown during an approved window.
-- **Cloudflare:** Worker configuration still needs review when its dashboard can
-  be signed into; the temporary Chromium session hit an account verification
-  error. Verify the five-minute trigger, timeout, non-200 and `ok:false`
-  handling. Healthchecks.io proved a GET every five minutes for homelab-f&f,
+- **Cloudflare:** replace the stale endpoint list with `cloudflare/heartbeat.mjs`
+  on the existing Worker. Follow the [monitoring rollout](.omp/skills/homelab-ops/SKILL.md#before-changing)
+  and verify the five-minute trigger, secret binding and delivery.
+  Healthchecks.io proved a GET every five minutes for homelab-f&f,
   DOWN at 17:20 UTC and UP at 17:45 during the outage. Email notification is
   enabled. Set to 5-minute period + 10-minute grace, so missing pings now alert
   in 15 minutes instead of 25 hours. Do not paste secret ping URLs.

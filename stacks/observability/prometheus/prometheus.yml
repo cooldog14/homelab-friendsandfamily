@@ -27,27 +27,12 @@ scrape_configs:
     static_configs: [{targets: ["blackbox-exporter:9115"]}]
   - job_name: gotify-bridge
     static_configs: [{targets: ["alertmanager-gotify-bridge:8080"]}]
-  # Public targets come from vps/sites/*.caddy; private targets from the
-  # @host matchers in stacks/edge/Caddyfile; TCP ports from public-check.sh.
-  # Compare with the public check and private Caddy when changing routes.
+  # Generated from vps/sites/*.caddy in the application release.
   - job_name: blackbox-http
     metrics_path: /probe
     params: {module: [http_2xx]}
-    static_configs:
-      - targets:
-          - https://bot.malice.biz
-          - https://files.malice.biz
-          - https://health.malice.biz
-          - https://jellyfin.malice.biz
-          - https://kavita.malice.biz
-          - https://mg.malice.biz
-          - https://neko.malice.biz
-          - https://nvdr.malice.biz
-          - https://paperless.malice.biz
-          - https://photos.malice.biz
-          - https://requests.malice.biz
-          - https://screego.malice.biz
-          - https://upload.malice.biz
+    file_sd_configs:
+      - files: [/etc/prometheus/public.json]
     relabel_configs:
       - source_labels: [__address__]
         target_label: __param_target

@@ -1,58 +1,91 @@
-#!/usr/bin/env python3
-"""Read-only status bit consumed by the external WAN heartbeat Worker.
-
-The Worker probes https://health.malice.biz from the internet. This service
-answers 200 with {"ok": true|false} for any path; the Worker reads that body
-instead of treating the vhost as an ordinary public endpoint. It exposes no
-admin UI and no secrets -- only whether the local alert pipeline is healthy.
-Reuses the dashboard image (python:3.13-slim, stdlib only) so no new image is
-needed; the compose service runs this file instead of app.py.
-
-A stale gauge is unhealthy: if homelab-pipeline-check.timer stops running, the
-Worker must fail the Healthchecks check rather than trust an old "all green"
-file. Binding 0.0.0.0 here is container-internal; the host publishes only
-10.44.0.2:8098.
-"""
-from __future__ import annotations
-
+"""Public status from local snapshots only. No upstream calls or inventory in responses."""
+from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
-import time
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+import time
 
-GAUGE = Path(os.environ.get("PIPELINE_GAUGE", "/textfile/homelab-alert-path.prom"))
-MAX_AGE_SECONDS = 15 * 60
-PORT = int(os.environ.get("PORT", "8080"))
-EXPECTED_COMPONENTS = 4
+GAUGE = Path(os.environ.get('PIPELINE_GAUGE', '/textfile/homelab-alert-path.prom'))
+SNAPSHOT = GAUGE.with_name('homelab-public-health.json')
+TARGETS = Path('/public.json')
+MAX_AGE = 15 * 60
+COMPONENTS = {'prometheus', 'alertmanager', 'bridge', 'gotify'}
+LIVE = 'https://health.malice.biz/live'
 
 
-def pipeline_ok() -> bool:
+def pipeline(now):
     try:
-        if time.time() - GAUGE.stat().st_mtime > MAX_AGE_SECONDS:
-            return False
-        values = []
-        for line in GAUGE.read_text(encoding="utf-8").splitlines():
-            if line.startswith("homelab_alert_path_healthy{"):
-                values.append(int(line.rsplit(" ", 1)[1]))
-        return len(values) == EXPECTED_COMPONENTS and all(v == 1 for v in values)
-    except (OSError, ValueError, IndexError):
-        return False
+        stamp = GAUGE.stat().st_mtime
+        expected = {f'homelab_alert_path_healthy{{component="{name}"}} 1' for name in COMPONENTS}
+        rows = [line for line in GAUGE.read_text().splitlines() if not line.startswith('#')]
+        return 0 <= now - stamp <= MAX_AGE and len(rows) == len(expected) and set(rows) == expected, stamp
+    except (OSError, ValueError):
+        return False, None
+
+
+def probes(now):
+    try:
+        stamp = SNAPSHOT.stat().st_mtime
+        expected = set(json.loads(TARGETS.read_text())[0]['targets'])
+        expected.remove(LIVE)
+        result = json.loads(SNAPSHOT.read_text())
+        if not expected or result['status'] != 'success' or not 0 <= now - stamp <= MAX_AGE:
+            return 'unknown', False, stamp
+        samples = {}
+        backup_alarm = False
+        for row in result['data']['result']:
+            metric = row['metric']
+            value = row['value'][1]
+            if metric == {}:  # count of firing backup alerts, absent when zero
+                backup_alarm = int(value) > 0
+            elif metric['instance'] in expected:
+                samples[metric['instance']] = value
+        if samples.keys() != expected or not set(samples.values()) <= {'0', '1'}:
+            return 'unknown', False, stamp
+        return 'degraded' if '0' in samples.values() else 'healthy', backup_alarm, stamp
+    except (OSError, ValueError, KeyError, IndexError, TypeError):
+        return 'unknown', False, None
+
+
+def health(path):
+    if path == '/live':
+        return 200, {'ok': True, 'status': 'healthy'}
+    if path not in ('/', '/monitoring', '/services'):
+        return 404, {'ok': False, 'status': 'not_found'}
+
+    now = time.time()
+    services, backup_alarm, stamp = probes(now)
+    if path == '/services':
+        status = services
+    else:
+        ready, checked = pipeline(now)
+        stamp = min(checked, stamp) if checked and stamp else None
+        monitoring = 'healthy' if ready and services != 'unknown' else 'critical'
+        status = monitoring
+        if path == '/' and monitoring == 'healthy' and (services != 'healthy' or backup_alarm):
+            status = 'degraded'
+    body = {'ok': status == 'healthy', 'status': status,
+            'updated_at': datetime.fromtimestamp(stamp, timezone.utc).isoformat(timespec='seconds') if stamp else None}
+    if path == '/':
+        body['checks'] = {'monitoring': monitoring, 'services': services}
+    return (200 if body['ok'] else 503), body
 
 
 class Handler(BaseHTTPRequestHandler):
-    def do_GET(self) -> None:  # noqa: N802 - BaseHTTPRequestHandler API
-        body = json.dumps({"ok": pipeline_ok()}).encode("utf-8")
-        self.send_response(200)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
+    def do_GET(self):
+        code, result = health(self.path.partition('?')[0])
+        body = json.dumps(result).encode()
+        self.send_response(code)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Content-Length', str(len(body)))
+        self.send_header('Cache-Control', 'no-store')
         self.end_headers()
         self.wfile.write(body)
 
-    def log_message(self, *_args: object) -> None:
+    def log_message(self, *_args):
         pass
 
 
-if __name__ == "__main__":
-    ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
+if __name__ == '__main__':
+    ThreadingHTTPServer(('0.0.0.0', int(os.environ.get('PORT', '8080'))), Handler).serve_forever()

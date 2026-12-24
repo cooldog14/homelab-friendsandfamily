@@ -54,6 +54,7 @@ check:
 	python3 host/homelab-music-dedupe --self-check
 
 	python3 -m unittest discover -s deploy/tests
+	node --test cloudflare/heartbeat.test.mjs
 	$(SHELLCHECK) deploy/host.sh deploy/vps.sh
 
 .PHONY: plan deploy verify host vps rollback restore-test restore-immich check

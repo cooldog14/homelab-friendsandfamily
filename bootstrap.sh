@@ -42,9 +42,9 @@ systemd-tmpfiles --create /etc/tmpfiles.d/homelab-dashboard.conf
 install -m 755 host/homelab-music-dedupe /usr/local/bin/homelab-music-dedupe
 PUBLIC_SITES_SRC=public-sites
 [ -d "$PUBLIC_SITES_SRC" ] || PUBLIC_SITES_SRC=vps/sites
-install -d -m 0755 /usr/local/share/homelab-public-sites
-rm -f /usr/local/share/homelab-public-sites/*.caddy
-install -m 644 "$PUBLIC_SITES_SRC"/*.caddy /usr/local/share/homelab-public-sites/
+targets=$(PUBLIC_CADDY_SITES_DIR="$PUBLIC_SITES_SRC" host/public-check.sh --targets)
+install -d -m 0755 /opt/stacks/observability/prometheus
+printf '%s\n' "$targets" > /opt/stacks/observability/prometheus/public.json
 install -m 644 host/homelab-*.service host/homelab-*.timer host/homelab-musicbot-proxy.socket host/notify@.service /etc/systemd/system/
 # Refuse Docker start when shared virtiofs mounts are missing: containers would
 # otherwise initialise empty root-disk dirs and write into them.
