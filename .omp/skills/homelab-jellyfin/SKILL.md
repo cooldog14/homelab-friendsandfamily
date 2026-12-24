@@ -42,7 +42,7 @@ default rolling seven-day interval. Do not purge to benchmark a warm open.
 - Before starting AIOStreams on a new host, create `state/aiostreams/instance.env` with mode `0600` and a locally generated `SECRET_KEY` (32 random bytes, hex encoded). Never put the key, provider credentials or the configured manifest URL in Git. Forward localhost with `ssh -N -L 8300:127.0.0.1:8300 chill-01`, open `http://localhost:8300/stremio/configure`, and copy the saved manifest URL into Gelato with `http://aiostreams:3000` in place of `http://localhost:8300`. Keep AIOStreams playback proxying off so Gelato gets upstream media URLs directly.
 
  - Preserve the read-only library, fast-disk cache and device mapping. Check the actual transcode method and render device; a configured device mapping alone does not prove hardware transcoding. See the [disk-full/cache recovery](../../../RUNBOOK.md#incident-2026-09-20-jellyfin-disk-full-then-green-glitch).
-- Keep AIOStreams **Filters → Results → Limit** set to Independent with **Global Limit 25**. Gelato 0.26.31.1 creates one Jellyfin alternate-version row per stream AIOStreams returns; unbounded results (1622 for Endgame on 2026-12-23) OOM the 3 GiB Jellyfin container on startup tasks. After any AIOStreams config change, DB restore or plugin update, verify `/stremio/<uuid>/<token>/stream/movie/tt4154796.json` returns ≤25 streams and check for runaway `BaseItems` version rows.
+- Keep AIOStreams **Filters → Results → Limit** set to Independent with **Global Limit 25**. Gelato 0.26.31.1 creates one Jellyfin alternate-version row per stream AIOStreams returns; unbounded results (1622 for Endgame on 2026-12-23) OOM the Jellyfin container on startup tasks. After any AIOStreams config change, DB restore or plugin update, verify `/stremio/<uuid>/<token>/stream/movie/tt4154796.json` returns ≤25 streams and check for runaway `BaseItems` version rows.
 - For shared gluetun namespace/bindings or private/public route changes, load [edge](../homelab-edge/SKILL.md). For underlying mounts, load [storage](../homelab-storage/SKILL.md). For acquisition failures see the [path and subnet incident](../../../RUNBOOK.md#incident-2026-10-14-requests-failed-stale-arr-paths--qbit-subnet-drift).
 
 ## JellyFiesta music
@@ -90,7 +90,7 @@ staged files in Radarr/Sonarr Manual Import.
 
 ## Capacity and benchmark limits
 
-`chill-01` has 6 vCPU and 24 GiB RAM; Jellyfin's Compose limit remains 3 GiB.
+`chill-01` has 6 vCPU and 24 GiB RAM; Jellyfin's Compose limit is 4 GiB (raised from 3 GiB on 2026-12-24 after the acceptance run; GPU capacity, not RAM, remains the transcode ceiling).
 On 2026-12-24 a LAN benchmark at `http://192.168.1.200:8096` with four concurrent
 1080p 10-bit HEVC sources forced through VAAPI H.264 at ~11.6 Mbps plus four
 music streams and 700 MB Gelato staging saturated the UHD 630 `vcs0` engine
