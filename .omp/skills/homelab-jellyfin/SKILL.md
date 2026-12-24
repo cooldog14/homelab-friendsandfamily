@@ -58,8 +58,9 @@ acquisition. To roll back, move that plugin folder outside `plugins` and restart
 
 ## Gelato staging and import
 
-The local Gelato build (`/home/francis/Document/git/Gelato`, not the upstream
-release ZIP) also limits each user's sync to eight distinct links after
+The local Gelato build (`/home/francis/Document/git/Gelato`, fork
+`github.com/cooldog14/Gelato` of `lostb1t/Gelato`, not the upstream release ZIP)
+also limits each user's sync to eight distinct links after
 validating sources. Cached links rank above unknown and uncached links.
 Keep the upstream AIOStreams limit of 25 as a separate guard. Verify the
 Jellyfin version count per user; other users' versions may coexist. Preserve
