@@ -4,6 +4,41 @@ Break one thing at a time.
 Use a quiet window.
 Do not test by deleting data.
 
+## maintenance 2026-12-24: Jellyfin capacity benchmark and VM resize
+
+Resized Proxmox guests after the 2026-12-24 LAN benchmark: `chill-01` 4 vCPU /
+16 GiB -> **6 vCPU / 24 GiB**, `work-01` 4 / 8 -> **2 / 4**, `debian-01` 4 / 8
+-> **2 / 2**. Total guest allocation is 10 vCPU / 30 GiB on the 6-core/12-thread
+31 GiB host; leave the remaining 2 threads for Proxmox. Do not raise vCPU again
+for transcoding: the UHD 630 video engine is the bottleneck.
+
+Controlled LAN load at `http://192.168.1.200:8096` (fresh PlaySessionIds; no
+settings changed): four 1080p 10-bit HEVC Cyberpunk episodes (22.2-24.2 Mbps
+sources) forced to HLS H.264 ~11.6 Mbps + AAC stereo via VAAPI, four direct
+music streams, and production `StagingTransfer` writing a 700 MB stream to
+`/downloads/gelato` for the full 60 s load.
+
+- GPU: `vcs0` **99.6%**, `rcs0` **60.6%**, `vecs0` **31.1%**; four `h264_vaapi`
+  FFmpeg workers active throughout.
+- CPU: compute busy **37.6%**, idle **19.7% avg / 5.9% min**, iowait **42.7%**;
+  Jellyfin cgroup **0.93 cores**.
+- Memory: Jellyfin **2.08 GiB avg / 2.18 GiB peak** against the 3 GiB Compose
+  limit; host available **1.64 GiB min**; 0 OOM kills.
+- LAN: eth0 TX **53 Mbps steady**; no WireGuard/Tailscale traffic.
+- Video clients: all 4 rc 0, **1,438 frames / 60 s**, cold startup **8.10-8.11 s**;
+  server HLS metric average **5.05 s**, 0 failures. Music clients all rc 0,
+  startup **0.82-0.95 s**.
+- Staging: **699,999,898 B in 73.358 s = 76.34 Mbps** under load, below the
+  80 Mbps cap; no failures or partial files left.
+
+Four heavy FHD hardware transcodes is the measured ceiling. Estimate 1-2
+concurrent 4K hardware transcodes (HDR tone mapping likely closer to 1); prefer
+4K direct play. Jellyfin container `mem_limit` remains 3 GiB. Benchmark clients
+used admin API-key HLS/audio URLs (no user sessions); virtiofs block counters are
+not exposed in `/proc/diskstats`; VPS-path streaming has not been benchmarked.
+Reusing a PlaySessionId can serve cached HLS without new FFmpeg workers; use
+fresh play sessions for load tests.
+
 ## recovery policy
 
 - **Gally and Musicbot (owner decision, 2026-12-23):** no dedicated data
