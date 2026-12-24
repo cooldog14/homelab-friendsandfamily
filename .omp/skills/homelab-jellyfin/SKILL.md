@@ -80,6 +80,18 @@ with `sudo systemctl start homelab-gelato-import.service`. Review decisions with
 `sudo journalctl -u homelab-gelato-import.service` or inspect staged files in
 Radarr/Sonarr Manual Import.
 
+## Capacity and benchmark limits
+
+`chill-01` has 6 vCPU and 24 GiB RAM; Jellyfin's Compose limit remains 3 GiB.
+On 2026-12-24 a LAN benchmark at `http://192.168.1.200:8096` with four concurrent
+1080p 10-bit HEVC sources forced through VAAPI H.264 at ~11.6 Mbps plus four
+music streams and 700 MB Gelato staging saturated the UHD 630 `vcs0` engine
+(99.6%) with 2.18 GiB container peak, no OOM, 8.1 s cold video startup, 0
+playback failures, and 53 Mbps steady LAN TX. Four FHD hardware transcodes is
+the measured ceiling; estimate at most 1–2 concurrent 4K hardware transcodes and
+prefer 4K direct play. Do not add vCPU/RAM instead of GPU capacity. Full numbers
+are in the [RUNBOOK benchmark entry](../../../RUNBOOK.md#maintenance-2026-12-24-jellyfin-capacity-benchmark-and-vm-resize).
+
 ## Verify
 
 After an authorized playback change, play representative media from the affected route, enable a subtitle for subtitle changes, and confirm the actual hardware transcode in session/log output when relevant. After acquisition changes, trace a request through queue, download, import and Jellyfin visibility; a green container alone does not prove import.
