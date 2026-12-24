@@ -41,7 +41,7 @@ groups:
           summary: "OOM noyau sur {{ $labels.instance }}"
           description: "Le noyau a tué un processus pendant l'heure écoulée."
       - alert: TargetDown
-        expr: up{job=~"prometheus|alertmanager|grafana|cadvisor|blackbox|gotify-bridge|dashboard"} == 0
+        expr: up{job=~"prometheus|alertmanager|cadvisor|blackbox|gotify-bridge|dashboard"} == 0
         for: 5m
         labels: {severity: warning}
         annotations:

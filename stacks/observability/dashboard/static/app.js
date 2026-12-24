@@ -1167,16 +1167,6 @@
     applyFilter();
     const git = data.git || {};
     $('commit').textContent = 'commit ' + (git.short || 'unknown') + (git.dirty ? '+' : '');
-    const grafana = (data.links || {}).grafana;
-    const grafanaLink = $('grafana-link');
-    if (grafanaLink) {
-      if (isSafeUrl(grafana)) {
-        grafanaLink.href = grafana;
-        grafanaLink.classList.remove('hidden');
-      } else {
-        grafanaLink.classList.add('hidden');
-      }
-    }
   }
 
   // ------------------------------------------------------------------ poll --

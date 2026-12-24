@@ -5,21 +5,35 @@ homelab for friends&family.
 ## start here
 
 [AGENTS.md](AGENTS.md): topology, access and safety rules, and routing to the scoped operating guides.
-`TODO.md`: self explanatory.
-`RUNBOOK.md`: incidents and notes.
+[TODO.md](TODO.md): open work at the top; older plans are historical.
+[RUNBOOK.md](RUNBOOK.md): incident history and recovery procedures.
 
 ## layout
 
 `host/`: bootstrap, backups, checks, and timers.
 `stacks/`: Docker Compose apps deployed to `/opt/stacks`.
 `vps/`: public Caddy, nftables, and WireGuard endpoint.
+`cloudflare/`: scheduled WAN heartbeat, deployed separately from Compose.
+
+## monitoring
+
+Use [Home](https://home.h.malice.biz) on Tailscale for service status, resource
+usage and alerts. For historical queries, forward Prometheus over SSH:
+`ssh -N -L 9091:127.0.0.1:9091 chill-01`, then open `http://127.0.0.1:9091`.
+Prometheus retains 15 days. Alertmanager routes notifications to Gotify.
+
+The [public status API](https://health.malice.biz/) exposes aggregate checks,
+not the private inventory. The [operations guide](.omp/skills/homelab-ops/SKILL.md)
+explains what each endpoint covers. A public route change requires both the
+VPS and app releases: the latter generates the public probe list from `vps/sites`.
 
 ## make commands
 
-`make check` validates compose, Caddy/public checks, and shell scripts.
+`make check` validates Compose, Caddy, public checks and shell scripts, and
+runs the dashboard, deployment and Worker tests (Python and Node.js).
 Bare `make` is `make plan`. Read the preview before approving a write.
 The launcher archives a clean Git revision, never local env/state. Publish
-the reviewed commit to `origin/main` first. Use the full approval value from
+the reviewed commit to [GitHub `origin/main`](https://github.com/cooldog14/homelab-friendsandfamily) first. Use the full approval value from
 the plan. Application approval includes a fingerprint of live containers,
 pending actions and prior file contents. A changed plan requires fresh review.
 

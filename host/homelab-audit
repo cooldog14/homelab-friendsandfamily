@@ -11,7 +11,7 @@ from urllib.request import ProxyHandler, build_opener
 URL = "http://127.0.0.1:9091/api/v1/query"
 PROBE_JOBS = {"blackbox-http", "blackbox-private", "blackbox-tcp"}
 JOBS = PROBE_JOBS | {
-    "prometheus", "alertmanager", "grafana", "dashboard", "node", "malice",
+    "prometheus", "alertmanager", "dashboard", "node", "malice",
     "cadvisor", "blackbox", "gotify-bridge",
 }
 REPOSITORIES = {("chill-01", "local"), ("chill-01", "cloud"), ("malice", "cloud")}

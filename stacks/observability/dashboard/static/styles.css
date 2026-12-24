@@ -85,8 +85,6 @@ body.stale-on .topbar{top:29px}
 .status-chip.state-alert{border-color:var(--alert-border);background:var(--alert-bg);color:var(--alert)}
 .status-chip.state-warn{border-color:var(--warn-border);background:var(--warn-bg);color:var(--warn)}
 .status-chip.state-ok{color:var(--muted)}
-.topbar-link{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);border-bottom:none}
-.topbar-link:hover{color:var(--fg)}
 .mini{padding:0 4px;font-size:10px;letter-spacing:.06em;text-transform:uppercase;background:transparent;color:var(--muted)}
 .mini:hover{color:var(--fg)}
 .filter-btn{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);background:transparent}

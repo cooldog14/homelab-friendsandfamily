@@ -10,11 +10,11 @@ Recorded disk roles on `malice`; verify live sources before touching them.
 | Disk | Host mount | Share → guest mount | Role |
 |---|---|---|---|
 | sdd 4 TB | `/mnt/bulk` → bind `/mnt/pool` | `pve1-pool` → `/mnt/pool` | Movies, TV, downloads, and the backed-up takeover tree. |
-| sdc 2 TB | Former `/mnt/primary` | None | Retired, kernel-offlined in the recorded cutover; physical removal pending. |
+| sdc 2 TB | Former `/mnt/primary` | None | Retired from service, still online and unmounted. Do not mount it as the live data source. |
 | sdf 466 GB SSD | `/mnt/fast/chill-01` | `pve1-fast` → `/mnt/fast` | Cache, imports, scratch and dumps. Sibling `proxmox/images/100` is host-only. |
 | sdb 466 GB | `/mnt/vault` | None | Proxmox `data` requires this mount. Host-only `/mnt/vault/dump`, not a guest filesystem. |
 | sda 1 TB | `/mnt/backup` | `pve1-backup` → `/mnt/backup` | Local restic, backup-only. |
-| sde SSD | Proxmox and `local-lvm` | VM disks | Guest root disks; keep bulk data off chill-01 root, which holds images and `/opt/stacks/*/state`. |
+| sde SSD | Proxmox and `local-lvm` | VM disks | Keep bulk data off chill-01 root, which holds images and `/opt/stacks/*/state`. The retired Grafana state remains under `observability/state/grafana`; no active SQLite dump or restore-test requirement. |
 
 The [2026-11-02 retirement and recovery](../../../RUNBOOK.md#maintenance-2026-11-02-sdc-retired-takeover-made-live-host-upgraded) records guest `/mnt/data` as a bind from `/mnt/pool/takeover-primary/r1/mnt/data`, not the retired `pve1-primary` virtiofs share. On the host, takeover `media/music` is bound read-only over `/mnt/pool/media/music`; `/mnt/bulk/media/music` follows. The old NFS export and debian-01 automount were removed.
 
