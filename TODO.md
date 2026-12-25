@@ -57,14 +57,13 @@ Cleanup 2026-12-25 (second pass):
   live directories/images.
 - Removed Gally: VM 100 `work-01` backed up to `/mnt/vault/dump/` and
   destroyed. Tailnet device `work-01` should be removed in the admin console.
-- Tailscale subnet route `10.10.0.1/32` advertised on chill; **admin approval
-  pending**. Once approved (and accepted by clients), remove the
-  `*.h.malice.biz` private Caddy site, its 17 blackbox probes, Cloudflare
-  DNS-01 from private Caddy, and duplicate dashboard routes.
+- Tailscale subnet route `10.10.0.1/32` approved; verified Tailscale-only
+  access with wg0 stopped. Retired `*.h.malice.biz`: private Caddy site and h
+  matchers removed, 17 fallback probes removed (37→20), Cloudflare DNS-01 and
+  CF_API_TOKEN removed from edge Caddy, host URLs/Cockpit origin/Codetta host
+  moved to 1x8.me, firewall probe exception narrowed.
 
 Remaining:
-- Approve Tailscale route `10.10.0.1/32` in the admin console, then finish the
-  `*.h.malice.biz` fallback removal.
 - After ~1 week stable: destroy VM 103 (`qm destroy 103`; old 103 dumps on
   `/mnt/vault/dump` need explicit approval before pruning), archive
   `homelab-perso`, decide whether to keep the old Hetzner S3 restic repo or

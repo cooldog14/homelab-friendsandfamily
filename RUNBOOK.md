@@ -21,6 +21,19 @@ Do not test by deleting data.
   dashboard/metrics entries and `prepare-dirs` state dir; removed live
   container/state. Playlists remain in the existing SQLite backup dumps.
 
+## maintenance 2026-12-25: retired *.h.malice.biz private fallback (Tailscale route approved)
+
+- Change: Tailscale admin approved chill-01 subnet route `10.10.0.1/32`;
+  workstation `RouteAll` enabled. Verified private access with `wg0` stopped:
+  `home/v/r/s/jellyfin/files.1x8.me` returned 200/302 over `tailscale0`.
+- Removed the private Caddy `*.h.malice.biz` site and all h host matchers;
+  edge Caddy no longer needs `CF_API_TOKEN`/Cloudflare DNS-01. Removed the 17
+  fallback blackbox targets (private probes 37→20), the observability-probe
+  exception to `100.64.0.0/10`, and updated host URLs/origins to `1x8.me`
+  (Cockpit origin, Gotify/Radarr URLs, Codetta allowed host + healthcheck).
+- Verify: private probes 20/20, public probes 8/8, public check exit 0,
+  `make check` + `promtool test rules` pass; Tailscale-only access proven.
+
 ## maintenance 2026-12-25: removed Paperless, public Filebrowser drops, Immich ML; pruned VM archives
 
 - Change: removed Paperless (`paperless`, `paperless-db`, `paperless-redis`,

@@ -79,8 +79,8 @@ Compose, Caddy and scripts remain authoritative when reconciling inventory.
   (`10.30.0.3` + `192.168.1.0/24`) was removed 2026-10-30.
 - Personal WireGuard hub is `wg1` on `chill-01` (`10.10.0.1/24`,
   `vpn.1x8.me:51820`; Livebox forwards UDP 51820 v4 + IPv6 pinhole to `.200`).
-  Private app names resolve to `10.10.0.1` under `*.1x8.me`; Tailscale
-  (`*.h.malice.biz`, tailnet IP) is the fallback and admin path. Public
+  Private app names resolve to `10.10.0.1` under `*.1x8.me`, reachable over
+  WireGuard or the approved Tailscale subnet route `10.10.0.1/32`. Public
   `*.malice.biz` stays on the VPS. Local SSH requires a key.
 - LAN `192.168.1.0/24` (`vmbr0`): host `.2`, chill `.200` (outside the
   Livebox DHCP pool `.10-.150`). Chill SSH works from the workstation over the

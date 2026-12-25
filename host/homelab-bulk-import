@@ -21,7 +21,7 @@ import urllib.request
 import xml.etree.ElementTree as ET
 
 TMDB_BASE = "https://api.themoviedb.org/3"
-RADARR_DEFAULT = "https://radarr.h.malice.biz"
+RADARR_DEFAULT = "https://radarr.1x8.me"
 RADARR_CONFIG = Path("/opt/stacks/media/state/radarr/config.xml")
 
 

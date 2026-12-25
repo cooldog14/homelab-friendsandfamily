@@ -16,7 +16,7 @@ p=0; a=0; b=0; g=0
 curl -fsS --max-time 5 http://127.0.0.1:9091/-/healthy >/dev/null 2>&1 && p=1 || true
 curl -fsS --max-time 5 http://127.0.0.1:9093/-/healthy >/dev/null 2>&1 && a=1 || true
 [ "$(docker inspect -f '{{.State.Running}}' "$BRIDGE" 2>/dev/null || printf false)" = true ] && b=1 || true
-curl -fsS --max-time 5 https://gotify.h.malice.biz/health >/dev/null 2>&1 && g=1 || true
+curl -fsS --max-time 5 https://gotify.1x8.me/health >/dev/null 2>&1 && g=1 || true
 
 mkdir -p "$TEXTFILE_DIR"
 tmp="$OUT.$$"

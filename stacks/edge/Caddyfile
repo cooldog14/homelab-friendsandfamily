@@ -1,13 +1,11 @@
-# Private vhosts: personal WireGuard hub (10.10.0.1) primary domain *.1x8.me,
-# with Tailscale fallback names *.h.malice.biz. Public *.malice.biz vhosts live
-# on the VPS in vps/sites/*.caddy. Never duplicate a public host in this file.
+# Private vhosts: personal WireGuard hub (10.10.0.1) primary domain *.1x8.me.
+# Public *.malice.biz vhosts live on the VPS in vps/sites/*.caddy. Never
+# duplicate a public host in this file.
 #
-# 1x8.me wildcard DNS already points at 10.10.0.1 (TTL 3600). The 1x8.me cert is
-# renewed by host/homelab-lego-renew (lego, Infomaniak DNS-01) and mounted
-# read-only at /etc/caddy/lego.
-#
-# *.h.malice.biz keeps the Cloudflare DNS-01 wildcard so Tailscale-only devices
-# can still open the same admin routes (DNS stays -> chill Tailscale IP).
+# 1x8.me wildcard DNS points at 10.10.0.1 (TTL 3600), reachable over the
+# personal WireGuard hub wg1 or the Tailscale subnet route 10.10.0.1/32.
+# The 1x8.me cert is renewed by host/homelab-lego-renew (lego, Infomaniak
+# DNS-01) and mounted read-only at /etc/caddy/lego.
 {
 	email admin@malice.biz
 	# Never listen on the bridges shared with upstream containers.
@@ -16,28 +14,28 @@
 
 (private_routes) {
 	# Exact host matchers avoid map's bad unknown-host fallback; keep the 404 last.
-	@files host files.1x8.me files.h.malice.biz
-	@stirling host stirling.1x8.me stirling.h.malice.biz
-	@gotify host gotify.1x8.me gotify.h.malice.biz
-	@cockpit host cockpit.1x8.me cockpit.h.malice.biz
+	@files host files.1x8.me
+	@stirling host stirling.1x8.me
+	@gotify host gotify.1x8.me
+	@cockpit host cockpit.1x8.me
 	# Admin dashboard: live container/host state for the whole homelab.
-	@dashboard host home.1x8.me home.h.malice.biz
+	@dashboard host home.1x8.me
 	# Private Immich: uploads from own devices avoid hairpinning through the VPS.
-	@immich host immich.1x8.me immich.h.malice.biz
-	@qbittorrent host qbittorrent.1x8.me qbittorrent.h.malice.biz
-	@prowlarr host prowlarr.1x8.me prowlarr.h.malice.biz
-	@radarr host radarr.1x8.me radarr.h.malice.biz
-	@sonarr host sonarr.1x8.me sonarr.h.malice.biz
-	@bazarr host bazarr.1x8.me bazarr.h.malice.biz
-	@slskd host slskd.1x8.me slskd.h.malice.biz
-	@musicbot host musicbot.1x8.me musicbot.h.malice.biz
-	@codetta host codetta.1x8.me codetta.h.malice.biz
-	@suwayomi host suwayomi.1x8.me suwayomi.h.malice.biz
-	@suggestarr host suggestarr.1x8.me suggestarr.h.malice.biz
+	@immich host immich.1x8.me
+	@qbittorrent host qbittorrent.1x8.me
+	@prowlarr host prowlarr.1x8.me
+	@radarr host radarr.1x8.me
+	@sonarr host sonarr.1x8.me
+	@bazarr host bazarr.1x8.me
+	@slskd host slskd.1x8.me
+	@musicbot host musicbot.1x8.me
+	@codetta host codetta.1x8.me
+	@suwayomi host suwayomi.1x8.me
+	@suggestarr host suggestarr.1x8.me
 	# Private Jellyfin: WG/Tailscale clients stream direct instead of going
 	# through the VPS hairpin (public Jellyfin keeps jellyfin.malice.biz).
-	@jellyfin host jellyfin.1x8.me jellyfin.h.malice.biz
-	# Personal apps: 1x8.me only; the h fallback has no personal names.
+	@jellyfin host jellyfin.1x8.me
+	# Personal apps.
 	@vaultwarden host v.1x8.me
 	@freshrss host r.1x8.me
 	@syncthing host s.1x8.me
@@ -85,11 +83,4 @@
 1x8.me {
 	tls /etc/caddy/lego/1x8.me.crt /etc/caddy/lego/1x8.me.key
 	redir https://home.1x8.me{uri} permanent
-}
-
-*.h.malice.biz {
-	tls {
-		dns cloudflare {env.CF_API_TOKEN}
-	}
-	import private_routes
 }

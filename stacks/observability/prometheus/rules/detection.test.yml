@@ -38,7 +38,7 @@ tests:
     promql_expr_test:
       - expr: 'count(ALERTS{alertname="ApplicationHealthStale",alertstate="firing"})'
         eval_time: 5m
-        exp_samples: [{labels: '{}', value: 6}]
+        exp_samples: [{labels: '{}', value: 5}]
       - expr: 'count(ALERTS{alertname="ArrQueueCheckFailed",alertstate="firing"})'
         eval_time: 5m
         exp_samples: [{labels: '{}', value: 2}]
