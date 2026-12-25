@@ -4,35 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MALICE</title>
-<link rel="stylesheet" href="/drafts/draft.css">
 <style>
-  .face {
-    background:
-      linear-gradient(115deg, rgba(255, 255, 255, 0) 29%, rgba(255, 255, 255, .8) 43%, rgba(255, 255, 255, 0) 57%),
-      linear-gradient(180deg, #ffffff 0%, #e8edf2 12%, #7f8892 24%, #ffffff 34%, #aab2bb 44%, #626c77 52%, #f4f7fa 60%, #a0a9b3 72%, #4e5762 86%, #dfe4e9 96%, #ffffff 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-stroke: 1.2px rgba(255, 255, 255, .65);
-    text-shadow: 0 -2px 0 rgba(255, 255, 255, .65), 0 2px 0 rgba(0, 0, 0, .9);
-  }
-  .word .layer {
-    color: transparent !important;
-    background: linear-gradient(180deg, #ffffff 0%, #c1c9d1 10%, #707a84 24%, #30363d 48%, #4f5760 66%, #949da6 82%, #dde2e7 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-  }
-  .face,
-  .layer { font-size: clamp(68px, 19vw, 262px); }
+  html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #000; }
+  #scene { display: block; width: 100%; height: 100%; opacity: 0; }
+  html.ready #scene { opacity: 1; }
 </style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "/drafts/01/vendor/three.module.min.js"
+  }
+}
+</script>
 </head>
 <body>
-<div class="stage">
-  <div class="spin-wrap">
-    <div class="word-spin">
-      <div class="word" data-depth="28"><span class="face">MALICE</span></div>
-    </div>
-  </div>
-</div>
-<script src="/drafts/draft.js"></script>
+<canvas id="scene" aria-label="Silver MALICE spinning slowly"></canvas>
+<script type="module" src="/drafts/01/app.js"></script>
 </body>
 </html>
