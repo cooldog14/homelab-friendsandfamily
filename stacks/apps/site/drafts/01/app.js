@@ -72,19 +72,19 @@ sheen.position.set(-3, 4.5, 9);
 scene.add(sheen);
 
 const faceMaterial = new THREE.MeshPhysicalMaterial({
-  color: 0xc8cfd6,
-  metalness: 0.72,
-  roughness: 0.1,
+  color: 0xffffff,
+  metalness: 1.0,
+  roughness: 0.07,
   clearcoat: 1.0,
   clearcoatRoughness: 0.02,
-  envMapIntensity: 1.7,
+  envMapIntensity: 1.3,
 });
 
 const sideMaterial = new THREE.MeshPhysicalMaterial({
-  color: 0x9aa4ae,
-  metalness: 0.8,
-  roughness: 0.2,
-  envMapIntensity: 1.4,
+  color: 0x88929c,
+  metalness: 1.0,
+  roughness: 0.18,
+  envMapIntensity: 1.2,
 });
 
 const spinner = new THREE.Group();
@@ -100,10 +100,7 @@ loader.load('/drafts/01/vendor/helvetiker_bold.typeface.json', (font) => {
     size: 1.45,
     depth: 0.36,
     curveSegments: 24,
-    bevelEnabled: true,
-    bevelThickness: 0.055,
-    bevelSize: 0.035,
-    bevelSegments: 6,
+    bevelEnabled: false,
   });
   geometry.computeBoundingBox();
   const box = geometry.boundingBox;
