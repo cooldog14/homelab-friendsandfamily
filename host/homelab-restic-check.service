@@ -1,6 +1,5 @@
 [Unit]
 Description=Sampled restic integrity check (cloud + local)
-RequiresMountsFor=/mnt/backup
 OnFailure=notify@%n.service
 
 [Service]

@@ -62,23 +62,11 @@ def _probe_for(
     private_routes: dict,
     public_routes: dict,
     http_probes: dict,
-    tcp_probes: dict,
     now: float,
 ) -> dict:
     meta = config.meta(service_id)
     if meta.get("internal"):
         return {"status": "internal", "source": None}
-
-    if port := meta.get("tcp_port"):
-        probe = tcp_probes.get(str(port))
-        if not probe:
-            return {"status": "unknown", "source": "tcp"}
-        duration = probe.get("duration")
-        return {
-            "status": "ok" if probe.get("success") else "fail",
-            "source": "tcp",
-            "latency_ms": round(duration * 1000, 1) if duration is not None else None,
-        }
 
     private_host = meta.get("private_host")
     if private_host:
@@ -134,10 +122,6 @@ def _build_services(
         route["host"]: route for route in (routes or {}).get("public") or []
     }
     http_probes = _http_probes_by_host(infra)
-    tcp_probes = {
-        str(probe.get("instance")).rsplit(":", 1)[-1]: probe
-        for probe in (infra or {}).get("tcp_probes") or []
-    }
     rows: list[dict] = []
     for stack in sorted(compose):
         for service in sorted((compose[stack] or {}).get("services") or {}):
@@ -168,7 +152,7 @@ def _build_services(
                     "uptime_seconds": uptime,
                     "links": _service_links(config, service_id),
                     "probe": _probe_for(
-                        service_id, config, private_routes, public_routes, http_probes, tcp_probes, now
+                        service_id, config, private_routes, public_routes, http_probes, now
                     ),
                     "internal": bool(meta.get("internal")),
                     "note": meta.get("note"),
@@ -481,27 +465,6 @@ def _network_section(
             }
         )
 
-    tcp_labels = {int(row.get("port") or 0): row for row in config.dnat}
-    tcp_probes = []
-    for probe in (infra or {}).get("tcp_probes") or []:
-        instance = str(probe.get("instance") or "")
-        port = None
-        if ":" in instance:
-            port = instance.rsplit(":", 1)[1]
-        label = tcp_labels.get(int(port)) if port and port.isdigit() else None
-        tcp_probes.append(
-            {
-                "instance": instance,
-                "port": int(port) if port and port.isdigit() else None,
-                "label": (label or {}).get("label"),
-                "proto": (label or {}).get("proto"),
-                "success": probe.get("success"),
-                "latency_ms": round((probe.get("duration") or 0) * 1000, 1)
-                if probe.get("duration") is not None
-                else None,
-            }
-        )
-
     wireguard = []
     for peer in (infra or {}).get("wireguard") or []:
         wireguard.append(
@@ -516,7 +479,6 @@ def _network_section(
         "tailscale": tailscale,
         "wireguard": wireguard,
         "routes": private_routes + public_routes,
-        "tcp_probes": tcp_probes,
         "public_probe_note": "public probe (hairpin)",
     }
 

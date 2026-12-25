@@ -10,7 +10,7 @@ services:
     mem_reservation: 1g
     ports:
       # Public via VPS Caddy at photos.malice.biz (2026-09-15), AND private at
-      # immich.h.malice.biz. Prefer the private name from your own devices: public
+      # immich.1x8.me. Prefer the private name from your own devices: public
       # uploads hairpin through the VPS and eat its bandwidth twice.
       - "10.44.0.2:2283:2283"
     environment:

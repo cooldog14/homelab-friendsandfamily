@@ -4,7 +4,8 @@
 set -eu
 
 ENV_FILE=/etc/homelab.env
-LEGO="${LEGO:-/usr/local/bin/lego}"
+LEGO="${LEGO:-$(command -v lego || true)}"
+[ -n "$LEGO" ] || LEGO=/usr/bin/lego
 LEGO_PATH="${LEGO_PATH:-/mnt/fast/personal/state/lego}"
 CERT_DIR="$LEGO_PATH/certificates"
 
