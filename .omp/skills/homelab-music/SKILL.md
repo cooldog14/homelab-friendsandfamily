@@ -47,6 +47,16 @@ album's missing tracks, including cached inbox tracks; playback resolves immedia
 missing tracks. Local Jellyfin files never trigger downloads.
 The retired Octo-Fiesta downloads remain under `/mnt/data/media/music/inbox/octo-fiesta`
 as library content; JellyFiesta uses its own inbox directory.
+
+The private HTTP API exposes `GET /search/albums` for album search,
+`GET /albums/{id}` for album details, `POST /jobs/acquire-album` to start
+album acquisition, and `GET /jobs/{id}` to inspect job status. Codetta connects
+to `http://jellyfiesta:8077` with `CODETTA_JELLYFIESTA=on` and
+`CODETTA_JELLYFIESTA_URL=http://jellyfiesta:8077`; set
+`CODETTA_JELLYFIESTA_INBOX_DIR=/jellyfiesta-inbox` and mount host
+`/mnt/data/media/music/inbox/jellyfiesta` there. Keep Codetta's existing
+`/inbox` bind and set `CODETTA_INBOX_DIR=/inbox` for its `@inbox` folder.
+
 Check `/health` for `provider: filesystem+deezer` and `local_library_configured: true`;
 verify a known owned track streams byte-identically to disk, album acquisition produces
 FLAC files, and a second album request skips them without downloading.
