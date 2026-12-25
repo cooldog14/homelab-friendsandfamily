@@ -46,6 +46,19 @@ CSS-only so it does not depend on the third-party JavaScript Injector plugin.
 Jellyfin Web persists React Query data in IndexedDB for 60 seconds, so reload
 (or wait a minute) before judging a home-preference change.
 
+Gelato search returns library results first, then at most 6 AIOStreams titles
+(`SearchOnlineLimit`, default 6; 0 asks the addon for no results). Jellyfin
+Web's large unpaged global search (limit above 200, normally 800) is capped to
+`SearchResultCap` 120 with room kept inside the cap for the online titles;
+small paged client requests keep their page size. Filtered AIOStreams search
+metas are cached for 5 minutes per user, normalized query, requested types and
+search folders in the addon cache region (single-flight, cleared on a config
+save). Both settings are on Gelato's Search tab and implemented in the local
+Gelato fork's `SearchActionFilter`; preserve them when updating that build.
+JellyFiesta's `MusicSearchActionFilter` still appends its own remote music
+hits after the Gelato response, so a broad Web search can return more than the
+120-result Gelato cap.
+
 ## Before changing
 
 - Radarr and Sonarr mount the pool at `/pool` with non-library children masked by empty read-only tmpfs (`dump`, `lost+found`, `private`, `takeover-primary`, `media/music`, and the other Arr's library). Their libraries are `/pool/media/movies` and `/pool/media/tv`; Bazarr binds only those two library paths. qBittorrent keeps `/pool/downloads` and legacy `/data/downloads`, never all of `/mnt/data`. Check roots, queues and saved paths before narrowing further.
