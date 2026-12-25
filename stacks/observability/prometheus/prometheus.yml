@@ -67,24 +67,6 @@ scrape_configs:
           - https://v.1x8.me
           - https://r.1x8.me
           - https://s.1x8.me
-          # Tailscale fallback names.
-          - https://bazarr.h.malice.biz
-          - https://cockpit.h.malice.biz
-          - https://codetta.h.malice.biz/api/health
-          - https://files.h.malice.biz
-          - https://gotify.h.malice.biz
-          - https://home.h.malice.biz
-          - https://immich.h.malice.biz
-          - https://jellyfin.h.malice.biz
-          - https://musicbot.h.malice.biz
-          - https://prowlarr.h.malice.biz
-          - https://qbittorrent.h.malice.biz
-          - https://radarr.h.malice.biz
-          - https://slskd.h.malice.biz
-          - https://sonarr.h.malice.biz
-          - https://stirling.h.malice.biz
-          - https://suggestarr.h.malice.biz
-          - https://suwayomi.h.malice.biz
     relabel_configs:
       - source_labels: [__address__]
         target_label: __param_target

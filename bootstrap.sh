@@ -91,7 +91,7 @@ ufw delete allow 53/udp 2>/dev/null || true
 install -D -m 644 host/cockpit.conf /etc/cockpit/cockpit.conf
 # Cockpit is host admin + web terminal. Keep it a people-only path:
 # tailscale0 allow covers direct tailnet clients; 172.18.0.0/16 covers ONLY
-# the pinned edge_default subnet (edge Caddy proxies cockpit.h via
+# the pinned edge_default subnet (edge Caddy proxies cockpit.1x8.me via
 # host.docker.internal → 172.17.0.1 → host 9090); wg0 deny keeps it off the
 # VPS/WireGuard path. Never widen back to 172.16/12: Docker bridge
 # users would reach Cockpit + web terminal (audit CHILL-2).

@@ -73,15 +73,15 @@ groups:
           summary: "Vhost privé down: {{ $labels.instance }}"
           description: "Le probe HTTPS privé échoue depuis 5 minutes (Caddy ou son upstream)."
       - alert: TLSCertExpiringSoonPrivate
-        # Two wildcard certificates (1x8.me primary, h.malice.biz fallback) serve
-        # every private vhost; aggregate to avoid a burst of duplicate alerts.
+        # One wildcard certificate (1x8.me) serves every private vhost; aggregate
+        # to avoid a burst of duplicate alerts.
         expr: min(probe_ssl_earliest_cert_expiry{job="blackbox-private"}) > 0 and min(probe_ssl_earliest_cert_expiry{job="blackbox-private"}) - time() < 14 * 24 * 3600
         for: 1h
         labels: {severity: warning}
         annotations:
           priority: "5"
           summary: "Certificat privé bientôt expiré"
-          description: "Un wildcard privé (*.1x8.me ou *.h.malice.biz) expire dans {{ $value | humanizeDuration }}."
+          description: "Le certificat privé *.1x8.me expire dans {{ $value | humanizeDuration }}."
       - alert: DiskFillingSoon
         # The dashboard used to project this from a 7 d slope and keep it
         # silent. Same window here, but with a paging path.

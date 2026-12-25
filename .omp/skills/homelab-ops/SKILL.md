@@ -9,7 +9,7 @@ description: Use when working on Proxmox or VM operations, deployment, monitorin
 
 | Service | Role |
 |---|---|
-| `gotify` | Alert delivery; private `gotify.1x8.me` (`gotify.h.malice.biz` fallback). |
+| `gotify` | Alert delivery; private `gotify.1x8.me`. |
 | `prometheus` | Scrapes [targets](../../../stacks/observability/prometheus/prometheus.yml) and evaluates [rules](../../../stacks/observability/prometheus/rules/homelab.yml); loopback `9091`. |
 | `alertmanager`, `alertmanager-gotify-bridge` | Alertmanager (loopback `9093`) routes notifications through the bridge to Gotify. |
 | `node-exporter`, `cadvisor` | Host and container metrics; cAdvisor is intentionally privileged. |
@@ -19,7 +19,7 @@ description: Use when working on Proxmox or VM operations, deployment, monitorin
 
 Host timer failure → [`notify@.service`](../../../host/notify@.service) → Gotify is separate from Prometheus → Alertmanager → bridge → Gotify. Check the journal for a missing `ALERT_URL` or delivery errors; malice backup also uses private Gotify via `OnFailure=notify@`. There is no PVE notification target recorded. Key chill checks: public HTTP every 15 min, backup watchdog at 48h, backup stats every 6h, textfile metrics every 5 min, weekly restic check, `homelab-firewall-neko` DOCKER-USER isolation, and weekly Docker prune without `-a`. Public reachability crosses into [edge](../homelab-edge/SKILL.md); backup/watchdog failures cross into [storage](../homelab-storage/SKILL.md).
 
-See live timers in [Cockpit → Services → Timers](https://cockpit.1x8.me) on chill-01, or run `systemctl list-timers --all` on the host of interest. Repo-managed homelab schedules live in [`host/*.timer`](../../../host/), including `homelab-ddns-update.timer` (15 min) and `homelab-lego-renew.timer` (daily 04:30, reloads edge Caddy); both are included in `homelab-metrics` job monitoring. Backups include `/mnt/fast/personal` plus Vaultwarden/FreshRSS SQLite dumps. Blackbox probes every private vhost under both `*.1x8.me` and `*.h.malice.biz`, plus the public `*.malice.biz` targets; host metrics collect WireGuard handshakes/peer counts for `wg0` and `wg1` (only `wg0` handshake staleness pages; `wg1` alerts on collection/peer-count failure).
+See live timers in [Cockpit → Services → Timers](https://cockpit.1x8.me) on chill-01, or run `systemctl list-timers --all` on the host of interest. Repo-managed homelab schedules live in [`host/*.timer`](../../../host/), including `homelab-ddns-update.timer` (15 min) and `homelab-lego-renew.timer` (daily 04:30, reloads edge Caddy); both are included in `homelab-metrics` job monitoring. Backups include `/mnt/fast/personal` plus Vaultwarden/FreshRSS SQLite dumps. Blackbox probes every private vhost under `*.1x8.me`, plus the public `*.malice.biz` targets; host metrics collect WireGuard handshakes/peer counts for `wg0` and `wg1` (only `wg0` handshake staleness pages; `wg1` alerts on collection/peer-count failure).
 
 `homelab-gelato-import.timer` runs daily at 06:30 Europe/Paris. For staging ownership and import preview see the [Jellyfin guide](../homelab-jellyfin/SKILL.md#gelato-staging-and-import).
 

@@ -395,7 +395,7 @@ services:
     environment:
       PUID: "1000"
       PGID: "1000"
-      CODETTA_ALLOWED_HOSTS: codetta.1x8.me,codetta.h.malice.biz
+      CODETTA_ALLOWED_HOSTS: codetta.1x8.me
       CODETTA_SLSKD: "on"
       CODETTA_SLSKD_URL: http://gluetun:5030
       CODETTA_SLSKD_API_KEY: ${SLSKD_API_KEY}
@@ -426,7 +426,7 @@ services:
       homelab-edge:
         aliases: [codetta]
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O /dev/null --header='Host: codetta.h.malice.biz' http://127.0.0.1:8111/api/health"]
+      test: ["CMD-SHELL", "wget -q -O /dev/null --header='Host: codetta.1x8.me' http://127.0.0.1:8111/api/health"]
       interval: 30s
       timeout: 5s
       start_period: 20s

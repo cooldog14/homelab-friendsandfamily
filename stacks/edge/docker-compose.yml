@@ -3,7 +3,7 @@
 # Caddy still owns every *.malice.biz vhost, and this file must never duplicate one.
 # Binds ONLY the Tailscale address and the personal WireGuard hub address
 # (wg1, 10.10.0.1), so reaching it needs a tailnet or VPN device.
-# .env (0600, live-only, never in git): TS_IP, WG_IP, CF_API_TOKEN
+# .env (0600, live-only, never in git): TS_IP, WG_IP
 services:
   caddy:
     image: ghcr.io/caddybuilds/caddy-cloudflare:2.11.9-alpine
@@ -42,9 +42,6 @@ services:
       - "${TS_IP:-127.0.0.1}:80:80"
       - "${WG_IP:-127.0.0.1}:443:443"
       - "${WG_IP:-127.0.0.1}:80:80"
-    environment:
-      # DNS-01 token; unset fails cert issuance without widening listeners.
-      CF_API_TOKEN: ${CF_API_TOKEN:-unset}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       # Holds the wildcard cert + ACME account key. Losing it re-issues on next

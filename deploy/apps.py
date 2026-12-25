@@ -131,9 +131,8 @@ def preview(root):
         require(env.is_file(), f'{stack}: missing .env')
         cfg = json.loads(compose(root, stack, 'config', '--format', 'json'))['services']
         if stack == 'edge':
-            require(cfg['caddy']['environment'].get('CF_API_TOKEN') not in ('', None, 'unset')
-                    and all(p['host_ip'] != '127.0.0.1' for p in cfg['caddy']['ports']),
-                    'edge: missing tailnet address or DNS credential')
+            require(all(p['host_ip'] != '127.0.0.1' for p in cfg['caddy']['ports']),
+                    'edge: missing tailnet or WireGuard address')
         current = inspect_stack(stack)
         runtime[stack] = {name: runtime_state(row) for name, row in current.items()}
         orphans = current.keys() - cfg.keys()

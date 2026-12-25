@@ -16,9 +16,9 @@ set +a
 
 # Never print the URL: it carries the Gotify app token in its query string.
 case "${ALERT_URL:-}" in
-  https://gotify.h.malice.biz/message*) ;;
+  https://gotify.1x8.me/message*) ;;
   *)
-    echo "alert-check: ALERT_URL is unset or not the private gotify.h/message endpoint" >&2
+    echo "alert-check: ALERT_URL is unset or not the private gotify.1x8.me/message endpoint" >&2
     exit 1
     ;;
 esac

@@ -24,11 +24,10 @@ ingress_rules() {
 obs_br=$(bridge_for observability_default)
 probe_rule=
 if [ -n "$obs_br" ]; then
-  # Private blackbox probes resolve 1x8.me to wg1 (10.10.0.1) and the
-  # Tailscale fallback names to 100.64.0.0/10 from the private metrics bridge.
+  # Private blackbox probes resolve 1x8.me to the WireGuard/Tailscale hub
+  # address 10.10.0.1 from the private metrics bridge.
   # The published health endpoint has its own separate bridge.
-  probe_rule="iifname \"$obs_br\" ip daddr 100.64.0.0/10 return
-    iifname \"$obs_br\" ip daddr 10.10.0.1 tcp dport { 80, 443 } return"
+  probe_rule="iifname \"$obs_br\" ip daddr 10.10.0.1 tcp dport { 80, 443 } return"
 fi
 
 ingress_before=$(ingress_rules)

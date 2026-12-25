@@ -240,7 +240,7 @@ class CaddyTests(unittest.TestCase):
         names = [route["host"] for route in private + public]
         self.assertEqual(len(names), len(set(names)), "duplicated vhost")
         private_hosts = [route["host"] for route in private]
-        self.assertIn("home.h.malice.biz", private_hosts)
+        self.assertNotIn("home.h.malice.biz", private_hosts)
         self.assertIn("home.1x8.me", private_hosts)
         self.assertIn("v.1x8.me", private_hosts)
 
