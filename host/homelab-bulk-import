@@ -1,0 +1,275 @@
+#!/usr/bin/env python3
+"""Small bulk importer for Radarr: a TMDB person's movies, or a titles file.
+
+Dry-run by default. With --apply, each unmatched movie is added to Radarr with
+monitoring and an immediate search. Music downloads stay with Codetta's
+Soulseek/slskd inbox, which matches, tags and files them automatically.
+"""
+
+from __future__ import annotations
+
+import argparse
+from datetime import date
+import json
+import os
+from pathlib import Path
+import re
+import sys
+from urllib.error import HTTPError, URLError
+from urllib.parse import quote, urlencode
+import urllib.request
+import xml.etree.ElementTree as ET
+
+TMDB_BASE = "https://api.themoviedb.org/3"
+RADARR_DEFAULT = "https://radarr.h.malice.biz"
+RADARR_CONFIG = Path("/opt/stacks/media/state/radarr/config.xml")
+
+
+def _request_json(url: str, api_key: str, *, method: str = "GET", body: object | None = None) -> object:
+    data = json.dumps(body).encode() if body is not None else None
+    headers = {"Accept": "application/json"}
+    if api_key:
+        headers["X-Api-Key"] = api_key
+    if data is not None:
+        headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(url, data=data, headers=headers, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=45) as resp:
+            raw = resp.read()
+            return json.loads(raw) if raw else None
+    except HTTPError as exc:
+        detail = exc.read(300).decode("utf-8", "replace")
+        raise RuntimeError(f"HTTP {exc.code} from {url.split('?')[0]}: {detail}") from exc
+    except URLError as exc:
+        raise RuntimeError(f"cannot reach {url.split('?')[0]}: {exc.reason}") from exc
+
+
+def _radarr_key(path: Path) -> str:
+    value = os.environ.get("RADARR_API_KEY", "").strip()
+    if value:
+        return value
+    if not path.is_file():
+        sys.exit(f"Radarr API key missing: set RADARR_API_KEY or provide {path}")
+    try:
+        value = ET.fromstring(path.read_text(encoding="utf-8")).findtext("ApiKey", "").strip()
+    except ET.ParseError:
+        value = ""
+    if not value:
+        sys.exit(f"Radarr API key missing in {path}")
+    return value
+
+
+def _tmdb_key(path: Path | None) -> str:
+    value = os.environ.get("TMDB_API_KEY", "").strip()
+    if value:
+        return value
+    if path is not None and path.is_file():
+        value = path.read_text(encoding="utf-8").strip()
+    suggestarr = Path("/opt/stacks/media/state/suggestarr/config.yaml")
+    if not value and suggestarr.is_file():
+        match = re.search(r"(?m)^TMDB_API_KEY:\s*['\"]?([^'\"\n]+)", suggestarr.read_text(encoding="utf-8"))
+        value = match.group(1).strip() if match else ""
+    if not value:
+        sys.exit("TMDB API key missing: set TMDB_API_KEY, pass --tmdb-key-file, "
+                 "or add it in Suggestarr settings")
+    return value
+
+
+def _parse_list_line(line: str) -> tuple[str, str]:
+    value = line.strip()
+    if not value or value.startswith("#"):
+        return "", ""
+    match = re.fullmatch(r"tmdb:(\d+)", value, re.IGNORECASE)
+    if match:
+        return "tmdb", match.group(1)
+    return "search", value
+
+
+def _movie_candidates(credits: list[dict], today: date | None = None) -> list[dict]:
+    today = today or date.today()
+    seen: set[int] = set()
+    out: list[dict] = []
+    for credit in credits:
+        if credit.get("media_type") != "movie" or credit.get("adult"):
+            continue
+        tmdb_id = credit.get("id")
+        release = str(credit.get("release_date") or "")
+        if not isinstance(tmdb_id, int) or tmdb_id in seen or not release:
+            continue
+        if release > today.isoformat():
+            continue
+        seen.add(tmdb_id)
+        out.append({
+            "tmdb_id": tmdb_id,
+            "title": credit.get("title") or credit.get("original_title") or "",
+            "year": release[:4],
+            "character": credit.get("character") or "",
+        })
+    return out
+
+
+def _tmdb_person_movies(tmdb_key: str, person: str) -> tuple[str, list[dict]]:
+    query = urlencode({"api_key": tmdb_key, "query": person})
+    found = _request_json(f"{TMDB_BASE}/search/person?{query}", "")
+    results = found.get("results", []) if isinstance(found, dict) else []
+    match = next((r for r in results if str(r.get("name", "")).lower() == person.lower()), None)
+    if match is None and results:
+        match = results[0]
+    if match is None:
+        sys.exit(f"no TMDB person matched {person!r}")
+    person_id = match["id"]
+    credits = _request_json(
+        f"{TMDB_BASE}/person/{person_id}/movie_credits?api_key={quote(tmdb_key)}", ""
+    )
+    raw = []
+    if isinstance(credits, dict):
+        raw = list(credits.get("cast", [])) + list(credits.get("crew", []))
+    return str(match.get("name") or person), _movie_candidates(raw)
+
+
+def _radarr_lookup(radarr_url: str, key: str, term: str) -> list[dict]:
+    query = urlencode({"term": term})
+    data = _request_json(f"{radarr_url.rstrip('/')}/api/v3/movie/lookup?{query}", key)
+    return data if isinstance(data, list) else []
+
+
+def _radarr_defaults(radarr_url: str, key: str) -> tuple[str, int]:
+    roots = _request_json(f"{radarr_url.rstrip('/')}/api/v3/rootfolder", key) or []
+    profiles = _request_json(f"{radarr_url.rstrip('/')}/api/v3/qualityprofile", key) or []
+    if not roots or not profiles:
+        sys.exit("Radarr has no root folder or quality profile configured")
+    root = next((r for r in roots if "movies" in str(r.get("path", "")).lower()), roots[0])
+    return str(root.get("path") or ""), int(profiles[0]["id"])
+
+
+def _add_movie(radarr_url: str, key: str, lookup: dict, root: str, profile: int) -> dict:
+    payload = dict(lookup)
+    payload.pop("id", None)
+    payload.update({
+        "qualityProfileId": profile,
+        "rootFolderPath": root,
+        "monitored": True,
+        "minimumAvailability": "released",
+        "addOptions": {"searchForMovie": True},
+    })
+    return _request_json(f"{radarr_url.rstrip('/')}/api/v3/movie", key, method="POST", body=payload)
+
+
+def _run_movies(args: argparse.Namespace) -> int:
+    radarr_url = args.radarr_url
+    radarr_key = _radarr_key(Path(args.radarr_key_file))
+    root, profile = _radarr_defaults(radarr_url, radarr_key)
+    if args.root_folder:
+        root = args.root_folder
+    if args.profile_id:
+        profile = args.profile_id
+
+    planned: list[tuple[str, str, str, dict]] = []
+    if args.file:
+        lines = Path(args.file).read_text(encoding="utf-8").splitlines()
+        for line in lines:
+            kind, value = _parse_list_line(line)
+            if not kind:
+                continue
+            hits = _radarr_lookup(radarr_url, radarr_key, f"tmdb:{value}" if kind == "tmdb" else value)
+            if not hits:
+                print(f"SKIP  {value}: no Radarr lookup result")
+                continue
+            movie = hits[0]
+            if not movie.get("tmdbId"):
+                print(f"SKIP  {value}: lookup had no tmdbId")
+                continue
+            planned.append((str(movie.get("title") or value), str(movie.get("year") or ""),
+                            f"tmdb:{movie['tmdbId']}", movie))
+    else:
+        tmdb_key = _tmdb_key(Path(args.tmdb_key_file) if args.tmdb_key_file else None)
+        person_name, movies = _tmdb_person_movies(tmdb_key, args.person)
+        print(f"TMDB matches {person_name!r}: {len(movies)} released movies")
+        for movie in movies:
+            hits = _radarr_lookup(radarr_url, radarr_key, f"tmdb:{movie['tmdb_id']}")
+            if not hits:
+                print(f"SKIP  {movie['title']} ({movie['year']}): not found in Radarr lookup")
+                continue
+            planned.append((movie["title"], movie["year"], f"tmdb:{movie['tmdb_id']}", hits[0]))
+
+    if args.limit:
+        planned = planned[:args.limit]
+    existing = {
+        int(m.get("tmdbId"))
+        for m in (_request_json(f"{radarr_url.rstrip('/')}/api/v3/movie", radarr_key) or [])
+        if m.get("tmdbId")
+    }
+    pending = []
+    batch_seen: set[int] = set()
+    for title, year, tag, hit in planned:
+        tmdb_id = int(hit.get("tmdbId") or 0)
+        if not tmdb_id or tmdb_id in existing or tmdb_id in batch_seen:
+            continue
+        batch_seen.add(tmdb_id)
+        pending.append((title, year, tag, hit))
+    print(f"Planned {len(planned)}, already in Radarr {len(planned) - len(pending)}, to add {len(pending)}")
+    for title, year, tag, _ in pending:
+        print(f"{'ADD' if args.apply else 'PLAN'}  {title} ({year})  {tag}")
+    if not args.apply:
+        print("Dry run only; pass --apply to add and search these in Radarr.")
+        return 0
+    added = failed = 0
+    for title, _, tag, hit in pending:
+        try:
+            _add_movie(radarr_url, radarr_key, hit, root, profile)
+            added += 1
+            print(f"ADDED {title}  {tag}")
+        except Exception as exc:  # noqa: BLE001 - one failed add must not stop the batch
+            failed += 1
+            print(f"FAILED {title}  {tag}: {exc}")
+    print(f"Added {added}, failed {failed}, root={root}, profile={profile}")
+    return 1 if failed else 0
+
+
+def _self_check() -> None:
+    today = date(2026, 12, 25)
+    credits = [
+        {"media_type": "movie", "id": 1, "title": "Old", "release_date": "1990-01-01", "adult": False},
+        {"media_type": "movie", "id": 1, "title": "Old duplicate", "release_date": "1990-01-01"},
+        {"media_type": "movie", "id": 2, "title": "Future", "release_date": "2027-01-01"},
+        {"media_type": "movie", "id": 3, "title": "Adult", "release_date": "2000-01-01", "adult": True},
+        {"media_type": "tv", "id": 4, "title": "Series", "release_date": "2001-01-01"},
+        {"media_type": "movie", "id": 5, "title": "No date", "release_date": ""},
+    ]
+    got = _movie_candidates(credits, today)
+    assert [m["tmdb_id"] for m in got] == [1], got
+    assert got[0]["year"] == "1990"
+    assert _parse_list_line("# comment") == ("", "")
+    assert _parse_list_line("tmdb:123") == ("tmdb", "123")
+    assert _parse_list_line("Johnny Depp") == ("search", "Johnny Depp")
+    print("bulk-import self-check ok")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--self-check", action="store_true")
+    sub = parser.add_subparsers(dest="command")
+    movie = sub.add_parser("movie", help="add movies to Radarr")
+    movie.add_argument("--person", help="TMDB person name (actor/director) for their released movies")
+    movie.add_argument("--file", help="one title per line, or tmdb:<id>")
+    movie.add_argument("--apply", action="store_true", help="actually add and search (default: dry run)")
+    movie.add_argument("--limit", type=int, default=0)
+    movie.add_argument("--tmdb-key-file")
+    movie.add_argument("--radarr-url", default=os.environ.get("RADARR_URL", RADARR_DEFAULT))
+    movie.add_argument("--radarr-key-file", default=str(RADARR_CONFIG))
+    movie.add_argument("--root-folder")
+    movie.add_argument("--profile-id", type=int)
+    args = parser.parse_args()
+    if args.self_check:
+        _self_check()
+        return 0
+    if args.command != "movie":
+        parser.print_help()
+        return 2
+    if bool(args.person) == bool(args.file):
+        movie.error("choose exactly one of --person or --file")
+    return _run_movies(args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
