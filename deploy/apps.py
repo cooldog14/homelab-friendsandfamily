@@ -143,8 +143,8 @@ def preview(root):
             for m in service.get('volumes', []):
                 if m['type'] == 'bind':
                     src = Path(m['source'])
-                    require(src.exists() or (src.is_relative_to(LIVE) and src.relative_to(LIVE) in changes),
-                            f'{stack}/{name}: missing bind {src}')
+                    new_dir = src.is_relative_to(LIVE) and any((LIVE / f).is_relative_to(src) for f in changes)
+                    require(src.exists() or new_dir, f'{stack}/{name}: missing bind {src}')
             if name in current:
                 row = current[name]
                 for m in service.get('volumes', []):
