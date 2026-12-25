@@ -61,6 +61,7 @@ scrape_configs:
           - https://slskd.h.malice.biz
           - https://sonarr.h.malice.biz
           - https://stirling.h.malice.biz
+          - https://suggestarr.h.malice.biz
           - https://suwayomi.h.malice.biz
     relabel_configs:
       - source_labels: [__address__]

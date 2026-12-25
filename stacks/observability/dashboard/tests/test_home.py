@@ -173,6 +173,7 @@ class HomeTests(unittest.TestCase):
                 "Requests",
                 "slskd",
                 "Sonarr",
+                "SuggestArr",
                 "Suwayomi",
             ],
         )
