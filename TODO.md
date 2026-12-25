@@ -48,8 +48,11 @@ Remaining:
   fold its independent copy role into chill.
 - Optional: Tailscale route `10.10.0.1/32` so `*.1x8.me` works with Tailscale
   alone (today `*.h.malice.biz` is the fallback).
-- First post-cutover backup run: confirm `/mnt/fast/dumps/vaultwarden.db` and
-  `freshrss-*.db` exist and restic includes `/mnt/fast/personal`.
+- Backup verification: manual `homelab-backup` on 2026-12-25 looped on the
+  existing Jellyfin SQLite dump (Jellyfin writing lyrics restarts `.backup`);
+  stopped it and validated `/mnt/fast/dumps/vaultwarden.db` +
+  `freshrss-francis.db` directly (integrity ok). Watch the 04:30 scheduled run
+  and confirm restic includes `/mnt/fast/personal`.
 
 ## Current follow-up (2026-12-25; supersedes older plans below)
 
