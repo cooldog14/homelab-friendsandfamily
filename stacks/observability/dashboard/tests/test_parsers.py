@@ -140,7 +140,7 @@ class ComposeTests(unittest.TestCase):
             for name, service in parsed["services"].items():
                 for port in service["ports"]:
                     self.assertIsNotNone(port["container_port"], f"{path}:{name}")
-        self.assertGreaterEqual(total, 40)
+        self.assertGreaterEqual(total, 30)
 
 
 # --------------------------------------------------------------------------- #
@@ -236,7 +236,7 @@ class CaddyTests(unittest.TestCase):
         for site in sorted((root / "vps" / "sites").glob("*.caddy")):
             public.extend(parsers.parse_public_caddy(site.read_text(encoding="utf-8")))
         self.assertGreaterEqual(len(private), 20)
-        self.assertGreaterEqual(len(public), 10)
+        self.assertGreaterEqual(len(public), 7)
         names = [route["host"] for route in private + public]
         self.assertEqual(len(names), len(set(names)), "duplicated vhost")
         private_hosts = [route["host"] for route in private]

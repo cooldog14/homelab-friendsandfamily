@@ -5,10 +5,6 @@ jellyfin.malice.biz {
 requests.malice.biz {
 	import public_proxy 5055
 }
-upload.malice.biz {
-	import public_proxy 8087
-}
-
 mg.malice.biz {
 	import public_proxy 4567
 }

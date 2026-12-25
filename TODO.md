@@ -41,6 +41,14 @@ Cutover done 2026-12-25 (apps verified `65c4e9ae758dbe46134e12c44fca82e51668850f
   Syncthing connection to `fedora` on `10.10.0.1:22000`, Vaultwarden/FreshRSS
   data present.
 
+Cleanup 2026-12-25 (third pass):
+- Removed Paperless stack services (kept Stirling PDF), public Filebrowser
+  family/upload drops, and Immich machine-learning. Archived Paperless +
+  Filebrowser family/upload state to
+  `/mnt/data/archive/removed-paperless-filebrowser-20261225.tar.gz` (19M).
+- Pruned old VM100/VM103 dumps except final VM100 2026-12-25 (15G) and latest
+  VM103 2026-12-20 (3.2G); `/mnt/vault` now 68% (142G free).
+
 Cleanup 2026-12-25 (second pass):
 - Removed stacks/comms (Mumble, Neko, Screego) and stacks/games (Minecraft),
   their VPS DNATs/vhosts, wg0 UFW ports, blackbox TCP probes, Minecraft

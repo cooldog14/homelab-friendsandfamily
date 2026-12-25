@@ -17,17 +17,10 @@ stack_categories: {apps: apps, comms: comms, docs: docs, edge: edge,
                   personal: apps, photos: photos, musicbot: comms}
 services:
   apps/filebrowser: {label: Files, private_host: files}
-  apps/filebrowser-family: {label: "Family files", public_host: files}
-  apps/filebrowser-upload: {label: "Upload drop", public_host: upload}
   musicbot/lavalink: {internal: true}
   musicbot/lavamusic: {label: Musicbot, private_host: musicbot, public_host: bot}
 
-  docs/paperless: {label: Paperless, public_host: paperless}
   docs/stirling-pdf: {label: "Stirling PDF", private_host: stirling}
-  docs/paperless-db: {internal: true}
-  docs/paperless-redis: {internal: true}
-  docs/gotenberg: {internal: true}
-  docs/tika: {internal: true}
   media/aiostreams: {internal: true, note: "SSH tunnel · 127.0.0.1:8300"}
   observability/pipeline-health: {label: Pipeline health, public_host: health}
   media/jellyfin: {label: Jellyfin, private_host: jellyfin, public_host: jellyfin,
@@ -45,7 +38,6 @@ services:
   media/suwayomi: {label: Suwayomi, private_host: suwayomi, public_host: mg}
   media/slskd: {label: slskd, private_host: slskd}
   photos/immich-server: {label: Immich, private_host: immich, public_host: photos}
-  photos/immich-machine-learning: {internal: true}
   photos/immich-db: {internal: true}
   photos/immich-redis: {internal: true}
   observability/gotify: {label: Gotify, private_host: gotify}

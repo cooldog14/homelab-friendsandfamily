@@ -25,7 +25,7 @@ MAX_INSPECT = 40
 # Only these services had dashboard log opt-in. Never export arbitrary logs,
 # and restrict the feed to root and the dedicated dashboard group.
 LOG_SERVICES = frozenset({
-    "docs/paperless", "edge/caddy", "media/gluetun", "media/jellyfin",
+    "edge/caddy", "media/gluetun", "media/jellyfin",
     "media/jellyseerr", "media/prowlarr", "media/qbittorrent", "media/radarr",
     "media/slskd", "media/sonarr", "observability/gotify", "photos/immich-server",
 })

@@ -19,7 +19,7 @@ or directly via its linked `.omp/skills/<name>/SKILL.md`.
 | Music acquisition, tagging, review, dedupe, library or playback | [homelab-music](.omp/skills/homelab-music/SKILL.md) |
 | Jellyfin movies/TV requests, downloads, organization, subtitles, playback or transcodes | [homelab-jellyfin](.omp/skills/homelab-jellyfin/SKILL.md) |
 | Disks, mount graph, quotas/capacity, backups or recovery | [homelab-storage](.omp/skills/homelab-storage/SKILL.md) |
-| Other user apps: Filebrowser, Immich, Paperless, Stirling, Suwayomi, Vaultwarden, FreshRSS or Syncthing | [homelab-apps](.omp/skills/homelab-apps/SKILL.md) |
+| Other user apps: Filebrowser, Immich, Stirling, Suwayomi, Vaultwarden, FreshRSS or Syncthing | [homelab-apps](.omp/skills/homelab-apps/SKILL.md) |
 | DNS, ingress/egress, access, bindings, firewall, tunnels or shared Gluetun | [homelab-edge](.omp/skills/homelab-edge/SKILL.md) |
 | Proxmox/VM operations, deployment, monitoring, alerts or cross-stack incidents | [homelab-ops](.omp/skills/homelab-ops/SKILL.md) |
 

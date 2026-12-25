@@ -29,19 +29,6 @@ services:
       immich-redis:
         condition: service_healthy
 
-  immich-machine-learning:
-    image: ghcr.io/immich-app/immich-machine-learning:v3.4.1
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
-    restart: unless-stopped
-    mem_limit: 3g
-    mem_reservation: 1g
-    cpus: 2.0
-    volumes:
-      - ./state/immich/model-cache:/cache
-
   immich-redis:
     image: redis:7.4.11-alpine
     security_opt:

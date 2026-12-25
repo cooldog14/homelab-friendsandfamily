@@ -21,6 +21,24 @@ Do not test by deleting data.
   dashboard/metrics entries and `prepare-dirs` state dir; removed live
   container/state. Playlists remain in the existing SQLite backup dumps.
 
+## maintenance 2026-12-25: removed Paperless, public Filebrowser drops, Immich ML; pruned VM archives
+
+- Change: removed Paperless (`paperless`, `paperless-db`, `paperless-redis`,
+  `gotenberg`, `tika`) while keeping `stirling-pdf`; removed public
+  `filebrowser-family`/`files.malice.biz` and `filebrowser-upload`/`upload.malice.biz`;
+  removed `photos/immich-machine-learning` (Immich core, db, redis remain).
+  Updated `host/backup.sh`, `host/restore-test.sh`, dashboard config/tests,
+  VPS sites and the firewall backend allowlist.
+- Data: archived Paperless state/data and Filebrowser family/upload state to
+  `/mnt/data/archive/removed-paperless-filebrowser-20261225.tar.gz` (19M);
+  removed live dirs, `/mnt/data/family`, and the Immich model cache. Kept the
+  music upload inbox directory (`/mnt/data/media/music/inbox/user`).
+- Vault: pruned VM100/VM103 weekly archives except the final VM100
+  2026-12-25 dump (15G) and latest VM103 2026-12-20 dump (3.2G); `/mnt/vault`
+  is now 68% full (142G free).
+- Rollback note: Paperless/Filebrowser-family/upload data lives only in the
+  archive; VM103 rollback dump remains until the rollback week ends.
+
 ## maintenance 2026-12-25: removed comms/games stacks and Gally VM; Tailscale route advertised
 
 - Change: deleted `stacks/comms` (Mumble, Neko, Screego) and `stacks/games`
