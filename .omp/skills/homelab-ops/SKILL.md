@@ -9,17 +9,17 @@ description: Use when working on Proxmox or VM operations, deployment, monitorin
 
 | Service | Role |
 |---|---|
-| `gotify` | Alert delivery; private `gotify.h.malice.biz`. |
+| `gotify` | Alert delivery; private `gotify.1x8.me` (`gotify.h.malice.biz` fallback). |
 | `prometheus` | Scrapes [targets](../../../stacks/observability/prometheus/prometheus.yml) and evaluates [rules](../../../stacks/observability/prometheus/rules/homelab.yml); loopback `9091`. |
 | `alertmanager`, `alertmanager-gotify-bridge` | Alertmanager (loopback `9093`) routes notifications through the bridge to Gotify. |
 | `node-exporter`, `cadvisor` | Host and container metrics; cAdvisor is intentionally privileged. |
 | `blackbox-exporter` | Endpoint probes; unlike container health, these test service reachability from the probe's network. |
-| `dashboard` | [Home](https://home.h.malice.biz) service launcher with Paris weather and optional FreshRSS headlines; `/ops` (private) keeps the service inventory, metrics, alerts and logs. Query historical series directly in Prometheus via the [SSH tunnel](../../../README.md#monitoring). |
+| `dashboard` | [Home](https://home.1x8.me) service launcher with Paris weather and optional FreshRSS headlines; `/ops` (private) keeps the service inventory, metrics, alerts and logs. Query historical series directly in Prometheus via the [SSH tunnel](../../../README.md#monitoring). |
 | `pipeline-health` | Isolated public status API. Reads watchdog snapshots and the generated target inventory, without network access to Prometheus. |
 
 Host timer failure → [`notify@.service`](../../../host/notify@.service) → Gotify is separate from Prometheus → Alertmanager → bridge → Gotify. Check the journal for a missing `ALERT_URL` or delivery errors; malice backup also uses private Gotify via `OnFailure=notify@`. There is no PVE notification target recorded. Key chill checks: public HTTP and TCP every 15 min, backup watchdog at 48h, backup stats every 6h, textfile metrics every 5 min, weekly restic check, Neko DOCKER-USER isolation, and weekly Docker prune without `-a`. Public reachability crosses into [edge](../homelab-edge/SKILL.md); backup/watchdog failures cross into [storage](../homelab-storage/SKILL.md).
 
-See live timers in [Cockpit → Services → Timers](https://cockpit.h.malice.biz) on chill-01, or run `systemctl list-timers --all` on the host of interest. Repo-managed homelab schedules live in [`host/*.timer`](../../../host/), including the Tuesday Minecraft restart.
+See live timers in [Cockpit → Services → Timers](https://cockpit.1x8.me) on chill-01, or run `systemctl list-timers --all` on the host of interest. Repo-managed homelab schedules live in [`host/*.timer`](../../../host/), including the Tuesday Minecraft restart, `homelab-ddns-update.timer` (15 min) and `homelab-lego-renew.timer` (daily 04:30, reloads edge Caddy). Backups include `/mnt/fast/personal` plus Vaultwarden/FreshRSS SQLite dumps.
 
 `homelab-gelato-import.timer` runs daily at 06:30 Europe/Paris. For staging ownership and import preview see the [Jellyfin guide](../homelab-jellyfin/SKILL.md#gelato-staging-and-import).
 

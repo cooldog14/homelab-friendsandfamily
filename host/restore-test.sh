@@ -32,7 +32,7 @@ print(rows[0]["id"])')
   restic --no-lock --no-cache ls --json "$snapshot" /mnt/data /etc/wireguard /opt/vps-backup/wireguard | python3 -c '
 import json,sys
 sizes={item.get("path"):item.get("size",0) for item in map(json.loads,sys.stdin)}
-if "/mnt/data/photos" not in sizes or not sizes.get("/etc/wireguard/wg0.conf"): sys.exit("missing recovery paths")
+if "/mnt/data/photos" not in sizes or not sizes.get("/etc/wireguard/wg0.conf") or not sizes.get("/etc/wireguard/wg1.conf"): sys.exit("missing recovery paths")
 if sizes.get("/opt/vps-backup/wireguard/chill0.conf",1)==0: sys.exit("empty VPS configuration")'
   echo "$repo: complete snapshot smoke test passed"
 done
