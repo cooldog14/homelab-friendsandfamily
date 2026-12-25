@@ -85,9 +85,10 @@ def find_duplicates(root: Path) -> list[tuple[int, str, list[Path]]]:
 
 def remove(
     groups: list[tuple[int, str, list[Path]]], apply: bool, verbose: bool = False
-) -> tuple[int, int]:
+) -> tuple[int, int, int]:
     removed = 0
     freed = 0
+    failed = 0
     for size, _, paths in groups:
         keeper, duplicates = paths[0], paths[1:]
         for duplicate in duplicates:
@@ -96,6 +97,7 @@ def remove(
                     duplicate.unlink()
                 except OSError as exc:
                     print(f"dedupe: cannot remove {duplicate}: {exc}", file=sys.stderr)
+                    failed += 1
                     continue
             removed += 1
             freed += size
@@ -108,7 +110,7 @@ def remove(
             f"dedupe: {size * (len(paths) - 1) / 1024**2:.0f} MiB reclaimable "
             f"from {paths[0].parent} ({len(paths)} copies)"
         )
-    return removed, freed
+    return removed, freed, failed
 
 
 def self_check() -> None:
@@ -124,8 +126,8 @@ def self_check() -> None:
         groups = find_duplicates(root)
         assert len(groups) == 1
         assert groups[0][2][0].name == "song.flac"
-        removed, freed = remove(groups, apply=True)
-        assert removed == 2 and freed == 8192
+        removed, freed, failed = remove(groups, apply=True)
+        assert removed == 2 and freed == 8192 and failed == 0
         assert (root / "a" / "song.flac").exists()
         assert (root / "other.flac").exists()
     print("music-dedupe self-check ok")
@@ -144,13 +146,14 @@ def main() -> int:
     if not args.root.is_dir():
         parser.error(f"not a directory: {args.root}")
     groups = find_duplicates(args.root)
-    removed, freed = remove(groups, args.apply, args.verbose)
+    removed, freed, failed = remove(groups, args.apply, args.verbose)
     print(
         json.dumps(
             {
                 "root": str(args.root),
                 "groups": len(groups),
                 "duplicates": removed,
+                "errors": failed,
                 "bytes": freed,
                 "gib": round(freed / 1024**3, 2),
                 "applied": args.apply,
@@ -159,7 +162,7 @@ def main() -> int:
             sort_keys=True,
         )
     )
-    return 0
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

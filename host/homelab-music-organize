@@ -10,8 +10,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
-import shutil
 import tempfile
 from pathlib import Path
 
@@ -111,13 +111,20 @@ def plan_renames(root: Path, tag_reader=read_tags) -> tuple[list[tuple[Path, Pat
     return renames, conflicts
 
 
-def apply_renames(root: Path, renames: list[tuple[Path, Path]]) -> None:
+def apply_renames(
+    root: Path, renames: list[tuple[Path, Path]]
+) -> list[tuple[Path, Path]]:
+    skipped: list[tuple[Path, Path]] = []
     for src, dst in renames:
         dst.parent.mkdir(parents=True, exist_ok=True)
-        shutil.move(str(src), str(dst))
+        if os.path.lexists(dst):
+            skipped.append((src, dst))
+            continue
+        os.rename(src, dst)
     for artist in sorted(p for p in root.iterdir() if p.is_dir()):
         if not any(artist.iterdir()):
             artist.rmdir()
+    return skipped
 
 
 def self_check() -> None:
@@ -155,10 +162,19 @@ def self_check() -> None:
         assert renames == [(old, root / "Band" / "Record (1990)")], renames
         assert conflicts == [(clash, root / "Other" / "Target (1995)")], conflicts
         assert (clash / "01.flac").exists()
-        apply_renames(root, renames)
+        skipped = apply_renames(root, renames)
+        assert skipped == []
         assert (root / "Band" / "Record (1990)" / "Disc 1" / "01.flac").exists()
         assert not (root / "Old").exists()
         assert (same / "01.flac").exists()
+        late = root / "Late" / "(1991) Record"
+        late.mkdir(parents=True)
+        (late / "01.flac").write_bytes(b"x")
+        target = root / "Band" / "Late (1991)"
+        target.mkdir(parents=True)
+        assert apply_renames(root, [(late, target)]) == [(late, target)]
+        assert (late / "01.flac").exists()
+        assert not (target / "Late").exists()
     print("music-organize self-check ok")
 
 
@@ -178,12 +194,15 @@ def main() -> int:
         print(f"rename: {src.relative_to(args.root)} -> {dst.relative_to(args.root)}")
     for src, dst in conflicts:
         print(f"conflict (skipped): {src.relative_to(args.root)} -> {dst.relative_to(args.root)}")
+    apply_conflicts: list[tuple[Path, Path]] = []
     if args.apply:
-        apply_renames(args.root, renames)
+        apply_conflicts = apply_renames(args.root, renames)
+    for src, dst in apply_conflicts:
+        print(f"conflict (skipped during apply): {src.relative_to(args.root)} -> {dst.relative_to(args.root)}")
     print(json.dumps({
         "root": str(args.root),
         "renames": len(renames),
-        "conflicts": len(conflicts),
+        "conflicts": len(conflicts) + len(apply_conflicts),
         "applied": args.apply,
     }, indent=2, sort_keys=True))
     return 0
