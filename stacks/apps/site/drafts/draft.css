@@ -2,45 +2,51 @@
 html, body { width: 100%; height: 100%; margin: 0; }
 body {
   overflow: hidden;
-  font-family: "Helvetica Neue", Arial, sans-serif;
-  background: #02040a;
+  background: #000;
+  font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
 }
 .stage {
-  position: relative;
-  isolation: isolate;
   display: grid;
   place-items: center;
   width: 100%;
   height: 100%;
   overflow: hidden;
+  perspective: 1400px;
 }
-.spin-wrap { perspective: 1500px; }
+.spin-wrap { perspective: 1400px; }
 .word-spin {
   transform-style: preserve-3d;
   will-change: transform;
   animation: turn 12s steps(360, end) infinite;
 }
 @keyframes turn {
-  from { transform: rotateX(-5deg) rotateY(0deg); }
-  to   { transform: rotateX(-5deg) rotateY(360deg); }
+  from { transform: rotateX(-6deg) rotateY(-20deg); }
+  to   { transform: rotateX(-6deg) rotateY(340deg); }
 }
-.logo {
+.word {
+  position: relative;
+  display: inline-block;
+  transform-style: preserve-3d;
+  line-height: .9;
+}
+.face,
+.layer {
   display: block;
-  width: min(92vw, 1180px);
-  height: auto;
-  overflow: visible;
+  font-size: clamp(64px, 17vw, 230px);
+  font-weight: 700;
+  letter-spacing: .04em;
+  white-space: nowrap;
 }
-.draft-tag {
-  position: fixed;
-  left: 22px;
-  bottom: 18px;
-  z-index: 2;
-  color: rgba(255, 255, 255, .42);
-  font: 600 11px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace;
-  letter-spacing: .18em;
-  text-transform: uppercase;
+.layer {
+  position: absolute;
+  inset: 0;
   pointer-events: none;
 }
-@media (max-width: 600px) {
-  .draft-tag { left: 14px; bottom: 12px; font-size: 9px; }
+.face {
+  position: relative;
+  color: transparent;
+  background: linear-gradient(180deg, #f2f4f6 0%, #b9c0c7 38%, #747c85 49%, #d6dce2 58%, #929aa3 78%, #e5e9ee 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-stroke: .5px rgba(255, 255, 255, .25);
 }

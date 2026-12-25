@@ -3,95 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MALICE — Aqua</title>
+<title>MALICE</title>
 <link rel="stylesheet" href="/drafts/draft.css">
 <style>
-  body {
-    background:
-      radial-gradient(ellipse 80% 58% at 50% 34%, #eafaff 0%, #8bd4ff 14%, #2f98f4 34%, #0b5cd0 56%, #05297a 78%, #02133f 100%);
-  }
-  .capsule {
-    position: relative;
-    display: grid;
-    place-items: center;
-    width: min(94vw, 1080px);
-    aspect-ratio: 3.25 / 1;
-    border-radius: 999px;
-    border: 1px solid rgba(214, 244, 255, .65);
-    background:
-      linear-gradient(180deg, rgba(255, 255, 255, .55) 0%, rgba(255, 255, 255, .08) 36%, rgba(0, 16, 60, .16) 56%, rgba(0, 12, 42, .6) 100%),
-      linear-gradient(120deg, #0a43a8 0%, #0d78e4 26%, #053386 50%, #0a63cb 73%, #032266 100%);
-    box-shadow:
-      inset 0 2px 1px rgba(255, 255, 255, .8),
-      inset 0 -4px 3px rgba(0, 0, 0, .48),
-      0 28px 70px rgba(0, 16, 70, .62),
-      0 0 90px rgba(101, 199, 255, .38);
-  }
-  .capsule::before {
-    content: "";
-    position: absolute;
-    inset: 6% 7% auto;
-    height: 30%;
-    border-radius: 999px;
-    background: linear-gradient(180deg, rgba(255, 255, 255, .42), rgba(255, 255, 255, 0));
-    pointer-events: none;
-  }
-  .shine {
-    position: absolute;
-    top: 7%;
-    left: 10%;
-    width: 14%;
-    height: 24%;
-    border-radius: 50%;
-    background: rgba(255, 255, 255, .5);
-    filter: blur(18px);
-    pointer-events: none;
-  }
-  .bubble {
-    position: absolute;
-    border-radius: 50%;
-    border: 1px solid rgba(255, 255, 255, .55);
-    background: radial-gradient(circle at 34% 28%, rgba(255, 255, 255, .94), rgba(206, 239, 255, .16) 42%, transparent 68%);
-  }
-  .b1 { width: 74px; height: 74px; top: 12%; right: 11%; }
-  .b2 { width: 38px; height: 38px; top: 22%; right: 19%; }
-  .b3 { width: 28px; height: 28px; bottom: 15%; left: 14%; }
-  .logo { width: min(84vw, 950px); }
-  .draft-tag { color: rgba(226, 246, 255, .68); }
+  .face { font-family: Georgia, "Times New Roman", serif; font-weight: 700; letter-spacing: .08em; }
+  .face,
+  .layer { font-size: clamp(60px, 15vw, 205px); }
+  .word-spin { animation-duration: 15s; animation-timing-function: steps(450, end); }
 </style>
 </head>
 <body>
 <div class="stage">
-  <div class="bubble b1"></div>
-  <div class="bubble b2"></div>
-  <div class="bubble b3"></div>
-  <div class="capsule">
-    <span class="shine"></span>
-    <div class="spin-wrap">
-      <div class="word-spin">
-        <svg class="logo" viewBox="0 0 1200 360" role="img" aria-label="MALICE">
-          <defs>
-            <linearGradient id="aqua-silver" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stop-color="#ffffff"/>
-              <stop offset=".16" stop-color="#d9f1ff"/>
-              <stop offset=".32" stop-color="#ffffff"/>
-              <stop offset=".46" stop-color="#8aa9c9"/>
-              <stop offset=".58" stop-color="#f5fdff"/>
-              <stop offset=".76" stop-color="#a9c4dd"/>
-              <stop offset=".9" stop-color="#ffffff"/>
-              <stop offset="1" stop-color="#7f9fbe"/>
-            </linearGradient>
-          </defs>
-          <g font-family="Arial Black, Impact, Helvetica Neue, sans-serif" font-size="208"
-             font-weight="900" letter-spacing="8" text-anchor="middle" dominant-baseline="central">
-            <text x="600" y="192" fill="#00143d" opacity=".8">MALICE</text>
-            <text x="600" y="180" fill="url(#aqua-silver)" stroke="#ffffff" stroke-opacity=".85" stroke-width="1.8">MALICE</text>
-          </g>
-        </svg>
-      </div>
+  <div class="spin-wrap">
+    <div class="word-spin">
+      <div class="word" data-depth="26"><span class="face">MALICE</span></div>
     </div>
   </div>
 </div>
-<div class="draft-tag">05 / Aqua</div>
+<script src="/drafts/draft.js"></script>
 </body>
 </html>
