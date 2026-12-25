@@ -30,7 +30,7 @@ function environment() {
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, 1024, 512);
 
-  const key = ctx.createRadialGradient(260, 120, 0, 260, 120, 430);
+  const key = ctx.createRadialGradient(768, 256, 0, 768, 256, 390);
   key.addColorStop(0, '#ffffff');
   key.addColorStop(0.12, '#f4f7fa');
   key.addColorStop(0.35, '#7b8692');
@@ -39,8 +39,8 @@ function environment() {
   ctx.fillStyle = key;
   ctx.fillRect(0, 0, 1024, 512);
 
-  const rim = ctx.createRadialGradient(830, 170, 0, 830, 170, 250);
-  rim.addColorStop(0, 'rgba(255,255,255,.75)');
+  const rim = ctx.createRadialGradient(768, 256, 0, 768, 256, 180);
+  rim.addColorStop(0, 'rgba(255,255,255,.85)');
   rim.addColorStop(0.35, 'rgba(160,178,198,.3)');
   rim.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = rim;
@@ -60,15 +60,15 @@ function environment() {
 scene.environment = environment();
 
 const keyLight = new THREE.DirectionalLight(0xffffff, 3.2);
-keyLight.position.set(-4, 7, 6);
+keyLight.position.set(0, 0.7, 12);
 scene.add(keyLight);
 
 const fillLight = new THREE.DirectionalLight(0xcfe0ff, 1.0);
-fillLight.position.set(5, 1, 4);
+fillLight.position.set(5, 1.5, 8);
 scene.add(fillLight);
 
 const sheen = new THREE.PointLight(0xffffff, 620, 40, 2);
-sheen.position.set(-3, 4.5, 9);
+sheen.position.set(0, 0.5, 13);
 scene.add(sheen);
 
 const faceMaterial = new THREE.MeshPhysicalMaterial({
