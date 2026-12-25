@@ -16,7 +16,7 @@ echo "deb [signed-by=/usr/share/keyrings/tailscale-archive-keyring.gpg] https://
 apt-get update
 # wireguard is permanent, not transitional: wg0 carries the VPS return path for
 # chill public vhosts. Tailscale is for roaming devices only.
-apt-get install -y cockpit docker-ce docker-compose-plugin intel-gpu-tools python3-mutagen python3-yaml qemu-guest-agent restic rsync shellcheck sqlite3 tailscale ufw unattended-upgrades wireguard
+apt-get install -y cockpit docker-ce docker-compose-plugin intel-gpu-tools lego python3-mutagen python3-yaml qemu-guest-agent restic rsync shellcheck sqlite3 tailscale ufw unattended-upgrades wireguard
 
 getent group 54001 >/dev/null || groupadd --system --gid 54001 homelab-dashboard
 install -d /opt/stacks

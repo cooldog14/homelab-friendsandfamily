@@ -862,22 +862,6 @@
           h('td', { class: 'right mono', text: num(route.tls_days) ? route.tls_days.toFixed(0) + ' d' : '—' }));
       })))));
     body.appendChild(h('div', { class: 'panel-note faint', text: 'public routes are judged by the blackbox probe on chill-01 (hairpin), not from the internet' }));
-
-    body.appendChild(h('h3', { text: 'TCP DNAT probes' }));
-    const tcp = network.tcp_probes || [];
-    body.appendChild(tcp.length
-      ? h('div', { class: 'table-wrap' }, h('table', {},
-        h('thead', {}, h('tr', {},
-          h('th', { text: 'service' }), h('th', { class: 'right', text: 'port' }),
-          h('th', { text: 'proto' }), h('th', { text: 'state' }), h('th', { class: 'right', text: 'latency' }))),
-        h('tbody', {}, tcp.map((probe) => h('tr', {},
-          h('td', { text: probe.label || probe.instance }),
-          h('td', { class: 'right mono', text: probe.port ? String(probe.port) : '—' }),
-          h('td', { class: 'mono muted', text: probe.proto || 'tcp' }),
-          h('td', { class: probe.success ? 'state-ok' : 'state-alert' },
-            h('span', { class: 'dot' }), probe.success ? 'ok' : 'fail'),
-          h('td', { class: 'right mono', text: num(probe.latency_ms) ? Math.round(probe.latency_ms) + ' ms' : '—' }))))))
-      : h('div', { class: 'empty', text: 'no TCP probes' }));
     restoreScroll(body);
   }
 

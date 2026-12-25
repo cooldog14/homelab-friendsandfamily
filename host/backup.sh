@@ -28,7 +28,8 @@ chmod 700 "$DUMP_DIR"
 
 log() { printf '[%s] %s\n' "$(date -Is)" "$*"; }
 alert() {
-  curl -fsS -X POST -F "message=$1" -F "priority=5" "${ALERT_URL:-}" > /dev/null ||
+  printf 'url = %s\n' "${ALERT_URL:-}" | \
+    curl -fsS --config - -X POST -F "message=$1" -F "priority=5" > /dev/null ||
     logger -p user.err "homelab alert delivery failed: $1"
 }
 
@@ -100,6 +101,32 @@ sql_backup() {
     SQLITE_FAILED="${SQLITE_FAILED}${SQLITE_FAILED:+, }$src"
   fi
 }
+# Paused containers must be resumed even if the backup aborts mid-dump.
+QUIESCE_FAILED=
+SUWAYOMI_PAUSED=
+FB_PAUSED=
+JELLYFIN_PAUSED=
+cleanup_live_state() {
+  if [ "$FB_PAUSED" != "" ]; then
+    docker unpause "$FB_PAUSED" >/dev/null 2>&1 || {
+      log "FAILED to unpause $FB_PAUSED"
+      alert "$FB_PAUSED remains paused on $(hostname)"
+    }
+  fi
+  if [ "$SUWAYOMI_PAUSED" = 1 ]; then
+    docker unpause media-suwayomi-1 >/dev/null 2>&1 || {
+      log "FAILED to unpause media-suwayomi-1"
+      alert "media-suwayomi-1 remains paused on $(hostname)"
+    }
+  fi
+  if [ "$JELLYFIN_PAUSED" = 1 ]; then
+    docker unpause media-jellyfin-1 >/dev/null 2>&1 || {
+      log "FAILED to unpause media-jellyfin-1"
+      alert "media-jellyfin-1 remains paused on $(hostname)"
+    }
+  fi
+}
+trap cleanup_live_state EXIT
 # NOTE: filebrowser's bbolt files are not SQLite; their raw restic copies are
 # outside the SQLite dump path. Dump the SQLite side of each Filebrowser.
 sql_backup /opt/stacks/apps/state/filebrowser-quantum/database.sqlite "$DUMP_DIR/filebrowser-quantum.sqlite"
@@ -117,7 +144,24 @@ sql_backup /opt/stacks/media/state/slskd/data/search.db "$DUMP_DIR/slskd-search.
 # /config. Its library index is disposable and rebuilt from the music files.
 sql_backup /opt/stacks/media/state/codetta/config/listening.sqlite3 "$DUMP_DIR/codetta-listening.sqlite3"
 sql_backup /opt/stacks/media/state/codetta/config/musicbrainz-refresh.sqlite3 "$DUMP_DIR/codetta-musicbrainz-refresh.sqlite3"
+# Jellyfin writes continuously; pause it only for the SQLite dump.
+if docker inspect -f '{{.State.Running}}' media-jellyfin-1 2>/dev/null | grep -qx true; then
+  if docker pause media-jellyfin-1 >/dev/null 2>&1; then
+    JELLYFIN_PAUSED=1
+  else
+    QUIESCE_FAILED="${QUIESCE_FAILED}${QUIESCE_FAILED:+, }jellyfin-pause"
+  fi
+fi
 sql_backup /opt/stacks/media/state/jellyfin-config/data/jellyfin.db "$DUMP_DIR/jellyfin.db"
+if [ "$JELLYFIN_PAUSED" = 1 ]; then
+  JELLYFIN_PAUSED=
+  if docker unpause media-jellyfin-1 >/dev/null 2>&1; then
+    log "jellyfin resumed"
+  else
+    QUIESCE_FAILED="${QUIESCE_FAILED}${QUIESCE_FAILED:+, }jellyfin-resume"
+    log "jellyfin unpause FAILED"
+  fi
+fi
 sql_backup /opt/stacks/observability/state/gotify/gotify.db "$DUMP_DIR/gotify.db"
 # Personal stack (moved from debian-01): consistent SQLite dumps.
 sql_backup /mnt/fast/personal/state/vaultwarden/db.sqlite3 "$DUMP_DIR/vaultwarden.db"
@@ -129,27 +173,6 @@ done
 if [ -n "$PG_FAILED" ] || [ -n "$SQLITE_FAILED" ]; then
   log "database dump incomplete: PG=[$PG_FAILED] SQLite=[$SQLITE_FAILED] (backup continuing; final status decides the alert)"
 fi
-
-# Suwayomi uses H2, which cannot be hot-copied with sqlite3; pause only long
-# enough for an atomic tar.
-QUIESCE_FAILED=
-SUWAYOMI_PAUSED=
-FB_PAUSED=
-cleanup_live_state() {
-  if [ "$FB_PAUSED" != "" ]; then
-    docker unpause "$FB_PAUSED" >/dev/null 2>&1 || {
-      log "FAILED to unpause $FB_PAUSED"
-      alert "$FB_PAUSED remains paused on $(hostname)"
-    }
-  fi
-  if [ "$SUWAYOMI_PAUSED" = 1 ]; then
-    docker unpause media-suwayomi-1 >/dev/null 2>&1 || {
-      log "FAILED to unpause media-suwayomi-1"
-      alert "media-suwayomi-1 remains paused on $(hostname)"
-    }
-  fi
-}
-trap cleanup_live_state EXIT
 
 # bbolt cannot be dumped with sqlite3. Pause each Filebrowser just long enough
 # for a consistent copy, then resume it before the potentially long restic run.
@@ -173,15 +196,16 @@ filebrowser_bolt_copy() {
     QUIESCE_FAILED="${QUIESCE_FAILED}${QUIESCE_FAILED:+, }${container}-copy"
   fi
   if [ "$FB_PAUSED" = "$container" ]; then
-    if docker unpause "$container" >/dev/null 2>&1; then
-      FB_PAUSED=
-    else
+    FB_PAUSED=
+    if ! docker unpause "$container" >/dev/null 2>&1; then
       QUIESCE_FAILED="${QUIESCE_FAILED}${QUIESCE_FAILED:+, }${container}-resume"
     fi
   fi
 }
 filebrowser_bolt_copy apps-filebrowser-1 /opt/stacks/apps/state/filebrowser-quantum/database.db "$DUMP_DIR/filebrowser-quantum.boltdb"
 
+# Suwayomi uses H2, which cannot be hot-copied with sqlite3; pause only long
+# enough for an atomic tar.
 if docker inspect -f '{{.State.Running}}' media-suwayomi-1 2>/dev/null | grep -qx true; then
   if docker pause media-suwayomi-1 >/dev/null 2>&1; then
     SUWAYOMI_PAUSED=1
@@ -200,8 +224,8 @@ else
   log "suwayomi archive FAILED (previous archive retained if present)"
 fi
 if [ "$SUWAYOMI_PAUSED" = 1 ]; then
+  SUWAYOMI_PAUSED=
   if docker unpause media-suwayomi-1 >/dev/null 2>&1; then
-    SUWAYOMI_PAUSED=
     log "suwayomi resumed"
   else
     QUIESCE_FAILED="${QUIESCE_FAILED}${QUIESCE_FAILED:+, }suwayomi-resume"
@@ -254,7 +278,7 @@ sys.exit("missing restic backup snapshot ID")
 PY
     ) || return 1
     log "snapshot $snapshot saved before classification"
-    if [ -z "$run_partial" ] && [ "${RESTIC_PRUNE:-1}" = 1 ]; then
+    if [ -z "$run_partial" ]; then
       restic tag --add backup-complete --remove backup-partial "$snapshot" || return 1
     fi
   else

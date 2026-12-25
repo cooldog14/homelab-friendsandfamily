@@ -170,36 +170,6 @@ PRIVATE_CADDY = """
 }
 """
 
-PUBLIC_CADDY = """
-# chill-01 public vhosts. Deployed by `make vps`.
-photos.malice.biz {
-	import public_proxy 2283
-}
-files.malice.biz {
-	import public_proxy 8086
-}
-screego.malice.biz {
-	import log_redacted
-	reverse_proxy 10.44.0.2:5050 {
-		header_up X-Real-IP {http.request.remote.host}
-	}
-}
-fiesta.malice.biz {
-	@cors_preflight method OPTIONS
-	handle @cors_preflight {
-		header Access-Control-Allow-Origin "https://player.malice.biz"
-		respond 204
-	}
-	log {
-		output file /var/log/caddy/access.log
-	}
-	reverse_proxy 10.44.0.2:5274 {
-		header_down -Access-Control-Allow-Origin
-	}
-}
-"""
-
-
 class CaddyTests(unittest.TestCase):
     def test_private_routes(self) -> None:
         routes = parsers.parse_private_caddy(PRIVATE_CADDY)
@@ -214,16 +184,6 @@ class CaddyTests(unittest.TestCase):
         # The `respond 404` fallback and the tls block are not routes.
         self.assertNotIn("unknown private service", by_host)
 
-    def test_public_routes(self) -> None:
-        routes = parsers.parse_public_caddy(PUBLIC_CADDY)
-        by_host = {route["host"]: route for route in routes}
-        self.assertEqual(by_host["photos.malice.biz"]["upstream"], "10.44.0.2:2283")
-        self.assertEqual(by_host["files.malice.biz"]["upstream"], "10.44.0.2:8086")
-        self.assertEqual(by_host["screego.malice.biz"]["upstream"], "10.44.0.2:5050")
-        # Nested blocks must not invent routes or lose the enclosing host.
-        self.assertEqual(by_host["fiesta.malice.biz"]["upstream"], "10.44.0.2:5274")
-        self.assertEqual(len(routes), 4)
-
     def test_repository_caddy_files(self) -> None:
         from pathlib import Path
 
@@ -231,13 +191,7 @@ class CaddyTests(unittest.TestCase):
         private = parsers.parse_private_caddy(
             (root / "stacks" / "edge" / "Caddyfile").read_text(encoding="utf-8")
         )
-        public: list[dict] = []
-        for site in sorted((root / "vps" / "sites").glob("*.caddy")):
-            public.extend(parsers.parse_public_caddy(site.read_text(encoding="utf-8")))
         self.assertGreaterEqual(len(private), 20)
-        self.assertGreaterEqual(len(public), 7)
-        names = [route["host"] for route in private + public]
-        self.assertEqual(len(names), len(set(names)), "duplicated vhost")
         private_hosts = [route["host"] for route in private]
         self.assertNotIn("home.h.malice.biz", private_hosts)
         self.assertIn("home.1x8.me", private_hosts)

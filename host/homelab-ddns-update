@@ -28,7 +28,8 @@ update_one() {
 
 	if [ -f "$last" ] && [ "$ip" = "$(cat "$last")" ]; then return 0; fi
 
-	response=$(curl -sS "$family" --max-time 15 -u "$INFOMANIAK_USER:$INFOMANIAK_PASS" \
+	userpass=$(printf '%s:%s' "$INFOMANIAK_USER" "$INFOMANIAK_PASS" | sed 's/\\/\\\\/g; s/"/\\"/g')
+	response=$(printf 'user = "%s"\n' "$userpass" | curl -sS "$family" --max-time 15 --config - \
 		"https://infomaniak.com/nic/update?hostname=$DDNS_NAME&myip=$ip") || {
 		logger -t homelab-ddns-update "Infomaniak $label request failed"
 		return 1

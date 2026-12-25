@@ -39,14 +39,16 @@ restore-immich:
 	ssh $(HOST) 'sudo bash -s' < host/restore-immich.sh
 
 check:
-	set -e; for s in $(STACKS); do (cd stacks/$$s; set -a; [ ! -f .env.example ] || . ./.env.example; set +a; docker compose config >/dev/null); done
+	set -e; for s in $(STACKS); do \
+	  (cd stacks/$$s; set -a; [ ! -f .env.example ] || . ./.env.example; set +a; \
+	   docker compose config --format json | python3 -c 'import json,sys; cfg=json.load(sys.stdin); bad=[f"{name}: {port}" for name,svc in (cfg.get("services") or {}).items() for port in (svc.get("ports") or []) if port.get("host_ip") in (None,"","0.0.0.0","::")]; sys.exit("Undocumented wide port bind(s): " + ", ".join(bad)) if bad else None'); \
+	done
 	# Edge uses adapt, not validate: the cloudflare DNS plugin rejects any
 	# non-real API token during provisioning, and the real token never leaves hosts.
 	docker run --rm -v "$(CURDIR)/stacks/edge/Caddyfile:/etc/caddy/Caddyfile:ro" ghcr.io/caddybuilds/caddy-cloudflare:2.11.9-alpine caddy adapt --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null
 	docker run --rm -v "$(CURDIR)/vps/Caddyfile:/etc/caddy/Caddyfile:ro" -v "$(CURDIR)/vps/sites:/etc/caddy/sites:ro" caddy:2 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 	PUBLIC_CADDY_SITES_DIR=vps/sites PRIVATE_CADDYFILE=stacks/edge/Caddyfile host/public-check.sh --config-lint
-	wide_binds=$$(grep -RInE '^[[:space:]]*-[[:space:]]*"?(:|0\.0\.0\.0:)' stacks/*/docker-compose.yml || true); test -z "$$wide_binds" || { echo "Undocumented wide port bind(s):" >&2; echo "$$wide_binds" >&2; exit 1; }
-	host_net=$$(grep -RInE '^[[:space:]]*network_mode:[[:space:]]*host' stacks/*/docker-compose.yml | grep -Ev 'stacks/(comms|observability|personal)/docker-compose.yml' || true); test -z "$$host_net" || { echo "Undocumented host network service(s):" >&2; echo "$$host_net" >&2; exit 1; }
+	host_net=$$(grep -RInE '^[[:space:]]*network_mode:[[:space:]]*host' stacks/*/docker-compose.yml | grep -Ev 'stacks/(observability|personal)/docker-compose.yml' || true); test -z "$$host_net" || { echo "Undocumented host network service(s):" >&2; echo "$$host_net" >&2; exit 1; }
 	$(SHELLCHECK) bootstrap.sh stacks/prepare-dirs.sh host/backup.sh host/restore-test.sh host/restore-immich.sh host/backup-watchdog.sh host/public-check.sh host/homelab-firewall-neko host/homelab-metrics host/homelab-restic-check host/homelab-alert-check host/homelab-pipeline-check host/homelab-ddns-update host/homelab-lego-renew host/malice-smartd-config vps/bootstrap.sh vps/homelab-traffic-report
 	python3 -c 'import ast,sys; [ast.parse(open(f, encoding="utf-8").read(), f) for f in sys.argv[1:]]' host/homelab-backup-stats host/homelab-restic-retention host/homelab-audit host/homelab-download-payloads host/homelab-dashboard-containers host/homelab-music-dedupe host/homelab-music-organize stacks/observability/dashboard/*.py
 	python3 host/check-alert-rules.py

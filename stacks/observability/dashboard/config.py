@@ -119,12 +119,11 @@ def title_case(value: str) -> str:
 @dataclass(frozen=True)
 class DashboardConfig:
     public_domain: str = "malice.biz"
-    private_domain: str = "h.malice.biz"
+    private_domain: str = "1x8.me"
     categories: tuple[dict, ...] = ()
     stack_categories: Mapping[str, str] = field(default_factory=dict)
     services: Mapping[str, dict] = field(default_factory=dict)
     extra_services: tuple[dict, ...] = ()
-    dnat: tuple[dict, ...] = ()
 
     def meta(self, service_id: str) -> dict:
         return dict(self.services.get(service_id) or {})
@@ -173,10 +172,9 @@ def load_config(path: str | os.PathLike[str] | None = None) -> DashboardConfig:
 
     return DashboardConfig(
         public_domain=str(raw.get("public_domain") or "malice.biz"),
-        private_domain=str(raw.get("private_domain") or "h.malice.biz"),
+        private_domain=str(raw.get("private_domain") or "1x8.me"),
         categories=tuple(as_dict(row) for row in as_tuple(raw.get("categories"))),
         stack_categories=as_dict(raw.get("stack_categories")),
         services={str(k): as_dict(v) for k, v in as_dict(raw.get("services")).items()},
         extra_services=tuple(as_dict(row) for row in as_tuple(raw.get("extra_services"))),
-        dnat=tuple(as_dict(row) for row in as_tuple(raw.get("dnat"))),
     )

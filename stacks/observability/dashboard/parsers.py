@@ -200,9 +200,6 @@ def parse_compose(text: str, stack: str) -> dict:
 _COMMENT_RE = re.compile(r"\s+#.*$")
 _PRIVATE_ALIAS_RE = re.compile(r"^@(\S+)\s+host\s+(.+?)\s*$")
 _PRIVATE_PROXY_RE = re.compile(r"^reverse_proxy\s+@(\S+)\s+(\S+)")
-_PUBLIC_SITE_RE = re.compile(r"^(\S+)\s*\{$")
-_PUBLIC_IMPORT_RE = re.compile(r"^import\s+public_proxy\s+(\S+)")
-_PUBLIC_PROXY_RE = re.compile(r"^reverse_proxy\s+(\S+)")
 
 
 def strip_comment(line: str) -> str:
@@ -235,50 +232,6 @@ def parse_private_caddy(text: str) -> list[dict]:
                         "matcher": proxy.group(1),
                     }
                 )
-    return routes
-
-
-def parse_public_caddy(text: str) -> list[dict]:
-    """Route table of one VPS site file (`host { ... }` blocks)."""
-    routes: list[dict] = []
-    host: str | None = None
-    depth = 0
-    for raw in text.splitlines():
-        line = strip_comment(raw)
-        if not line:
-            continue
-        if depth == 0:
-            site = _PUBLIC_SITE_RE.match(line)
-            if site:
-                host = site.group(1)
-                depth = line.count("{") - line.count("}")
-            continue
-        if host:
-            imported = _PUBLIC_IMPORT_RE.match(line)
-            if imported:
-                routes.append(
-                    {
-                        "exposure": "public",
-                        "host": host,
-                        "upstream": f"10.44.0.2:{imported.group(1)}",
-                        "matcher": None,
-                    }
-                )
-            else:
-                proxy = _PUBLIC_PROXY_RE.match(line)
-                if proxy:
-                    routes.append(
-                        {
-                            "exposure": "public",
-                            "host": host,
-                            "upstream": proxy.group(1),
-                            "matcher": None,
-                        }
-                    )
-        depth += line.count("{") - line.count("}")
-        if depth <= 0:
-            depth = 0
-            host = None
     return routes
 
 
