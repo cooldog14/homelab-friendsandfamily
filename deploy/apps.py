@@ -358,8 +358,10 @@ def main(action, sha, approval=None):
             for name, (_, _, _, status, health, _) in rows.items():
                 require(status == 'running' and health == 'healthy',
                         f'{stack}/{name}: unhealthy or stopped; resolve incident first')
-        require(all(f'{s}/{n}' in images for s, (cfg, _, _) in plans.items() for n in cfg),
-                'New services require an explicit provisioning review')
+        new_services = sorted(f'{s}/{n}' for s, (cfg, _, _) in plans.items() for n in cfg if f'{s}/{n}' not in images)
+        provisioned = set(filter(None, os.getenv('PROVISION', '').split(',')))
+        require(set(new_services) <= provisioned,
+                'New services require explicit provisioning review: ' + ', '.join(new_services))
         for stack, (cfg, todo, _) in plans.items():
             for name in todo:
                 image = cfg[name]['image']

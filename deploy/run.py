@@ -47,6 +47,8 @@ def main(action, scope=None):
         command.append(unit)
     if action == 'apply' and scope == 'apps':
         command.append(approval.split(':')[1])
+        if os.getenv('PROVISION'):
+            command = ['env', f'PROVISION={os.environ["PROVISION"]}', *command]
     ssh = shlex.split(os.environ['VPS_SSH']) if scope == 'vps' else ['ssh', os.environ['HOST']]
     data = sp.check_output(['git', 'archive', '--format=tar', sha, '--', script, *paths])
     # No user-writable staging directory between extraction and privileged use.
