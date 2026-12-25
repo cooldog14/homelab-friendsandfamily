@@ -22,6 +22,9 @@ transfers:
 shares:
   directories:
     - "[Music]/data/media/music"
+    - "[Movies]/data/media/movies"
+    - "[TV]/data/media/tv"
+    # Upload inboxes and in-flight downloads are not library content.
     - "!/data/media/music/inbox"
   filters:
     - \.ini$

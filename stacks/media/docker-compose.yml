@@ -479,6 +479,9 @@ services:
       - ./config/slskd/slskd.yml:/app/slskd.yml:ro
       - /mnt/data/media/music:/data/media/music:ro
       - /mnt/data/media/music/inbox/slskd:/data/media/music/inbox/slskd
+      # Library only: personal trees outside media (/mnt/pool/private) stay unshared.
+      - /mnt/pool/media/movies:/data/media/movies:ro
+      - /mnt/pool/media/tv:/data/media/tv:ro
     restart: unless-stopped
 
 networks:
