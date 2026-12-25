@@ -1,5 +1,23 @@
 # todo
 
+## Audit follow-ups (2026-12-25; full-repo audit)
+
+Fixed in working tree: backup retention accepts `/mnt/fast/personal` and the previous 5-path snapshots, SQLite dumps use a 120 s timeout, backup unit has `TimeoutStartSec=4h`, audit dropped the removed `blackbox-tcp` job, `homelab-firewall-neko` waits for the iptables lock and fails/verifies every DROP rule, and `homelab-music-organize` rejects `.`/`..` tags. Cockpit origin was already fixed in `500be91`.
+
+Review later (findings 7-18):
+- **VPS deploy order** (`deploy/vps.sh:87-89`): copies Caddy/nftables candidates to `/etc` before `nft -f` / reload; a failed apply leaves disk ahead of live and `make plan` says no change until reboot. Apply from the candidate first or restore the snapshot files on failure.
+- **Dashboard public inventory path** (`host/homelab-dashboard-containers:184`, `.service:21`, `bootstrap.sh:44-48`, `deploy/run.py:10`): collector reads `/usr/local/share/homelab-public-sites`, which nothing installs anymore; host deploy ships `vps/sites` unused. Install it during host deploy or read `prometheus/public.json`; otherwise stale routes and fresh-host collector failures.
+- **Rollback after adding a service** (`deploy/apps.py:300-302`): rollback passes new service names from the snapshot to the restored Compose file (`no such service`) and leaves the new container orphaned. Save container IDs, remove containers absent from restored config, and activate only restored services.
+- **Prometheus rule tests** (`Makefile:51`): `detection.test.yml` expected count was fixed in `500be91`, but `make check` still never runs `promtool test rules`; add the pinned-image check and remove or implement the phantom `host/check-alert-rules.py` comments (`homelab.yml:6`, `stacks/observability/docker-compose.yml:86`).
+- **Bootstrap missing binaries** (`bootstrap.sh:29-43`): fresh bootstrap installs/enables units for `homelab-ddns-update`, `homelab-lego-renew`, and misses `homelab-bulk-import`; add them to the install list so DDNS/lego do not fail 203/EXEC.
+- **Dashboard malformed upstream payload** (`stacks/observability/dashboard/parsers.py:438-439,498-509`, `snapshot.py:288,314`): non-dict `PlayState`/`media`/`requestedBy` raises and `/api/snapshot` returns 503 for all panels. Add `isinstance(..., dict)` guards or isolate each section.
+- **Dashboard HTTP handling** (`stacks/observability/dashboard/app.py:82,101,138-150`): no socket timeout on `ThreadingHTTPServer` (slow body/header holds a thread; unbounded threads), and 413 on oversized body leaves bytes unread on keep-alive. Set `Handler.timeout = 10` and close on body errors (or drain).
+- **Retention tests** (`Makefile:51`): `homelab-restic-retention` is only ast-parsed; no test for classify/plan (complete/partial/legacy/restore-verified/keep 3, path sets). Add a small fake-snapshot unittest in `make check`.
+- **Retired Navidrome allowlist** (`host/homelab-firewall-neko:52`, `stacks/media/.env.example:1-2`): port `4533` still allowed from the VPS tunnel and stale Navidrome comments remain; remove both.
+- **HEAD sends body** (`stacks/observability/dashboard/app.py:126-133,174,184-185`): `do_HEAD` calls GET and `_json`/`/metrics` write bodies; skip body writes for HEAD.
+- **Vacuous parser test** (`stacks/observability/dashboard/tests/test_parsers.py:121`): conditional literal assertion never tests `parse_compose`; remove it or add a real jellyfin service to the fixture.
+- **Dead code (~44 lines)**: delete unused `homelab-restic-retention` options `--select-complete`, `--with-dump-set`, `CODETTA_DUMP_SET` and the `codetta-dumps-v1` tag (`host/backup.sh:258`), the empty `collect_logs` stub (`host/homelab-dashboard-containers:151-152`), and the dead `blackbox-tcp` query/label in `stacks/observability/dashboard/collectors.py:341,366-377`.
+
 ## VM merge: debian-01 (103) into chill-01 (started 2026-12-25)
 
 Decisions:

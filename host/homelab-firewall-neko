@@ -87,7 +87,7 @@ before=$(blocked_rules)
 while iptables -S DOCKER-USER 2>/dev/null | grep -q "$MARKER"; do
   rule=$(iptables -S DOCKER-USER 2>/dev/null | grep "$MARKER" | head -1 | sed 's/^-A/-D/')
   # shellcheck disable=SC2086
-  iptables $rule 2>/dev/null || break
+  iptables -w 10 $rule 2>/dev/null || break
 done
 
 # Every br-* EXCEPT edge's. comms_default is ephemeral (not pinned), so match by
@@ -99,7 +99,7 @@ for path in /sys/class/net/br-*; do
   # Pre-DNAT host IPs: blocks direct host services (Cockpit :9090 via
   # 172.17.0.1, LAN, tailnet).
   for dst in 10.44.0.2 172.17.0.1 192.168.1.0/24 100.64.0.0/10; do
-    iptables -I DOCKER-USER -i "$br" -d "$dst" -m comment --comment "$MARKER" -j DROP 2>/dev/null || true
+    iptables -w 10 -I DOCKER-USER -i "$br" -d "$dst" -m comment --comment "$MARKER" -j DROP
   done
   # Post-DNAT cross-bridge: DNAT rewrites dst before filter, so the rules above
   # miss published-port traffic. Block container->other-bridge instead. Safe:
@@ -111,14 +111,14 @@ for path in /sys/class/net/br-*; do
     other=${other_path##*/}
     [ "$other" = "$br" ] && continue
     [ "$other" = "$edge_br" ] && continue
-    iptables -I DOCKER-USER -i "$br" -o "$other" -m comment --comment "$MARKER" -j DROP 2>/dev/null || true
+    iptables -w 10 -I DOCKER-USER -i "$br" -o "$other" -m comment --comment "$MARKER" -j DROP
   done
 done
 
 # Prometheus must scrape the hypervisor exporter over Tailscale. This single
 # source/destination/port exception is inserted above the block rules.
 if [ -n "$obs_br" ]; then
-  iptables -I DOCKER-USER 1 -i "$obs_br" -d "$MALICE_TAILNET_IP" -p tcp --dport 9100 \
+  iptables -w 10 -I DOCKER-USER 1 -i "$obs_br" -d "$MALICE_TAILNET_IP" -p tcp --dport 9100 \
     -m comment --comment "$MARKER-allow-malice" -j ACCEPT
 fi
 
@@ -127,7 +127,7 @@ fi
 # bridge block rules. Do not widen it to new connections or other ports.
 media_br=$(bridge_for media_default)
 if [ -n "$media_br" ]; then
-  iptables -I DOCKER-USER 1 -i "$media_br" -o eth0 -d 192.168.1.0/24 \
+  iptables -w 10 -I DOCKER-USER 1 -i "$media_br" -o eth0 -d 192.168.1.0/24 \
     -p tcp --sport 8096 -m conntrack --ctstate ESTABLISHED,RELATED \
     -m comment --comment "$MARKER-allow-jellyfin-lan" -j ACCEPT
 fi
@@ -143,14 +143,27 @@ if [ -z "$after" ]; then
   echo "no isolation rules were installed" >&2
   exit 1
 fi
+isolated=''
 for path in /sys/class/net/br-*; do
   [ -e "$path" ] || continue
   br=${path##*/}
   [ "$br" = "$edge_br" ] && continue
-  printf '%s\n' "$after" | grep -q -- "-i $br " || {
-    echo "isolation rule missing for $br" >&2
-    exit 1
-  }
+  isolated="$isolated $br"
+done
+for br in $isolated; do
+  for dst in 10.44.0.2 172.17.0.1 192.168.1.0/24 100.64.0.0/10; do
+    iptables -w 10 -C DOCKER-USER -i "$br" -d "$dst" -m comment --comment "$MARKER" -j DROP || {
+      echo "isolation rule missing for $br -> $dst" >&2
+      exit 1
+    }
+  done
+  for other in $isolated; do
+    [ "$other" = "$br" ] && continue
+    iptables -w 10 -C DOCKER-USER -i "$br" -o "$other" -m comment --comment "$MARKER" -j DROP || {
+      echo "isolation rule missing for $br -> $other" >&2
+      exit 1
+    }
+  done
 done
 
 report_change "$before" "$after"

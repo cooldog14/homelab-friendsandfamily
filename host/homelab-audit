@@ -9,7 +9,7 @@ from urllib.parse import urlencode
 from urllib.request import ProxyHandler, build_opener
 
 URL = "http://127.0.0.1:9091/api/v1/query"
-PROBE_JOBS = {"blackbox-http", "blackbox-private", "blackbox-tcp"}
+PROBE_JOBS = {"blackbox-http", "blackbox-private"}
 JOBS = PROBE_JOBS | {
     "prometheus", "alertmanager", "dashboard", "node", "malice",
     "cadvisor", "blackbox", "gotify-bridge",
