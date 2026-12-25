@@ -1,4 +1,17 @@
 services:
+  site:
+    image: ghcr.io/caddybuilds/caddy-cloudflare:2.11.9-alpine
+    command: caddy file-server --root /srv --listen :8080
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: unless-stopped
+    ports:
+      - "10.44.0.2:8100:8080"
+    volumes:
+      - ./site:/srv:ro
+
   filebrowser:
     image: ghcr.io/gtsteffaniak/filebrowser:2.0.2-stable
     security_opt:
