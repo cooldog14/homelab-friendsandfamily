@@ -1,6 +1,40 @@
 # todo
 
-## Current follow-up (2026-12-24; supersedes older plans below)
+## Current follow-up (2026-12-25; supersedes older plans below)
+
+- **JellyFiesta/Codetta:** JellyFiesta engine API deployed at
+  `91d6ad796cf8386f2dae8b52fa168defa0635b48`; container healthy, and
+  `/health`, `/queue`, `/search/albums`, `/albums/{id}` verified. No host
+  port is published. Codetta integration commit
+  `1ee0a2c775ed6e95c1df481d56261f91ddd40be0` and music organizer commit
+  `047a5cf636155ac0500c1fef952404a82faebb80` are pushed to `origin/main`.
+  Codetta is pinned to `ghcr.io/cooldog14/codetta:0.25.2-jf`, configured
+  with `/inbox` and JellyFiesta env/mount; deploy and verify succeeded.
+  Config backup is on chill-01 at
+  `/opt/stacks/media/state/codetta/config-backup-20261225-192222.tar.gz`;
+  `0.17.0` image remains available for rollback.
+- **Open JellyFiesta/Codetta:** The `0.25.2-jf` image is only locally loaded
+  on chill-01 (linux/amd64, sha256
+  `566801d65c328e7458c5e5ad763a6c9bf3419e3b03d6e716a88fb6d21da35a1d`).
+  Codetta fork commit `404001b4884897752ad9f6db2a90413cea1b52a5` is local
+  on `feature/jellyfiesta`; tests: 93 passed. GitHub fork creation/push and
+  GHCR publish are blocked by missing GitHub/registry credentials. Publish
+  the fork/image or choose another distribution, then update deployment.
+- **Live validation:** Complete end-to-end `!jf` validation via Codetta
+  API/UI: use the correct `Host: codetta.h.malice.biz` (internal call without
+  it returned HTTP 421), search/request a small real album, poll its job,
+  and verify inbox handoff, matching/tagging/auto-file under `/music`, and
+  Navidrome/Jellyfin visibility. Never force-confirm partial albums; record
+  any test album path. Also verify config migration/login, external inbox,
+  existing Soulseek jobs, `!slskd` and Lidarr regression, and that Codetta
+  can reach `http://jellyfiesta:8077/health` from its container.
+- **Overlay mismatch:** The host override at
+  `/opt/jellyfiesta/jellyfiesta/compose.override.yaml` references
+  `fiesta-cache` and `fiesta-stage`, absent from v2 compose. v2 was deployed
+  without that override; resolve/document the mismatch and update the guide
+  if needed. Keep JellyFiesta without a published host port.
+- **Known limitation:** Codetta cancel stops polling only; the engine job may
+  continue and leave files in the JellyFiesta inbox.
 
 - **Backup:** `homelab-backup.service` failed on chill-01 at 04:35 UTC on Dec 24.
   Check the unit journal and latest complete local and cloud snapshots before
