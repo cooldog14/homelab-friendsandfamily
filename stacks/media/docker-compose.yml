@@ -420,7 +420,7 @@ services:
     environment:
       PUID: "1000"
       PGID: "1000"
-      CODETTA_ALLOWED_HOSTS: codetta.h.malice.biz
+      CODETTA_ALLOWED_HOSTS: codetta.1x8.me,codetta.h.malice.biz
       CODETTA_SLSKD: "on"
       CODETTA_SLSKD_URL: http://gluetun:5030
       CODETTA_SLSKD_API_KEY: ${SLSKD_API_KEY}

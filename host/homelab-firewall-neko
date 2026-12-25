@@ -28,7 +28,7 @@ if [ -n "$obs_br" ]; then
   # Tailscale fallback names to 100.64.0.0/10 from the private metrics bridge.
   # The published health endpoint has its own separate bridge.
   probe_rule="iifname \"$obs_br\" ip daddr 100.64.0.0/10 return
-    iifname \"$obs_br\" ip daddr 10.10.0.1 tcp dport 443 return"
+    iifname \"$obs_br\" ip daddr 10.10.0.1 tcp dport { 80, 443 } return"
 fi
 
 ingress_before=$(ingress_rules)
