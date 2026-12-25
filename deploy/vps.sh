@@ -1,8 +1,9 @@
 #!/bin/sh
 set -eu
 ROOT=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
-STATE=/var/lib/homelab-deploy/vps
-LOCK=/run/lock/homelab-deploy-vps.lock
+ETC=${VPS_ETC:-/etc}
+STATE=${VPS_STATE:-/var/lib/homelab-deploy/vps}
+LOCK=${VPS_LOCK:-/run/lock/homelab-deploy-vps.lock}
 MODE=${1:-}
 [ "$#" -ge 1 ] && [ "$#" -le 2 ] || { echo "usage: $0 plan|apply|rollback [unit]" >&2; exit 2; }
 case "$MODE" in plan|apply|rollback) ;; *) echo "usage: $0 plan|apply|rollback [unit]" >&2; exit 2;; esac
@@ -39,21 +40,21 @@ compare_live() {
     for f in "$src"/sites/*.caddy; do
         [ -f "$f" ] || continue
         name=${f##*/}
-        if ! cmp -s "$f" "/etc/caddy/sites/$name"; then
+        if ! cmp -s "$f" "$ETC/caddy/sites/$name"; then
             printf 'changed: sites/%s\n' "$name"
             caddy_changed=1
         fi
     done
-    for f in /etc/caddy/sites/*.caddy; do
+    for f in "$ETC"/caddy/sites/*.caddy; do
         [ -f "$f" ] || continue
         if [ ! -f "$src/sites/${f##*/}" ]; then
             [ "${2:-}" = allow-removal ] || { echo "refusing to remove live site ${f##*/}" >&2; return 1; }
             caddy_changed=1
         fi
     done
-    if ! cmp -s "$src/Caddyfile" /etc/caddy/Caddyfile; then echo 'changed: Caddyfile'; caddy_changed=1; fi
-    if ! same_rules "$src/nftables.conf" /etc/nftables.d/homelab_nat.conf; then echo 'changed: nftables.conf'; nat_changed=1; fi
-    if ! same_rules "$src/nftables-firewall.conf" /etc/nftables.d/homelab_firewall.conf; then echo 'changed: nftables-firewall.conf'; firewall_changed=1; fi
+    if ! cmp -s "$src/Caddyfile" "$ETC/caddy/Caddyfile"; then echo 'changed: Caddyfile'; caddy_changed=1; fi
+    if ! same_rules "$src/nftables.conf" "$ETC/nftables.d/homelab_nat.conf"; then echo 'changed: nftables.conf'; nat_changed=1; fi
+    if ! same_rules "$src/nftables-firewall.conf" "$ETC/nftables.d/homelab_firewall.conf"; then echo 'changed: nftables-firewall.conf'; firewall_changed=1; fi
 }
 
 snapshot_live() {
@@ -61,10 +62,10 @@ snapshot_live() {
     chmod 700 "$STATE"
     gen="$STATE/snapshot.$(date +%s).$$"
     mkdir -m 700 "$gen" "$gen/sites"
-    cp /etc/caddy/Caddyfile "$gen/Caddyfile"
-    for f in /etc/caddy/sites/*.caddy; do [ -f "$f" ] && cp "$f" "$gen/sites/"; done
-    cp /etc/nftables.d/homelab_nat.conf "$gen/nftables.conf"
-    cp /etc/nftables.d/homelab_firewall.conf "$gen/nftables-firewall.conf"
+    cp "$ETC/caddy/Caddyfile" "$gen/Caddyfile"
+    for f in "$ETC"/caddy/sites/*.caddy; do [ -f "$f" ] && cp "$f" "$gen/sites/"; done
+    cp "$ETC/nftables.d/homelab_nat.conf" "$gen/nftables.conf"
+    cp "$ETC/nftables.d/homelab_firewall.conf" "$gen/nftables-firewall.conf"
     chmod 600 "$gen/Caddyfile" "$gen/sites/"*.caddy "$gen/nftables.conf" "$gen/nftables-firewall.conf"
     old=$(readlink "$STATE/previous" 2>/dev/null || true)
     ln -s "${gen##*/}" "$STATE/previous.new"
@@ -76,34 +77,33 @@ deploy() {
     src=$1 caddy_changed=$2 nat_changed=$3 firewall_changed=$4 save=$5 remove_sites=$6
     [ "$caddy_changed$nat_changed$firewall_changed" != 000 ] || { echo 'VPS configuration already matches.'; return 0; }
     [ "$save" -eq 0 ] || snapshot_live
-    # Apply validated candidates before touching /etc: a failed load leaves
-    # disk equal to live so `make plan` still reports the outstanding work.
-    if [ "$nat_changed" -eq 1 ]; then nft -f "$src/nftables.conf"; fi
-    if [ "$firewall_changed" -eq 1 ]; then nft -f "$src/nftables-firewall.conf"; fi
-    if [ "$nat_changed$firewall_changed" != 00 ]; then
-        install -d -m 755 /etc/nftables.d
-        if [ "$nat_changed" -eq 1 ]; then install -m 644 "$src/nftables.conf" /etc/nftables.d/homelab_nat.conf; fi
-        if [ "$firewall_changed" -eq 1 ]; then install -m 644 "$src/nftables-firewall.conf" /etc/nftables.d/homelab_firewall.conf; fi
-    fi
+    # Apply and reload Caddy first so a reload failure leaves firewall/NAT untouched.
     if [ "$caddy_changed" -eq 1 ]; then
         backup=$(mktemp -d "$stage/vps-backup.XXXXXX")
         mkdir -p "$backup/sites"
-        if [ -f /etc/caddy/Caddyfile ]; then cp -p /etc/caddy/Caddyfile "$backup/Caddyfile"; fi
-        for f in /etc/caddy/sites/*.caddy; do if [ -f "$f" ]; then cp -p "$f" "$backup/sites/"; fi; done
-        install -d -m 755 /etc/caddy/sites
-        install -m 644 "$src/Caddyfile" /etc/caddy/Caddyfile
-        for f in "$src"/sites/*.caddy; do if [ -f "$f" ]; then install -m 644 "$f" "/etc/caddy/sites/${f##*/}"; fi; done
+        if [ -f "$ETC/caddy/Caddyfile" ]; then cp -p "$ETC/caddy/Caddyfile" "$backup/Caddyfile"; fi
+        for f in "$ETC"/caddy/sites/*.caddy; do if [ -f "$f" ]; then cp -p "$f" "$backup/sites/"; fi; done
+        install -d -m 755 "$ETC/caddy/sites"
+        install -m 644 "$src/Caddyfile" "$ETC/caddy/Caddyfile"
+        for f in "$src"/sites/*.caddy; do if [ -f "$f" ]; then install -m 644 "$f" "$ETC/caddy/sites/${f##*/}"; fi; done
         if [ "$remove_sites" -eq 1 ]; then
-            for f in /etc/caddy/sites/*.caddy; do [ -f "$src/sites/${f##*/}" ] || rm -f "$f"; done
+            for f in "$ETC"/caddy/sites/*.caddy; do [ -f "$src/sites/${f##*/}" ] || rm -f "$f"; done
         fi
         if ! systemctl reload caddy || ! systemctl is-active --quiet caddy; then
             echo 'Caddy reload failed; restoring previous configuration' >&2
-            if [ -f "$backup/Caddyfile" ]; then install -m 644 "$backup/Caddyfile" /etc/caddy/Caddyfile; else rm -f /etc/caddy/Caddyfile; fi
-            rm -f /etc/caddy/sites/*.caddy
-            for f in "$backup"/sites/*.caddy; do if [ -f "$f" ]; then install -m 644 "$f" "/etc/caddy/sites/${f##*/}"; fi; done
+            if [ -f "$backup/Caddyfile" ]; then install -m 644 "$backup/Caddyfile" "$ETC/caddy/Caddyfile"; else rm -f "$ETC/caddy/Caddyfile"; fi
+            rm -f "$ETC"/caddy/sites/*.caddy
+            for f in "$backup"/sites/*.caddy; do if [ -f "$f" ]; then install -m 644 "$f" "$ETC/caddy/sites/${f##*/}"; fi; done
             systemctl reload caddy >/dev/null 2>&1 || true
             return 1
         fi
+    fi
+    if [ "$nat_changed" -eq 1 ]; then nft -f "$src/nftables.conf"; fi
+    if [ "$firewall_changed" -eq 1 ]; then nft -f "$src/nftables-firewall.conf"; fi
+    if [ "$nat_changed$firewall_changed" != 00 ]; then
+        install -d -m 755 "$ETC/nftables.d"
+        if [ "$nat_changed" -eq 1 ]; then install -m 644 "$src/nftables.conf" "$ETC/nftables.d/homelab_nat.conf"; fi
+        if [ "$firewall_changed" -eq 1 ]; then install -m 644 "$src/nftables-firewall.conf" "$ETC/nftables.d/homelab_firewall.conf"; fi
     fi
 }
 

@@ -206,12 +206,20 @@ def main() -> int:
     if not ok:
         failed = True
 
-    if not SKIP_LOCAL and LOCAL_MOUNT.is_mount() and LOCAL_REPO.is_dir():
-        local_env = dict(base)
-        local_env["RESTIC_REPOSITORY"] = str(LOCAL_REPO)
-        lines, ok = repository_metrics("local", local_env, host, now)
-        body.extend(lines)
-        if not ok:
+    if not SKIP_LOCAL:
+        if LOCAL_MOUNT.is_mount() and LOCAL_REPO.is_dir():
+            local_env = dict(base)
+            local_env["RESTIC_REPOSITORY"] = str(LOCAL_REPO)
+            lines, ok = repository_metrics("local", local_env, host, now)
+            body.extend(lines)
+            if not ok:
+                failed = True
+        else:
+            print("homelab-backup-stats: local: backup mount or repository missing", file=sys.stderr)
+            body.extend([
+                f'homelab_backup_stats_success{{host="{host}",repository="local"}} 0',
+                f'homelab_backup_stats_timestamp_seconds{{host="{host}",repository="local"}} {int(now)}',
+            ])
             failed = True
 
     text = "\n".join(

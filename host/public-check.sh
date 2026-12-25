@@ -58,11 +58,22 @@ check_http() {
   code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$url" 2>/dev/null || true)
   case "$code" in
     2*|3*|401) echo "ok $code $url" ;;
-    *) echo "FAIL $code $url" >&2; FAIL=1 ;;
+    *) echo "FAIL $code $url" >&2; return 1 ;;
   esac
 }
 
+results=$(mktemp -d)
+trap 'rm -rf "$results"' EXIT
+pids=()
+i=0
 while IFS= read -r url; do
-  check_http "$url"
+  check_http "$url" > "$results/$i.out" 2> "$results/$i.err" &
+  pids+=("$!")
+  i=$((i + 1))
 done <<< "$urls"
+for idx in "${!pids[@]}"; do
+  if ! wait "${pids[$idx]}"; then FAIL=1; fi
+  cat "$results/$idx.out"
+  cat "$results/$idx.err" >&2
+done
 exit "$FAIL"
