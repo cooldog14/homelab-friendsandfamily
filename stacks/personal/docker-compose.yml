@@ -79,6 +79,12 @@ services:
       # Edge Caddy reaches the GUI through the Docker host gateway. UFW limits
       # 8384 to 172.18.0.0/16; sync 22000 stays on wg1/tailscale0/LAN rules.
       STGUIADDRESS: 172.17.0.1:8384
+    healthcheck:
+      # The image default probes 127.0.0.1:8384, which the gateway bind excludes.
+      test: ["CMD-SHELL", "curl -fsS -m 2 http://172.17.0.1:8384/rest/noauth/health | grep -q OK"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
     volumes:
       - /mnt/fast/personal/state/syncthing:/var/syncthing/config
       - /mnt/fast/personal/media/sync:/srv/media/sync
