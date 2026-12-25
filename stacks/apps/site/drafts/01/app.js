@@ -141,7 +141,7 @@ loader.load('/drafts/01/vendor/helvetiker_bold.typeface.json', (font) => {
     requestAnimationFrame(frame);
     if (now - last < interval - 1) return;
     last = now - ((now - last) % interval);
-    const angle = startAngle + ((now - start) / 1000) * (Math.PI * 2 / 10);
+    const angle = startAngle + ((now - start) / 1000) * (Math.PI * 2 / 16);
     spinner.rotation.y = angle;
     renderer.render(scene, camera);
   };
