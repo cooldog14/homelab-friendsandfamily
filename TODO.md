@@ -2,6 +2,11 @@
 
 ## Current follow-up (2026-12-25; supersedes older plans below)
 
+- **Aim (JellyFiesta/Codetta):** let Codetta's `!jf` search and request albums
+  from JellyFiesta; JellyFiesta acquires them asynchronously, and Codetta hands
+  the finished album to its Inbox so it is matched, tagged and filed into
+  `/music`. Existing Soulseek, Inbox and Jellyfin plugin flows must stay
+  unchanged, with rollback possible for both Codetta and JellyFiesta.
 - **JellyFiesta/Codetta:** JellyFiesta engine API deployed at
   `91d6ad796cf8386f2dae8b52fa168defa0635b48`; container healthy, and
   `/health`, `/queue`, `/search/albums`, `/albums/{id}` verified. No host
