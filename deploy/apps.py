@@ -17,7 +17,7 @@ SOURCE = Path.cwd() / 'stacks'
 STATE = Path('/var/lib/homelab-deploy/apps')
 PENDING = STATE / 'pending'
 PREVIOUS = STATE / 'previous'
-STACKS = ('apps', 'comms', 'docs', 'edge', 'games', 'media', 'observability', 'personal', 'photos')
+STACKS = ('apps', 'docs', 'edge', 'media', 'observability', 'personal', 'photos')
 DASH = Path('observability/dashboard')
 MARKERS = (Path('.deployed-meta'), Path('.deployed-commit'))
 
@@ -230,12 +230,6 @@ def retire(directory):
     shutil.rmtree(directory)
 
 
-def quiet_window(plans):
-    if 'mc' in plans.get('games', []):
-        status = run('docker', 'exec', 'games-mc-1', 'rcon-cli', 'list', label='Minecraft player check')
-        require(re.search(r'There are 0\b', status), 'Minecraft has players or status unknown; stopping')
-
-
 def activate(stack, services, force):
     args = ['up', '-d', '--no-build', '--pull', 'never', '--wait', '--wait-timeout', '360']
     if force:
@@ -265,7 +259,7 @@ def verify():
         dry = compose(LIVE, stack, '--dry-run', 'up', '-d', '--no-build', '--pull', 'never', combined=True)
         require(not actions(dry, stack), f'{stack}: Compose still reports pending changes')
     for url in ('http://127.0.0.1:9091/-/ready', 'http://127.0.0.1:9093/-/ready',
-                'https://home.h.malice.biz/', 'https://photos.malice.biz/api/server/ping'):
+                'https://home.1x8.me/', 'https://photos.malice.biz/api/server/ping'):
         run('curl', '-fsS', '--max-time', '8', '--retry', '4', '--retry-connrefused', url, label=url)
     ready = run('docker', 'exec', 'media-flaresolverr-1', 'curl', '-fsS', '--retry', '5', '--retry-connrefused',
                 '--max-time', '5', 'http://127.0.0.1:8191/', label='FlareSolverr readiness')
@@ -297,7 +291,6 @@ def rollback():
     old = PENDING if PENDING.exists() else PREVIOUS
     require(old.is_dir(), 'No application rollback saved')
     record = json.loads((old / 'inventory.json').read_text())
-    quiet_window(record['affected'])
     for stack in STACKS:
         compose(old, stack, 'config', '-q')
     for key, (ref, image) in record['images'].items():
@@ -374,7 +367,6 @@ def main(action, sha, approval=None):
                 'import app, metrics, snapshot', label='dashboard imports')
         modified = changes or any(todo for _, todo, _ in plans.values())
         if modified:
-            quiet_window({s: todo for s, (_, todo, _) in plans.items()})
             for stack in STACKS:
                 stable(stack, runtime[stack])
             require(approval == approval_key(changes, plans, runtime), 'Live files changed during staging')

@@ -107,7 +107,6 @@ sql_backup /opt/stacks/apps/state/filebrowser-quantum/database.sqlite "$DUMP_DIR
 sql_backup /opt/stacks/apps/state/filebrowser-family/database.sqlite "$DUMP_DIR/filebrowser-family.sqlite"
 sql_backup /opt/stacks/apps/state/filebrowser-upload/database.sqlite "$DUMP_DIR/filebrowser-upload.sqlite"
 
-sql_backup /opt/stacks/comms/state/mumble/mumble-server.sqlite "$DUMP_DIR/mumble.sqlite"
 sql_backup /opt/stacks/media/state/navidrome/navidrome.db "$DUMP_DIR/navidrome.db"
 sql_backup /opt/stacks/media/state/prowlarr/prowlarr.db "$DUMP_DIR/prowlarr.db"
 sql_backup /opt/stacks/media/state/radarr/radarr.db "$DUMP_DIR/radarr.db"
@@ -135,10 +134,9 @@ if [ -n "$PG_FAILED" ] || [ -n "$SQLITE_FAILED" ]; then
   log "database dump incomplete: PG=[$PG_FAILED] SQLite=[$SQLITE_FAILED] (backup continuing; final status decides the alert)"
 fi
 
-# Minecraft: disable periodic saves and flush once. Suwayomi uses H2, which
-# cannot be hot-copied with sqlite3; pause only long enough for an atomic tar.
+# Suwayomi uses H2, which cannot be hot-copied with sqlite3; pause only long
+# enough for an atomic tar.
 QUIESCE_FAILED=
-MC_QUIESCED=
 SUWAYOMI_PAUSED=
 FB_PAUSED=
 cleanup_live_state() {
@@ -152,12 +150,6 @@ cleanup_live_state() {
     docker unpause media-suwayomi-1 >/dev/null 2>&1 || {
       log "FAILED to unpause media-suwayomi-1"
       alert "media-suwayomi-1 remains paused on $(hostname)"
-    }
-  fi
-  if [ "$MC_QUIESCED" = 1 ]; then
-    docker exec games-mc-1 rcon-cli save-on >/dev/null 2>&1 || {
-      log "FAILED to re-enable Minecraft saves"
-      alert "Minecraft save-on failed on $(hostname)"
     }
   fi
 }
@@ -195,26 +187,6 @@ filebrowser_bolt_copy() {
 filebrowser_bolt_copy apps-filebrowser-1 /opt/stacks/apps/state/filebrowser-quantum/database.db "$DUMP_DIR/filebrowser-quantum.boltdb"
 filebrowser_bolt_copy apps-filebrowser-family-1 /opt/stacks/apps/state/filebrowser-family/database.db "$DUMP_DIR/filebrowser-family.boltdb"
 filebrowser_bolt_copy apps-filebrowser-upload-1 /opt/stacks/apps/state/filebrowser-upload/database.db "$DUMP_DIR/filebrowser-upload.boltdb"
-
-if docker inspect -f '{{.State.Running}}' games-mc-1 2>/dev/null | grep -qx true; then
-  if docker exec games-mc-1 rcon-cli save-off >/dev/null 2>&1; then
-    MC_QUIESCED=1
-    if docker exec games-mc-1 rcon-cli save-all flush >/dev/null 2>&1; then
-      sleep 2
-      log "minecraft writes quiesced"
-    else
-      QUIESCE_FAILED="${QUIESCE_FAILED}${QUIESCE_FAILED:+, }minecraft-flush"
-      log "minecraft flush FAILED (raw snapshot may be inconsistent)"
-      # Restore autosave now; the exit trap retries if this attempt fails.
-      if docker exec games-mc-1 rcon-cli save-on >/dev/null 2>&1; then
-        MC_QUIESCED=
-      fi
-    fi
-  else
-    QUIESCE_FAILED="${QUIESCE_FAILED}${QUIESCE_FAILED:+, }minecraft-save-off"
-    log "minecraft quiesce FAILED (raw snapshot may be inconsistent)"
-  fi
-fi
 
 if docker inspect -f '{{.State.Running}}' media-suwayomi-1 2>/dev/null | grep -qx true; then
   if docker pause media-suwayomi-1 >/dev/null 2>&1; then

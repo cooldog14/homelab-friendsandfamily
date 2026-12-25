@@ -146,7 +146,6 @@ wireguard_metrics() {
   job_metrics homelab-download-payloads.timer homelab-download-payloads.service download-payloads
   job_metrics homelab-audit.timer homelab-audit.service audit
   job_metrics homelab-gelato-import.timer homelab-gelato-import.service gelato-import
-  job_metrics homelab-minecraft-restart.timer homelab-minecraft-restart.service minecraft-restart
   job_metrics homelab-dashboard-containers.timer homelab-dashboard-containers.service dashboard-containers
   job_metrics homelab-ddns-update.timer homelab-ddns-update.service ddns-update
   job_metrics homelab-lego-renew.timer homelab-lego-renew.service lego-renew

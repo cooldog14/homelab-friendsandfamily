@@ -9,22 +9,18 @@ categories:
   - {id: docs, label: Documents, order: 30}
   - {id: apps, label: "Files & Apps", order: 40}
   - {id: comms, label: Communications, order: 50}
-  - {id: games, label: Games, order: 60}
   - {id: observability, label: Observability, order: 70}
   - {id: edge, label: "Edge & Network", order: 80}
   - {id: infra, label: Infrastructure, order: 90}
 stack_categories: {apps: apps, comms: comms, docs: docs, edge: edge,
-                  games: games, media: media, observability: observability,
+                  media: media, observability: observability,
                   personal: apps, photos: photos, musicbot: comms}
 services:
   apps/filebrowser: {label: Files, private_host: files}
   apps/filebrowser-family: {label: "Family files", public_host: files}
   apps/filebrowser-upload: {label: "Upload drop", public_host: upload}
-  comms/mumble: {label: Mumble, note: "64738/tcp+udp", tcp_port: 64738}
   musicbot/lavalink: {internal: true}
   musicbot/lavamusic: {label: Musicbot, private_host: musicbot, public_host: bot}
-  comms/neko: {label: Neko, public_host: neko}
-  comms/screego: {label: Screego, public_host: screego}
 
   docs/paperless: {label: Paperless, public_host: paperless}
   docs/stirling-pdf: {label: "Stirling PDF", private_host: stirling}
@@ -32,7 +28,6 @@ services:
   docs/paperless-redis: {internal: true}
   docs/gotenberg: {internal: true}
   docs/tika: {internal: true}
-  games/mc: {label: Minecraft, note: "25565", tcp_port: 25565}
   media/aiostreams: {internal: true, note: "SSH tunnel · 127.0.0.1:8300"}
   observability/pipeline-health: {label: Pipeline health, public_host: health}
   media/jellyfin: {label: Jellyfin, private_host: jellyfin, public_host: jellyfin,
@@ -71,8 +66,3 @@ extra_services:
   # monitoring (Prometheus rules + Gotify) and are not part of this view.
   - {id: host/chill-01, label: "chill-01 · application VM", category: infra,
      up_job: node}
-dnat:
-  - {port: 64738, label: Mumble, proto: "tcp+udp"}
-  - {port: 52000, label: "Neko WebRTC", proto: "tcp+udp"}
-  - {port: 3478, label: "Screego TURN", proto: "tcp+udp"}
-  - {port: 25565, label: Minecraft, proto: tcp}

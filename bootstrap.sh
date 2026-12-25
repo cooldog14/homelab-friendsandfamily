@@ -93,18 +93,13 @@ install -D -m 644 host/cockpit.conf /etc/cockpit/cockpit.conf
 # tailscale0 allow covers direct tailnet clients; 172.18.0.0/16 covers ONLY
 # the pinned edge_default subnet (edge Caddy proxies cockpit.h via
 # host.docker.internal → 172.17.0.1 → host 9090); wg0 deny keeps it off the
-# VPS/WireGuard path. Never widen back to 172.16/12: Neko (comms bridge)
+# VPS/WireGuard path. Never widen back to 172.16/12: Docker bridge
 # users would reach Cockpit + web terminal (audit CHILL-2).
 ufw delete deny in on wg0 to any port 9090 2>/dev/null || true
 ufw insert 1 deny in on wg0 to any port 9090
 ufw delete allow from 172.16.0.0/12 to any port 9090 proto tcp 2>/dev/null || true
 ufw allow from 172.18.0.0/16 to any port 9090 proto tcp
-for port in 3330 5050 3478; do
-  ufw allow in on wg0 from 10.44.0.1 to 10.44.0.2 port "$port" proto tcp
-done
-for port in 3478 52100:52200; do
-  ufw allow in on wg0 from 10.44.0.1 to 10.44.0.2 port "$port" proto udp
-done
+ufw allow in on wg0 from 10.44.0.1 to 10.44.0.2 port 3330 proto tcp
 ufw allow in on tailscale0
 # Personal WireGuard hub (wg1, 10.10.0.1/24): public UDP 51820; private app
 # ports only through the tunnel. Syncthing GUI is reached via the edge Caddy.

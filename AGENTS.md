@@ -19,7 +19,7 @@ or directly via its linked `.omp/skills/<name>/SKILL.md`.
 | Music acquisition, tagging, review, dedupe, library or playback | [homelab-music](.omp/skills/homelab-music/SKILL.md) |
 | Jellyfin movies/TV requests, downloads, organization, subtitles, playback or transcodes | [homelab-jellyfin](.omp/skills/homelab-jellyfin/SKILL.md) |
 | Disks, mount graph, quotas/capacity, backups or recovery | [homelab-storage](.omp/skills/homelab-storage/SKILL.md) |
-| Other user apps: Filebrowser, Immich, Paperless, Stirling, Mumble, Neko, Screego, Minecraft or Suwayomi | [homelab-apps](.omp/skills/homelab-apps/SKILL.md) |
+| Other user apps: Filebrowser, Immich, Paperless, Stirling, Suwayomi, Vaultwarden, FreshRSS or Syncthing | [homelab-apps](.omp/skills/homelab-apps/SKILL.md) |
 | DNS, ingress/egress, access, bindings, firewall, tunnels or shared Gluetun | [homelab-edge](.omp/skills/homelab-edge/SKILL.md) |
 | Proxmox/VM operations, deployment, monitoring, alerts or cross-stack incidents | [homelab-ops](.omp/skills/homelab-ops/SKILL.md) |
 
@@ -39,8 +39,6 @@ Compose, Caddy and scripts remain authoritative when reconciling inventory.
 - `malice`: Proxmox VE 9.2.28 (kernel 7.0.14-26) bare metal, the only
   hypervisor. PVE firewall disabled. No ZFS pools. UPS failed; do not
   assume power-loss protection. VM archives are host-only.
-- VM 100 `work-01`: 2 vCPU, 4G RAM, 150G `fast` disk under
-  `/mnt/fast/proxmox`, outside the VM 101 export.
 - VM 101 `chill-01` (running): 6 vCPU, 24G RAM, 80G `local-lvm` disk
   (`scsi0`, `virtio-scsi-single`, `iothread=1`),
   `hostpci0 00:02.0` Intel iGPU passthrough (UHD 630, vfio-pci).
@@ -55,6 +53,8 @@ Compose, Caddy and scripts remain authoritative when reconciling inventory.
   `/mnt/vault/dump`; weekly job now keep-last 6). LXC 204 `hermes-01` destroyed 2026-09-30
   (persona/config saved to `/mnt/primary/users/francis/hermes`, final
   `vzdump-lxc-204-2026_09_30*` 2.4G retained).
+- VM 100 `work-01` (Gally) destroyed 2026-12-25 after a final vzdump;
+  dark archive at `/mnt/vault/dump/`.
 - VPS `debian-13` (`194.58.47.21:4522`): public edge, Caddy TLS +
   nftables NAT. No apps. SSH is key-only (`PermitRootLogin
   prohibit-password`, `PasswordAuthentication no` via

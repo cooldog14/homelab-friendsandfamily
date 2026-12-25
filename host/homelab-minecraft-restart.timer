@@ -1,8 +1,0 @@
-[Unit]
-Description=Weekly Minecraft restart and Paper update check
-
-[Timer]
-OnCalendar=Tue *-*-* 03:00:00 Europe/Paris
-
-[Install]
-WantedBy=timers.target
