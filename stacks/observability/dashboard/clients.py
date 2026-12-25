@@ -383,23 +383,3 @@ class Bazarr:
         data = payload.get("data") if isinstance(payload, dict) else None
         _require_version(data, "bazarr_version", "bazarr")
         return payload
-
-
-class Navidrome:
-    def __init__(self, url: str, timeout: float = 8.0) -> None:
-        self.url = url.rstrip("/")
-        self.timeout = timeout
-
-    def ping(self) -> bool:
-        # Navidrome 0.64.2 /ping returns a single dot, not JSON or a login page.
-        request = urllib.request.Request(f"{self.url}/ping", headers={"User-Agent": USER_AGENT})
-        try:
-            with urllib.request.urlopen(request, timeout=self.timeout) as response:
-                body = response.read(1024)
-        except urllib.error.HTTPError as exc:
-            raise ClientError(f"HTTP {exc.code}") from exc
-        except (urllib.error.URLError, OSError, http.client.HTTPException) as exc:
-            raise ClientError(str(getattr(exc, "reason", exc))) from exc
-        if body != b".":
-            raise ClientError("navidrome: unexpected ping payload")
-        return True

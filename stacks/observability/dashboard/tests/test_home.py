@@ -155,7 +155,7 @@ class HomeTests(unittest.TestCase):
         urls = [link["url"] for link in all_links]
         self.assertEqual(len(urls), len(set(urls)))
         labels = [link["label"] for link in all_links]
-        for service in ("Jellyfin", "Immich", "Files", "Requests", "Navidrome", "Paperless"):
+        for service in ("Jellyfin", "Immich", "Files", "Requests", "Paperless"):
             self.assertEqual(labels.count(service), 1, service)
         self.assertFalse(any("home.h.malice.biz" in url or "home.1x8.me" in url for url in urls))
         self.assertFalse(any("192.168.1.200" in url for url in urls))
@@ -169,7 +169,6 @@ class HomeTests(unittest.TestCase):
                 "Bazarr",
                 "Codetta",
                 "Jellyfin",
-                "Navidrome",
                 "Prowlarr",
                 "qBittorrent",
                 "Radarr",

@@ -34,7 +34,7 @@
 	}
 }
 
-# Credential redaction (audit VPS-3/11): Jellyfin api_key=, Navidrome p=,
+# Credential redaction (audit VPS-3/11): Jellyfin api_key=, Subsonic p=/t=/s=,
 # X-Emby-Authorization tokens were persisted in access.log (1318+59/24h).
 # Filter BEFORE output so neither logs nor the goaccess HTML carry them.
 (log_redacted) {

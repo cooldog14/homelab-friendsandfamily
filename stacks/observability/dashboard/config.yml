@@ -41,7 +41,6 @@ services:
   media/bazarr: {label: Bazarr, private_host: bazarr}
   media/jellyseerr: {label: Requests, public_host: requests}
   media/suggestarr: {label: SuggestArr, private_host: suggestarr}
-  media/navidrome: {label: Navidrome, public_host: nvdr}
   media/codetta: {label: Codetta, private_host: codetta}
   media/suwayomi: {label: Suwayomi, private_host: suwayomi, public_host: mg}
   media/slskd: {label: slskd, private_host: slskd}

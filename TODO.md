@@ -155,10 +155,10 @@ Remaining:
 - P3 import: 309 tagged `messy/Bandcamp` albums (48G) + old top-level
   `downloads` via `homelab-wrtag-import` in batches; wrtag moves sources
   out of `/music`, so no Navidrome duplicates. Keep `dumpsterfire` out.
-- NAVIDROME duplicate libraries: "Music Library" `/music` overlaps
-  "Propre" `/music/clean`, "Bandcamp" `/music/messy/Bandcamp`, and
-  "dumpsterfire" `/music/messy/dumpsterfire`; every file is indexed
-  twice. Decide one root before P3.
+- DONE 2026-12-25: Navidrome retired (`nvdr.malice.biz` and service removed);
+  playlists are backed up. `clean` is the single source of truth for curated
+  music; duplicate Bandcamp tracks were quarantined and `dumpsterfire` is
+  excluded from Jellyfin scan paths.
 - DONE 2026-11-20: live `/opt/stacks/media/docker-compose.yml` (newer
   images, `homelab-edge`, security opts, no admin ports, `Album` mode) is
   reconciled into git and deployed (commit `6d9430a`). No drift remains.

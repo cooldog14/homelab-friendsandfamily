@@ -41,7 +41,6 @@ class Settings:
     bind: str = "0.0.0.0"
     port: int = 8080
     timezone: str = "Europe/Paris"
-    navidrome_url: str = "http://navidrome:4533"
     freshrss_feed_url: str = field(default="", repr=False)
     integrations: tuple[Integration, ...] = field(default_factory=tuple)
 
@@ -76,7 +75,6 @@ class Settings:
             bind=get("BIND", "0.0.0.0"),
             port=int(get("PORT", "8080") or 8080),
             timezone=get("TZ", "Europe/Paris"),
-            navidrome_url=get("NAVIDROME_URL", "http://navidrome:4533"),
             freshrss_feed_url=get("DASHBOARD_FRESHRSS_FEED_URL"),
             integrations=(
                 Integration(

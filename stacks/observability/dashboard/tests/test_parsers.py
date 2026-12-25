@@ -677,7 +677,7 @@ class AlertTests(unittest.TestCase):
     def test_unverified_running_service_is_muted(self) -> None:
         alerts = derive(
             services=[
-                service("navidrome", probe={"status": "unverified", "source": "docker"})
+                service("qbittorrent", probe={"status": "unverified", "source": "docker"})
             ]
         )
         self.assertEqual(alerts, [])
