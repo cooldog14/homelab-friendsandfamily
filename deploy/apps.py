@@ -17,7 +17,7 @@ SOURCE = Path.cwd() / 'stacks'
 STATE = Path('/var/lib/homelab-deploy/apps')
 PENDING = STATE / 'pending'
 PREVIOUS = STATE / 'previous'
-STACKS = ('apps', 'comms', 'docs', 'edge', 'games', 'media', 'observability', 'photos')
+STACKS = ('apps', 'comms', 'docs', 'edge', 'games', 'media', 'observability', 'personal', 'photos')
 DASH = Path('observability/dashboard')
 MARKERS = (Path('.deployed-meta'), Path('.deployed-commit'))
 

@@ -1,8 +1,9 @@
 # Private front door on the tailnet: HTTPS and real names for the services that
 # were bare http://10.44.0.2:<port> URLs before. Nothing here is public — the VPS
 # Caddy still owns every *.malice.biz vhost, and this file must never duplicate one.
-# Binds ONLY to the Tailscale address, so reaching it needs a tailnet device.
-# .env (0600, live-only, never in git): TS_IP, CF_API_TOKEN
+# Binds ONLY the Tailscale address and the personal WireGuard hub address
+# (wg1, 10.10.0.1), so reaching it needs a tailnet or VPN device.
+# .env (0600, live-only, never in git): TS_IP, WG_IP, CF_API_TOKEN
 services:
   caddy:
     image: ghcr.io/caddybuilds/caddy-cloudflare:2.11.9-alpine
@@ -35,9 +36,12 @@ services:
       homelab-dashboard:
         ipv4_address: 10.253.253.3
     ports:
-      # Localhost default fails closed when .env is missing.
+      # Localhost default fails closed when .env is missing. WG_IP defaults to
+      # 127.0.0.1 so the stack still starts before wg1 exists.
       - "${TS_IP:-127.0.0.1}:443:443"
       - "${TS_IP:-127.0.0.1}:80:80"
+      - "${WG_IP:-127.0.0.1}:443:443"
+      - "${WG_IP:-127.0.0.1}:80:80"
     environment:
       # DNS-01 token; unset fails cert issuance without widening listeners.
       CF_API_TOKEN: ${CF_API_TOKEN:-unset}
@@ -46,6 +50,8 @@ services:
       # Holds the wildcard cert + ACME account key. Losing it re-issues on next
       # boot (rate limits permitting); it is not a peer database, so it is not sacred.
       - ./state/caddy:/data
+      # 1x8.me wildcard certificate renewed by host/homelab-lego-renew.
+      - /mnt/fast/personal/state/lego/certificates:/etc/caddy/lego:ro
 
 # Pinned for bootstrap.sh's Cockpit rule; only edge Caddy needs host 9090.
 networks:

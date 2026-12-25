@@ -198,7 +198,7 @@ def parse_compose(text: str, stack: str) -> dict:
 # --------------------------------------------------------------------------- #
 
 _COMMENT_RE = re.compile(r"\s+#.*$")
-_PRIVATE_ALIAS_RE = re.compile(r"^@(\S+)\s+host\s+(\S+)\s*$")
+_PRIVATE_ALIAS_RE = re.compile(r"^@(\S+)\s+host\s+(.+?)\s*$")
 _PRIVATE_PROXY_RE = re.compile(r"^reverse_proxy\s+@(\S+)\s+(\S+)")
 _PUBLIC_SITE_RE = re.compile(r"^(\S+)\s*\{$")
 _PUBLIC_IMPORT_RE = re.compile(r"^import\s+public_proxy\s+(\S+)")
@@ -210,8 +210,8 @@ def strip_comment(line: str) -> str:
 
 
 def parse_private_caddy(text: str) -> list[dict]:
-    """Route table of the private Caddyfile: `@alias host <name>` + reverse_proxy."""
-    aliases: dict[str, str] = {}
+    """Route table of the private Caddyfile: `@alias host <name...>` + reverse_proxy."""
+    aliases: dict[str, list[str]] = {}
     routes: list[dict] = []
     for raw in text.splitlines():
         line = strip_comment(raw)
@@ -219,21 +219,22 @@ def parse_private_caddy(text: str) -> list[dict]:
             continue
         alias = _PRIVATE_ALIAS_RE.match(line)
         if alias:
-            aliases[alias.group(1)] = alias.group(2)
+            aliases[alias.group(1)] = alias.group(2).split()
             continue
         proxy = _PRIVATE_PROXY_RE.match(line)
         if proxy:
-            host = aliases.get(proxy.group(1))
-            if not host:
+            hosts = aliases.get(proxy.group(1))
+            if not hosts:
                 continue
-            routes.append(
-                {
-                    "exposure": "private",
-                    "host": host,
-                    "upstream": proxy.group(2),
-                    "matcher": proxy.group(1),
-                }
-            )
+            for host in hosts:
+                routes.append(
+                    {
+                        "exposure": "private",
+                        "host": host,
+                        "upstream": proxy.group(2),
+                        "matcher": proxy.group(1),
+                    }
+                )
     return routes
 
 

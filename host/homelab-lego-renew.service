@@ -1,0 +1,13 @@
+[Unit]
+Description=Renew the 1x8.me wildcard certificate and reload edge Caddy
+RequiresMountsFor=/mnt/fast
+Wants=network-online.target docker.service
+After=network-online.target docker.service
+OnFailure=notify@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/homelab-lego-renew
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7

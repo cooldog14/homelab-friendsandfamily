@@ -1,0 +1,47 @@
+#!/bin/sh
+# Renew the 1x8.me wildcard certificate (lego, Infomaniak DNS-01) and reload
+# the edge Caddy so private 1x8.me vhosts pick it up.
+set -eu
+
+ENV_FILE=/etc/homelab.env
+LEGO="${LEGO:-/usr/local/bin/lego}"
+LEGO_PATH="${LEGO_PATH:-/mnt/fast/personal/state/lego}"
+CERT_DIR="$LEGO_PATH/certificates"
+
+[ -r "$ENV_FILE" ] || { echo "missing $ENV_FILE" >&2; exit 1; }
+# shellcheck source=/dev/null
+. "$ENV_FILE"
+
+: "${APP_DOMAIN:?APP_DOMAIN is required}"
+: "${LEGO_EMAIL:?LEGO_EMAIL is required}"
+: "${INFOMANIAK_API_TOKEN:?INFOMANIAK_API_TOKEN is required}"
+export INFOMANIAK_ACCESS_TOKEN="$INFOMANIAK_API_TOKEN"
+
+[ -x "$LEGO" ] || { echo "missing executable $LEGO" >&2; exit 1; }
+if ! "$LEGO" dnshelp 2>&1 | grep -qi 'infomaniak'; then
+	echo "lego at $LEGO does not provide the Infomaniak DNS provider" >&2
+	exit 1
+fi
+
+cert="$CERT_DIR/$APP_DOMAIN.crt"
+if [ -r "$cert" ]; then
+	"$LEGO" --path "$LEGO_PATH" --email "$LEGO_EMAIL" \
+		--dns infomaniak --accept-tos \
+		--domains "$APP_DOMAIN" --domains "*.$APP_DOMAIN" \
+		renew --days 30
+else
+	"$LEGO" --path "$LEGO_PATH" --email "$LEGO_EMAIL" \
+		--dns infomaniak --accept-tos \
+		--domains "$APP_DOMAIN" --domains "*.$APP_DOMAIN" \
+		run
+fi
+
+[ -r "$cert" ] || { echo "missing certificate $cert" >&2; exit 1; }
+if ! openssl x509 -checkend 1209600 -noout -in "$cert"; then
+	echo "certificate expires within 14 days: $cert" >&2
+	exit 1
+fi
+
+# Caddy loads the mounted certificate files only on config reload.
+docker exec edge-caddy-1 caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
+echo "certificate ok: $cert"

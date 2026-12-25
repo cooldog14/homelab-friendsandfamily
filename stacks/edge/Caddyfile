@@ -1,49 +1,46 @@
-# Private vhosts, tailnet-only. ONE wildcard cert for *.h.malice.biz via DNS-01,
-# so no name here needs an inbound port and public DNS needs exactly one record:
-# *.h.malice.biz A <chill-01 Tailscale IP>. More specific than the existing
-# *.malice.biz -> VPS wildcard, so it wins without disturbing it.
+# Private vhosts: personal WireGuard hub (10.10.0.1) primary domain *.1x8.me,
+# with Tailscale fallback names *.h.malice.biz. Public *.malice.biz vhosts live
+# on the VPS in vps/sites/*.caddy. Never duplicate a public host in this file.
 #
-# Exact host routes below are THE authority for private/admin ports.
+# 1x8.me wildcard DNS already points at 10.10.0.1 (TTL 3600). The 1x8.me cert is
+# renewed by host/homelab-lego-renew (lego, Infomaniak DNS-01) and mounted
+# read-only at /etc/caddy/lego.
 #
-# Public *.malice.biz vhosts live on the VPS in vps/sites/*.caddy. Never
-# duplicate one into this file: two Caddies racing for the same name means two
-# ACME orders and a rate-limited afternoon.
-#
+# *.h.malice.biz keeps the Cloudflare DNS-01 wildcard so Tailscale-only devices
+# can still open the same admin routes (DNS stays -> chill Tailscale IP).
 {
 	email admin@malice.biz
 	# Never listen on the bridges shared with upstream containers.
 	default_bind 172.18.0.10
 }
 
-*.h.malice.biz {
-	tls {
-		dns cloudflare {env.CF_API_TOKEN}
-	}
-
+(private_routes) {
 	# Exact host matchers avoid map's bad unknown-host fallback; keep the 404 last.
-	@files host files.h.malice.biz
-	@stirling host stirling.h.malice.biz
-	@gotify host gotify.h.malice.biz
-	@cockpit host cockpit.h.malice.biz
+	@files host files.1x8.me files.h.malice.biz
+	@stirling host stirling.1x8.me stirling.h.malice.biz
+	@gotify host gotify.1x8.me gotify.h.malice.biz
+	@cockpit host cockpit.1x8.me cockpit.h.malice.biz
 	# Admin dashboard: live container/host state for the whole homelab.
-	@dashboard host home.h.malice.biz
-	# Private Immich: uploads from own devices avoid hairpinning through
-	# the VPS (see the port comment in stacks/photos/docker-compose.yml).
-	@immich host immich.h.malice.biz
-	@qbittorrent host qbittorrent.h.malice.biz
-	@prowlarr host prowlarr.h.malice.biz
-	@radarr host radarr.h.malice.biz
-	@sonarr host sonarr.h.malice.biz
-	@bazarr host bazarr.h.malice.biz
-	@slskd host slskd.h.malice.biz
-	@musicbot host musicbot.h.malice.biz
-	@codetta host codetta.h.malice.biz
-	@suwayomi host suwayomi.h.malice.biz
-	@suggestarr host suggestarr.h.malice.biz
-	# Private Jellyfin: tailnet clients stream direct instead of hairpinning
-	# LAN -> internet -> VPS -> WG (jellyfin.malice.biz resolves to the VPS
-	# everywhere; see media compose for the LAN .200:8096 direct path).
-	@jellyfin host jellyfin.h.malice.biz
+	@dashboard host home.1x8.me home.h.malice.biz
+	# Private Immich: uploads from own devices avoid hairpinning through the VPS.
+	@immich host immich.1x8.me immich.h.malice.biz
+	@qbittorrent host qbittorrent.1x8.me qbittorrent.h.malice.biz
+	@prowlarr host prowlarr.1x8.me prowlarr.h.malice.biz
+	@radarr host radarr.1x8.me radarr.h.malice.biz
+	@sonarr host sonarr.1x8.me sonarr.h.malice.biz
+	@bazarr host bazarr.1x8.me bazarr.h.malice.biz
+	@slskd host slskd.1x8.me slskd.h.malice.biz
+	@musicbot host musicbot.1x8.me musicbot.h.malice.biz
+	@codetta host codetta.1x8.me codetta.h.malice.biz
+	@suwayomi host suwayomi.1x8.me suwayomi.h.malice.biz
+	@suggestarr host suggestarr.1x8.me suggestarr.h.malice.biz
+	# Private Jellyfin: WG/Tailscale clients stream direct instead of going
+	# through the VPS hairpin (public Jellyfin keeps jellyfin.malice.biz).
+	@jellyfin host jellyfin.1x8.me jellyfin.h.malice.biz
+	# Personal apps: 1x8.me only; the h fallback has no personal names.
+	@vaultwarden host v.1x8.me
+	@freshrss host r.1x8.me
+	@syncthing host s.1x8.me
 	route {
 		reverse_proxy @files filebrowser:80
 		reverse_proxy @stirling stirling:8080
@@ -70,6 +67,29 @@
 		# Caddy proxies Upgrade transparently.
 		reverse_proxy @jellyfin jellyfin:8096
 		reverse_proxy @dashboard dashboard:8080
+		reverse_proxy @vaultwarden vaultwarden:80
+		reverse_proxy @freshrss freshrss:80
+		reverse_proxy @syncthing host.docker.internal:8384 {
+			# Syncthing validates Host against its GUI address.
+			header_up Host 172.17.0.1:8384
+		}
 		respond "unknown private service" 404
 	}
+}
+
+*.1x8.me {
+	tls /etc/caddy/lego/1x8.me.crt /etc/caddy/lego/1x8.me.key
+	import private_routes
+}
+
+1x8.me {
+	tls /etc/caddy/lego/1x8.me.crt /etc/caddy/lego/1x8.me.key
+	redir https://home.1x8.me{uri} permanent
+}
+
+*.h.malice.biz {
+	tls {
+		dns cloudflare {env.CF_API_TOKEN}
+	}
+	import private_routes
 }

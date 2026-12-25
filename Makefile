@@ -3,7 +3,7 @@ HOST ?= chill-01
 # Bare `chill-01` needs an ssh alias (HostName 100.92.173.71, User deploy).
 # VPS via the vps-ingress SSH alias (port 4522 + key in ~/.ssh/config); 22 is closed.
 VPS_SSH ?= ssh vps-ingress
-STACKS = apps comms docs edge games media observability photos
+STACKS = apps comms docs edge games media observability personal photos
 # bootstrap.sh installs shellcheck on the host; a dev box without it falls back
 # to the container so `make check` works everywhere.
 SHELLCHECK ?= $(shell command -v shellcheck 2>/dev/null || printf "docker run --rm -v %s:/mnt -w /mnt koalaman/shellcheck:stable" "$(CURDIR)")
@@ -46,8 +46,8 @@ check:
 	docker run --rm -v "$(CURDIR)/vps/Caddyfile:/etc/caddy/Caddyfile:ro" -v "$(CURDIR)/vps/sites:/etc/caddy/sites:ro" caddy:2 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 	PUBLIC_CADDY_SITES_DIR=vps/sites PRIVATE_CADDYFILE=stacks/edge/Caddyfile host/public-check.sh --config-lint
 	wide_binds=$$(grep -RInE '^[[:space:]]*-[[:space:]]*"?(:|0\.0\.0\.0:)' stacks/*/docker-compose.yml || true); test -z "$$wide_binds" || { echo "Undocumented wide port bind(s):" >&2; echo "$$wide_binds" >&2; exit 1; }
-	host_net=$$(grep -RInE '^[[:space:]]*network_mode:[[:space:]]*host' stacks/*/docker-compose.yml | grep -Ev 'stacks/(comms|observability)/docker-compose.yml' || true); test -z "$$host_net" || { echo "Undocumented host network service(s):" >&2; echo "$$host_net" >&2; exit 1; }
-	$(SHELLCHECK) bootstrap.sh stacks/prepare-dirs.sh host/backup.sh host/restore-test.sh host/restore-immich.sh host/backup-watchdog.sh host/public-check.sh host/homelab-firewall-neko host/homelab-metrics host/homelab-restic-check host/homelab-alert-check host/homelab-pipeline-check host/malice-smartd-config vps/bootstrap.sh vps/homelab-traffic-report
+	host_net=$$(grep -RInE '^[[:space:]]*network_mode:[[:space:]]*host' stacks/*/docker-compose.yml | grep -Ev 'stacks/(comms|observability|personal)/docker-compose.yml' || true); test -z "$$host_net" || { echo "Undocumented host network service(s):" >&2; echo "$$host_net" >&2; exit 1; }
+	$(SHELLCHECK) bootstrap.sh stacks/prepare-dirs.sh host/backup.sh host/restore-test.sh host/restore-immich.sh host/backup-watchdog.sh host/public-check.sh host/homelab-firewall-neko host/homelab-metrics host/homelab-restic-check host/homelab-alert-check host/homelab-pipeline-check host/homelab-ddns-update host/homelab-lego-renew host/malice-smartd-config vps/bootstrap.sh vps/homelab-traffic-report
 	python3 -c 'import ast,sys; [ast.parse(open(f, encoding="utf-8").read(), f) for f in sys.argv[1:]]' host/homelab-backup-stats host/homelab-restic-retention host/homelab-audit host/homelab-download-payloads host/homelab-dashboard-containers host/homelab-music-dedupe host/homelab-music-organize stacks/observability/dashboard/*.py
 	cd stacks/observability/dashboard && python3 -m unittest discover -s tests
 	python3 host/homelab-gelato-import --self-check

@@ -1,0 +1,58 @@
+#!/bin/sh
+# Infomaniak DynDNS updater for vpn.1x8.me (moved from debian-01).
+# Keeps A on the public IPv4 and publishes AAAA for direct WireGuard-over-IPv6.
+set -eu
+
+ENV_FILE=/etc/homelab.env
+STATE_DIR=/mnt/fast/personal/state
+LAST_IP_FILE="$STATE_DIR/ddns.last"
+LAST_IP6_FILE="$STATE_DIR/ddns6.last"
+
+[ -r "$ENV_FILE" ] || { echo "missing $ENV_FILE" >&2; exit 1; }
+# shellcheck source=/dev/null
+. "$ENV_FILE"
+
+[ -n "${DDNS_NAME:-}" ] || { echo "DDNS_NAME missing" >&2; exit 1; }
+[ -n "${INFOMANIAK_USER:-}" ] || { echo "INFOMANIAK_USER missing" >&2; exit 1; }
+[ -n "${INFOMANIAK_PASS:-}" ] || { echo "INFOMANIAK_PASS missing" >&2; exit 1; }
+
+update_one() {
+	# $1 = family flag (-4/-6), $2 = lookup URL, $3 = last-file, $4 = label
+	family="$1"; url="$2"; last="$3"; label="$4"
+
+	ip=$(curl -fsS "$family" --max-time 10 "$url") || {
+		logger -t homelab-ddns-update "$label lookup failed"
+		return 1
+	}
+	[ -n "$ip" ] || { logger -t homelab-ddns-update "$label lookup returned empty response"; return 1; }
+
+	if [ -f "$last" ] && [ "$ip" = "$(cat "$last")" ]; then return 0; fi
+
+	response=$(curl -sS "$family" --max-time 15 -u "$INFOMANIAK_USER:$INFOMANIAK_PASS" \
+		"https://infomaniak.com/nic/update?hostname=$DDNS_NAME&myip=$ip") || {
+		logger -t homelab-ddns-update "Infomaniak $label request failed"
+		return 1
+	}
+
+	case "$response" in
+		good\ *|nochg\ *)
+			printf '%s\n' "$ip" > "$last"
+			logger -t homelab-ddns-update "Infomaniak $label updated to $ip ($response)"
+			;;
+		*)
+			logger -t homelab-ddns-update "Infomaniak $label failed: $response"
+			return 1
+			;;
+	esac
+}
+
+# IPv4 is the primary path: failure here fails the run (timer will retry).
+update_one -4 https://api.ipify.org "$LAST_IP_FILE" "IPv4"
+
+# IPv6 is best-effort: no global address or update failure must not break IPv4.
+if ip -6 addr show scope global up 2>/dev/null | grep -q 'inet6 .* global'; then
+	update_one -6 https://api6.ipify.org "$LAST_IP6_FILE" "IPv6" || \
+		logger -t homelab-ddns-update "IPv6 update skipped/failed, IPv4 path unaffected"
+else
+	logger -t homelab-ddns-update "no global IPv6, AAAA update skipped"
+fi

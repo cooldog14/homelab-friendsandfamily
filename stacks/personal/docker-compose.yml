@@ -1,0 +1,89 @@
+# Personal services moved from debian-01 (VM 103). Private-only: the edge
+# Caddy fronts them on the personal WireGuard hub (10.10.0.1) under *.1x8.me
+# and keeps *.h.malice.biz as the Tailscale fallback.
+services:
+  vaultwarden:
+    image: docker.io/vaultwarden/server:1.37.3@sha256:1587c45feaa479f1f5e8af3b00eded36bff77bcf1880cf8dbf0541706dd470e0
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    mem_limit: 512m
+    # Rust sees all CPUs; a 1-CPU quota throttled bursts (Argon2 unlock, full sync).
+    cpus: "2.0"
+    pids_limit: 300
+    networks:
+      default:
+      homelab-edge:
+        aliases: [vaultwarden]
+    environment:
+      ROCKET_ADDRESS: 0.0.0.0
+      SIGNUPS_ALLOWED: "false"
+      # Cached icons still serve; stops external favicon fetches.
+      DISABLE_ICON_DOWNLOAD: "true"
+      # warn: INFO logs every request line, including query-string JWTs.
+      LOG_LEVEL: "warn"
+      DOMAIN: "https://v.${DOMAIN:?set DOMAIN in /opt/stacks/personal/.env}"
+      ADMIN_TOKEN: ${VAULTWARDEN_ADMIN_TOKEN:?set VAULTWARDEN_ADMIN_TOKEN in /opt/stacks/personal/.env}
+    volumes:
+      - /mnt/fast/personal/state/vaultwarden:/data
+
+  freshrss:
+    image: docker.io/freshrss/freshrss:1.30.0@sha256:258b8edfc8a76a61f60d2d6a14d8f8d12495d78abf38646a2137612dfa264a21
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+      - CHOWN
+      - SETUID
+      - SETGID
+      - DAC_OVERRIDE
+    mem_limit: 512m
+    cpus: "1.0"
+    pids_limit: 300
+    networks:
+      default:
+      homelab-edge:
+        aliases: [freshrss]
+    environment:
+      TZ: Europe/Paris
+      CRON_MIN: "13,43"
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1/i/') === false ? 1 : 0);"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    volumes:
+      - /mnt/fast/personal/state/freshrss:/var/www/FreshRSS/data
+
+  syncthing:
+    image: docker.io/syncthing/syncthing:2.1.5@sha256:397aa00b92b48d65540ea3ae3cbf271b87bdccbe07a0b7bd7d2debc3a7b29138
+    network_mode: host
+    restart: unless-stopped
+    user: "1000:1000"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 1g
+    cpus: "2.0"
+    pids_limit: 500
+    environment:
+      # Edge Caddy reaches the GUI through the Docker host gateway. UFW limits
+      # 8384 to 172.18.0.0/16; sync 22000 stays on wg1/tailscale0/LAN rules.
+      STGUIADDRESS: 172.17.0.1:8384
+    volumes:
+      - /mnt/fast/personal/state/syncthing:/var/syncthing/config
+      - /mnt/fast/personal/media/sync:/srv/media/sync
+
+networks:
+  homelab-edge:
+    external: true
+    name: homelab-edge

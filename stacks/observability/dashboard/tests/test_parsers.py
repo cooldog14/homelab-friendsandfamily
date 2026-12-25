@@ -235,11 +235,14 @@ class CaddyTests(unittest.TestCase):
         public: list[dict] = []
         for site in sorted((root / "vps" / "sites").glob("*.caddy")):
             public.extend(parsers.parse_public_caddy(site.read_text(encoding="utf-8")))
-        self.assertGreaterEqual(len(private), 10)
+        self.assertGreaterEqual(len(private), 20)
         self.assertGreaterEqual(len(public), 10)
         names = [route["host"] for route in private + public]
         self.assertEqual(len(names), len(set(names)), "duplicated vhost")
-        self.assertIn("home.h.malice.biz", [route["host"] for route in private])
+        private_hosts = [route["host"] for route in private]
+        self.assertIn("home.h.malice.biz", private_hosts)
+        self.assertIn("home.1x8.me", private_hosts)
+        self.assertIn("v.1x8.me", private_hosts)
 
 
 # --------------------------------------------------------------------------- #
@@ -762,7 +765,7 @@ class AlertTests(unittest.TestCase):
         self.assertEqual({row["status"] for row in network["routes"]}, {"unknown"})
 
     def test_codetta_health_probe_maps_to_route_and_service(self) -> None:
-        host = "codetta.h.malice.biz"
+        host = "codetta.1x8.me"
         routes = {"private": [{"host": host, "upstream": "codetta:8111"}]}
         infra = {"http_probes": [
             {"instance": f"https://{host}/api/health", "success": False, "code": 503}
