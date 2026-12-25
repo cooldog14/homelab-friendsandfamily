@@ -82,14 +82,6 @@ groups:
           priority: "5"
           summary: "Certificat privé bientôt expiré"
           description: "Un wildcard privé (*.1x8.me ou *.h.malice.biz) expire dans {{ $value | humanizeDuration }}."
-      - alert: TCPProbeDown
-        expr: probe_success{job="blackbox-tcp"} == 0
-        for: 2m
-        labels: {severity: critical}
-        annotations:
-          priority: "8"
-          summary: "Probe TCP en échec: {{ $labels.instance }}"
-          description: "Le DNAT public ne répond plus depuis 2 minutes."
       - alert: DiskFillingSoon
         # The dashboard used to project this from a 7 d slope and keep it
         # silent. Same window here, but with a paging path.

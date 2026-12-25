@@ -18,7 +18,7 @@ Recorded disk roles on `malice`; verify live sources before touching them.
 
 The [2026-11-02 retirement and recovery](../../../RUNBOOK.md#maintenance-2026-11-02-sdc-retired-takeover-made-live-host-upgraded) records guest `/mnt/data` as a bind from `/mnt/pool/takeover-primary/r1/mnt/data`, not the retired `pve1-primary` virtiofs share. On the host, takeover `media/music` is bound read-only over `/mnt/pool/media/music`; `/mnt/bulk/media/music` follows. The old NFS export and debian-01 automount were removed.
 
-[Chill backup](../../../host/backup.sh) writes nightly offsite and local restic snapshots of `/opt`, `/mnt/fast/dumps`, `/mnt/data`, `/etc` and `/root/.ssh`. `backup_and_prune` excludes the three live Filebrowser bbolt files, Suwayomi live state, `/mnt/data/downloads`, slskd incomplete, movies/TV, Immich DB/model cache, Paperless DB and Prometheus TSDB. Music review and curated `messy` stay included. The script pulls VPS config, creates Immich/Paperless SQL and live SQLite dumps, copies Filebrowser bbolt consistently, flushes Minecraft saves and pauses Suwayomi for its tar. Use the script's dump list, not live files, to identify consistent database recovery artifacts.
+[Chill backup](../../../host/backup.sh) writes nightly offsite and local restic snapshots of `/opt`, `/mnt/fast/dumps`, `/mnt/data`, `/etc` and `/root/.ssh`. `backup_and_prune` excludes the three live Filebrowser bbolt files, Suwayomi live state, `/mnt/data/downloads`, slskd incomplete, movies/TV, Immich DB/model cache, Paperless DB and Prometheus TSDB. Music review and curated `messy` stay included. The script pulls VPS config, creates Immich/Paperless SQL and live SQLite dumps, copies Filebrowser bbolt consistently and pauses Suwayomi for its tar. Use the script's dump list, not live files, to identify consistent database recovery artifacts.
 
 [Retention](../../../host/homelab-restic-retention) separates the newest three complete and three partial generations, protects `restore-verified` even during legacy cleanup, and retains unclassified history until three complete generations exist. Prefer `backup-complete` for restores. [Restic check](../../../host/homelab-restic-check) reads 5% weekly. [Malice backup](../../../host/malice-restic-backup) runs nightly at 04:45 to Hetzner S3 (host `/etc`, `/etc/pve`, `/root`, `/usr/local/sbin`); [weekly check](../../../host/malice-restic-check.timer) samples 5%.
 
@@ -27,7 +27,7 @@ tags protect only against routine retention, not malicious deletion. Preserve
 independent key-recovery credentials; `make restore-immich` checks a disposable
 photo across both repositories once uploaded and captured in a complete snapshot.
 
-Proxmox `weekly-vault` backs up VM disks Sundays 03:30 Paris, zstd, **keep-last 6 per guest**. Budget space for the next run before pruning; no manual deletion. No dedicated data backups for Gally or Musicbot by owner decision; see [recovery policy](../../../RUNBOOK.md#recovery-policy). A whole-VM archive is not coverage for virtiofs data.
+- Proxmox `weekly-vault` backs up VM disks Sundays 03:30 Paris, zstd, **keep-last 6 per guest**. Budget space for the next run before pruning; no manual deletion. No dedicated data backups for Musicbot by owner decision; see [recovery policy](../../../RUNBOOK.md#recovery-policy). A whole-VM archive is not coverage for virtiofs data.
 
 ## Before changing
 

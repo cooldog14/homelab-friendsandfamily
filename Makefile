@@ -3,7 +3,7 @@ HOST ?= chill-01
 # Bare `chill-01` needs an ssh alias (HostName 100.92.173.71, User deploy).
 # VPS via the vps-ingress SSH alias (port 4522 + key in ~/.ssh/config); 22 is closed.
 VPS_SSH ?= ssh vps-ingress
-STACKS = apps comms docs edge games media observability personal photos
+STACKS = apps docs edge media observability personal photos
 # bootstrap.sh installs shellcheck on the host; a dev box without it falls back
 # to the container so `make check` works everywhere.
 SHELLCHECK ?= $(shell command -v shellcheck 2>/dev/null || printf "docker run --rm -v %s:/mnt -w /mnt koalaman/shellcheck:stable" "$(CURDIR)")

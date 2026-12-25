@@ -41,13 +41,26 @@ Cutover done 2026-12-25 (apps verified `65c4e9ae758dbe46134e12c44fca82e51668850f
   Syncthing connection to `fedora` on `10.10.0.1:22000`, Vaultwarden/FreshRSS
   data present.
 
+Cleanup 2026-12-25 (second pass):
+- Removed stacks/comms (Mumble, Neko, Screego) and stacks/games (Minecraft),
+  their VPS DNATs/vhosts, wg0 UFW ports, blackbox TCP probes, Minecraft
+  restart timer/quiesce, and dashboard entries. Archived their state + world
+  to `/mnt/data/archive/removed-comms-games-20261225.tar.gz` and removed the
+  live directories/images.
+- Removed Gally: VM 100 `work-01` backed up to `/mnt/vault/dump/` and
+  destroyed. Tailnet device `work-01` should be removed in the admin console.
+- Tailscale subnet route `10.10.0.1/32` advertised on chill; **admin approval
+  pending**. Once approved (and accepted by clients), remove the
+  `*.h.malice.biz` private Caddy site, its 17 blackbox probes, Cloudflare
+  DNS-01 from private Caddy, and duplicate dashboard routes.
+
 Remaining:
+- Approve Tailscale route `10.10.0.1/32` in the admin console, then finish the
+  `*.h.malice.biz` fallback removal.
 - After ~1 week stable: destroy VM 103 (`qm destroy 103`; old 103 dumps on
   `/mnt/vault/dump` need explicit approval before pruning), archive
   `homelab-perso`, decide whether to keep the old Hetzner S3 restic repo or
   fold its independent copy role into chill.
-- Optional: Tailscale route `10.10.0.1/32` so `*.1x8.me` works with Tailscale
-  alone (today `*.h.malice.biz` is the fallback).
 - Backup verification: manual `homelab-backup` on 2026-12-25 looped on the
   existing Jellyfin SQLite dump (Jellyfin writing lyrics restarts `.backup`);
   stopped it and validated `/mnt/fast/dumps/vaultwarden.db` +

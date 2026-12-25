@@ -4,6 +4,26 @@ Break one thing at a time.
 Use a quiet window.
 Do not test by deleting data.
 
+## maintenance 2026-12-25: removed comms/games stacks and Gally VM; Tailscale route advertised
+
+- Change: deleted `stacks/comms` (Mumble, Neko, Screego) and `stacks/games`
+  (Minecraft). Removed public `neko`/`screego` vhosts, VPS DNATs for
+  `64738`, `52000`, `3478`, `52100-52200`, `25565`, the matching wg0 UFW
+  allowances (kept Musicbot `3330`), `blackbox-tcp` targets/`TCPProbeDown`,
+  the Minecraft restart timer/save quiesce, and dashboard DNAT/service entries.
+- Data: archived comms state and the Minecraft world to
+  `/mnt/data/archive/removed-comms-games-20261225.tar.gz` (358M) before
+  removing `/opt/stacks/{comms,games}`, `/mnt/data/apps/minecraft`, and their
+  unused images.
+- Gally: VM 100 `work-01` (Gally only) was shut down, a fresh vzdump was saved
+  in `/mnt/vault/dump/`, then the VM was destroyed. Existing weekly VM 100
+  archives remain until pruned; remove the stale `work-01` tailnet device in
+  the admin console.
+- Tailscale: chill now advertises subnet route `10.10.0.1/32` via
+  `tailscale set --advertise-routes=10.10.0.1/32`. Admin approval is still
+  pending; the `*.h.malice.biz` private Caddy fallback and its 17 probes stay
+  until the route is approved and verified from a Tailscale-only client.
+
 ## maintenance 2026-12-24: Jellyfin capacity benchmark and VM resize
 
 Resized Proxmox guests after the 2026-12-24 LAN benchmark: `chill-01` 4 vCPU /
@@ -41,12 +61,12 @@ fresh play sessions for load tests.
 
 ## recovery policy
 
-- **Gally and Musicbot (owner decision, 2026-12-23):** no dedicated data
-  backups, database exports, application restore guarantee or RPO for now.
-  Incidental inclusion in a VM archive or `/opt` is not a recovery contract.
-  Keep configuration in the owning projects. Revisit before either accepts
-  durable user data or a loss would require more than a rebuild. Define the
-  data paths and RPO, take a consistent copy, then test an isolated restore.
+- **Musicbot (owner decision, 2026-12-23):** no dedicated data backups,
+  database exports, application restore guarantee or RPO for now. Incidental
+  inclusion in a VM archive or `/opt` is not a recovery contract. Keep
+  configuration in the owning project. Revisit before it accepts durable user
+  data or a loss would require more than a rebuild. Gally and its work-01 VM
+  were removed 2026-12-25; its final vzdump is retained in `/mnt/vault/dump/`.
 - Power cuts with a failed UPS explain the recent unclean boots. After a cut,
   check host mounts and filesystem errors before guest writes. Check SMART
   history, database recovery, failed units and external probes. Repair the
@@ -70,11 +90,12 @@ fresh play sessions for load tests.
   restore passed SQLite integrity, 34,929 media records, and a 1,008,067-byte
   file matched its record and source SHA-256. These are sampled restores,
   not a measured full-site RTO.
-- After an outage, check `homelab-public-check` again once Minecraft has
-  finished loading. `DiskUsageHigh` for the old guest vault can resolve
-  while the host alert remains real. Check `df -B1 /mnt/vault` on malice
-  against the last full generation before the Sunday run. Stop and review
-  if headroom is insufficient; never delete archives to silence the alert.
+- After an outage, check `homelab-public-check` and the Prometheus blackbox
+  probes once services settle. `DiskUsageHigh` for the old guest vault can
+  resolve while the host alert remains real. Check `df -B1 /mnt/vault` on
+  malice against the last full generation before the Sunday run. Stop and
+  review if headroom is insufficient; never delete archives to silence the
+  alert.
 
 ## backup protection review (2026-12-23)
 

@@ -62,23 +62,7 @@ check_http() {
   esac
 }
 
-check_tcp() {
-  local host=$1 port=$2
-  if timeout 5 bash -c ":</dev/tcp/$host/$port" 2>/dev/null; then
-    echo "ok tcp $host:$port"
-  else
-    echo "FAIL tcp $host:$port" >&2
-    FAIL=1
-  fi
-}
-
 while IFS= read -r url; do
   check_http "$url"
 done <<< "$urls"
-IFS=/ read -r _ _ first_host _ <<< "$urls"
-
-# UDP forwards exist too, but there is no cheap connect-only UDP smoke.
-for port in 64738 52000 3478 25565; do
-  check_tcp "$first_host" "$port"
-done
 exit "$FAIL"

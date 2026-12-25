@@ -682,32 +682,6 @@ class AlertTests(unittest.TestCase):
         )
         self.assertEqual(alerts, [])
 
-    def test_mumble_and_minecraft_use_their_tcp_probes(self) -> None:
-        services = snapshot._build_services(
-            CONFIG,
-            {
-                "compose": {
-                    "comms": {"services": {"mumble": {}}},
-                    "games": {"services": {"mc": {}}},
-                }
-            },
-            {},
-            {},
-            {
-                "tcp_probes": [
-                    {"instance": "jellyfin.malice.biz:64738", "success": True, "duration": 0.02},
-                    {"instance": "jellyfin.malice.biz:25565", "success": False, "duration": 0.03},
-                ]
-            },
-            NOW,
-        )
-        by_service = {row["id"]: row["probe"] for row in services}
-        self.assertEqual(by_service["comms/mumble"]["status"], "ok")
-        self.assertEqual(by_service["comms/mumble"]["source"], "tcp")
-        self.assertEqual(by_service["comms/mumble"]["latency_ms"], 20.0)
-        self.assertEqual(by_service["games/mc"]["status"], "fail")
-
-
     def test_certificate_days_are_positive_while_valid(self) -> None:
         """A future expiry must not collapse to 0 d and page someone."""
         self.assertEqual(snapshot._days(NOW, NOW + 30 * 86400), 30.0)
