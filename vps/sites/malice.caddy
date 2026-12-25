@@ -1,0 +1,8 @@
+malice.biz {
+	import public_proxy 8100
+}
+
+www.malice.biz {
+	import public_headers
+	redir https://malice.biz{uri} 308
+}
