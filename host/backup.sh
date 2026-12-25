@@ -124,6 +124,13 @@ sql_backup /opt/stacks/media/state/codetta/config/listening.sqlite3 "$DUMP_DIR/c
 sql_backup /opt/stacks/media/state/codetta/config/musicbrainz-refresh.sqlite3 "$DUMP_DIR/codetta-musicbrainz-refresh.sqlite3"
 sql_backup /opt/stacks/media/state/jellyfin-config/data/jellyfin.db "$DUMP_DIR/jellyfin.db"
 sql_backup /opt/stacks/observability/state/gotify/gotify.db "$DUMP_DIR/gotify.db"
+# Personal stack (moved from debian-01): consistent SQLite dumps.
+sql_backup /mnt/fast/personal/state/vaultwarden/db.sqlite3 "$DUMP_DIR/vaultwarden.db"
+for db in /mnt/fast/personal/state/freshrss/users/*/db.sqlite; do
+  [ -f "$db" ] || continue
+  user=$(basename "$(dirname "$db")")
+  sql_backup "$db" "$DUMP_DIR/freshrss-$user.db"
+done
 if [ -n "$PG_FAILED" ] || [ -n "$SQLITE_FAILED" ]; then
   log "database dump incomplete: PG=[$PG_FAILED] SQLite=[$SQLITE_FAILED] (backup continuing; final status decides the alert)"
 fi
@@ -248,7 +255,7 @@ backup_repository() {
   read_failed=0
   # /mnt/data covers the takeover tree; live database internals are excluded
   # because the consistent dumps above are the restore source.
-  if restic backup --tag backup-partial /opt "$DUMP_DIR" /mnt/data /etc /root/.ssh \
+  if restic backup --tag backup-partial /opt "$DUMP_DIR" /mnt/data /mnt/fast/personal /etc /root/.ssh \
     --exclude /opt/stacks/apps/state/filebrowser-quantum/database.db \
     --exclude /opt/stacks/apps/state/filebrowser-family/database.db \
     --exclude /opt/stacks/apps/state/filebrowser-upload/database.db \

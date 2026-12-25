@@ -146,15 +146,18 @@ class HomeTests(unittest.TestCase):
         )
         all_links = [link for group in groups for link in group["links"]]
         by_label = {link["label"]: link["url"] for link in all_links}
-        self.assertEqual(by_label["Jellyfin"], "https://jellyfin.h.malice.biz")
+        self.assertEqual(by_label["Jellyfin"], "https://jellyfin.1x8.me")
         self.assertEqual(by_label["Requests"], "https://requests.malice.biz")
-        self.assertEqual(by_label["Files"], "https://files.h.malice.biz")
+        self.assertEqual(by_label["Files"], "https://files.1x8.me")
+        self.assertEqual(by_label["Vaultwarden"], "https://v.1x8.me")
+        self.assertEqual(by_label["FreshRSS"], "https://r.1x8.me")
+        self.assertEqual(by_label["Syncthing"], "https://s.1x8.me")
         urls = [link["url"] for link in all_links]
         self.assertEqual(len(urls), len(set(urls)))
         labels = [link["label"] for link in all_links]
         for service in ("Jellyfin", "Immich", "Files", "Requests", "Navidrome", "Paperless"):
             self.assertEqual(labels.count(service), 1, service)
-        self.assertFalse(any("home.h.malice.biz" in url for url in urls))
+        self.assertFalse(any("home.h.malice.biz" in url or "home.1x8.me" in url for url in urls))
         self.assertFalse(any("192.168.1.200" in url for url in urls))
         for absent in ("Home", "Prometheus", "cAdvisor", "Mumble", "Minecraft"):
             self.assertNotIn(absent, labels)
@@ -184,7 +187,7 @@ class HomeTests(unittest.TestCase):
         )
         self.assertEqual(
             [link["label"] for link in groups[3]["links"]],
-            ["Family files", "Files", "Upload drop"],
+            ["Family files", "Files", "FreshRSS", "Syncthing", "Upload drop", "Vaultwarden"],
         )
 
     def test_home_endpoints_do_not_need_monitoring_snapshot(self):

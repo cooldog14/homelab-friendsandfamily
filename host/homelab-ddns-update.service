@@ -1,0 +1,11 @@
+[Unit]
+Description=Update Infomaniak DynDNS for vpn.1x8.me
+RequiresMountsFor=/mnt/fast
+Wants=network-online.target
+After=network-online.target
+OnFailure=notify@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/homelab-ddns-update
+Nice=10

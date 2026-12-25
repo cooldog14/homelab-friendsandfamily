@@ -2,7 +2,7 @@
 # this file only adds the human labels, the hostnames each service owns, and
 # the handful of exceptions (hosts and DNAT ports).
 public_domain: malice.biz
-private_domain: h.malice.biz
+private_domain: 1x8.me
 categories:
   - {id: media, label: Media, order: 10}
   - {id: photos, label: Photos, order: 20}
@@ -15,7 +15,7 @@ categories:
   - {id: infra, label: Infrastructure, order: 90}
 stack_categories: {apps: apps, comms: comms, docs: docs, edge: edge,
                   games: games, media: media, observability: observability,
-                  photos: photos, musicbot: comms}
+                  personal: apps, photos: photos, musicbot: comms}
 services:
   apps/filebrowser: {label: Files, private_host: files}
   apps/filebrowser-family: {label: "Family files", public_host: files}
@@ -62,10 +62,13 @@ services:
   observability/cadvisor: {internal: true}
   observability/blackbox-exporter: {internal: true}
   observability/dashboard: {label: Home, private_host: home}
+  personal/vaultwarden: {label: Vaultwarden, private_host: v}
+  personal/freshrss: {label: FreshRSS, private_host: r}
+  personal/syncthing: {label: Syncthing, private_host: s}
   edge/caddy: {internal: true}
 extra_services:
-  # Only this VM is described here. malice, the VPS and debian-01 keep their
-  # own monitoring (Prometheus rules + Gotify) and are not part of this view.
+  # Only this VM is described here. malice and the VPS keep their own
+  # monitoring (Prometheus rules + Gotify) and are not part of this view.
   - {id: host/chill-01, label: "chill-01 · application VM", category: infra,
      up_job: node}
 dnat:

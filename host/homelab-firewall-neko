@@ -39,8 +39,10 @@ table inet homelab_ingress {
   chain prerouting {
     type filter hook prerouting priority mangle; policy accept;
     iifname "wg0" jump vps_backends
-    iifname != "tailscale0" tcp dport { 80, 443 } jump private_web
-    iifname != "tailscale0" udp dport 443 jump private_web
+    # tailscale0 and the personal WireGuard hub wg1 reach the private Caddy;
+    # every other interface (eth0, docker bridges) stays blocked.
+    iifname != { "tailscale0", "wg1" } tcp dport { 80, 443 } jump private_web
+    iifname != { "tailscale0", "wg1" } udp dport 443 jump private_web
   }
   chain vps_backends {
     # This is the app VM's tunnel; gluetun's P2P tunnel is a different netns.

@@ -106,6 +106,14 @@ for port in 3478 52100:52200; do
   ufw allow in on wg0 from 10.44.0.1 to 10.44.0.2 port "$port" proto udp
 done
 ufw allow in on tailscale0
+# Personal WireGuard hub (wg1, 10.10.0.1/24): public UDP 51820; private app
+# ports only through the tunnel. Syncthing GUI is reached via the edge Caddy.
+ufw allow in on eth0 to any port 51820 proto udp
+for port in 80 443 22000; do
+  ufw allow in on wg1 to any port "$port" proto tcp
+done
+ufw allow in on wg1 to any port 22000 proto udp
+ufw allow from 172.18.0.0/16 to any port 8384 proto tcp
 ufw --force enable
 # DOCKER-USER isolation is installed by homelab-firewall-neko.service below.
 # The unit re-runs after Docker and its interface wildcards survive bridge
@@ -132,6 +140,8 @@ for timer in host/homelab-*.timer; do systemctl enable --now "${timer##*/}"; don
 systemctl restart homelab-firewall-neko.service
 # wg0 is the static VPS<->chill-01 tunnel. Keep /etc/wireguard/wg0.conf at
 # 0600, then: systemctl enable --now wg-quick@wg0
+# wg1 is the personal VPN hub (10.10.0.1/24) moved from debian-01; its config
+# and key live host-only in /etc/wireguard/wg1.* (never in git).
 # tailscaled is installed and running but unauthenticated: join the tailnet once,
 # by hand, then it persists. `--accept-dns=false` keeps the host resolver alone
 # (same reason AdGuard went away). Read the IP back for stacks/edge/.env:

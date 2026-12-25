@@ -58,7 +58,7 @@ program_for() {
     homelab-backup) printf backup.sh;;
     homelab-backup-watchdog) printf backup-watchdog.sh;;
     homelab-public-check) printf public-check.sh;;
-    homelab-backup-stats|homelab-firewall-neko|homelab-metrics|homelab-restic-check|homelab-restic-retention|homelab-alert-check|homelab-audit|homelab-dashboard-containers|homelab-download-payloads|homelab-gelato-import|homelab-pipeline-check) printf '%s' "$1";;
+    homelab-backup-stats|homelab-ddns-update|homelab-firewall-neko|homelab-lego-renew|homelab-metrics|homelab-restic-check|homelab-restic-retention|homelab-alert-check|homelab-audit|homelab-dashboard-containers|homelab-download-payloads|homelab-gelato-import|homelab-pipeline-check) printf '%s' "$1";;
   esac
 }
 if [ -z "$unit" ]; then

@@ -1,5 +1,57 @@
 # todo
 
+## VM merge: debian-01 (103) into chill-01 (started 2026-12-25)
+
+Decisions:
+- Private/admin default domain becomes **`1x8.me`** (wildcard already resolves to
+  the personal WireGuard hub `10.10.0.1`). Public f&f apps stay on `*.malice.biz`
+  through the VPS Caddy; public setup unchanged.
+- Personal WireGuard hub moves to chill as **`wg1`** (`10.10.0.1/24`);
+  existing chill `wg0` stays the VPS backend tunnel. Same keys/peers so clients
+  need no edits (`vpn.1x8.me`).
+- Tailscale stays as backup/admin access; `*.h.malice.biz` kept as fallback
+  hostnames. Optional Tailscale route for `10.10.0.1/32` later.
+- Personal apps (Vaultwarden, FreshRSS, Syncthing) move into `stacks/personal`;
+  data under `/mnt/fast/personal`; primary backups fold into chill's restic.
+  The old Hetzner S3 restic repo stays available during the rollback week.
+- **Landing page decision (2026-12-25): the silver spinning "malice"
+  Windows-7-screensaver logo is DROPPED.** Do not build it. A simple
+  `malice.biz` apex page (if any) is undecided/deferred.
+- VM 103 stays powered off (`onboot=0`) for ~1 week after cutover before destroy.
+
+Prep done 2026-12-25 (not cut over yet):
+- Proxmox snapshot `pre-merge-20261225` on VM 103; debian-01 restic snapshot
+  `8a7050da` (2026-12-25 03:37) present. Existing snapshot
+  `pre-remediation-20261117` still present under it.
+- debian-01 `/srv/{etc,state,media/sync}` staged at chill `/mnt/fast/personal`
+  (1.3G; excludes `state/docker`, `state/restic-cache`; secrets stay 0600).
+  Re-sync at cutover after stopping the debian stack.
+- chill `/etc/wireguard/wg1.conf` + `/etc/wireguard/wg1.key` staged (0600,
+  `wg-quick strip wg1` ok, service disabled/inactive; port 51820 free).
+- `lego` (Infomaniak provider) at chill `/usr/local/bin/lego`; staged cert tree
+  `/mnt/fast/personal/state/lego` (1x8.me wildcard valid to 2027-02-14).
+- Staged Syncthing `config.xml` GUI address changed to `172.17.0.1:8384` so
+  the edge Caddy can proxy it.
+- Repo staged (not deployed): `stacks/personal`, private Caddy `*.1x8.me` routes
+  + `*.h.malice.biz` fallback (cert mount `/etc/caddy/lego`), edge `WG_IP` port
+  publish, DDNS/lego host units, backup/firewall/stack-list updates.
+
+Remaining before cutover:
+- Livebox: forward UDP 51820 to `192.168.1.200` (was `.53`); create/verify the
+  IPv6 firewall rule for chill's device (or drop `vpn.1x8.me` AAAA).
+- Merge debian env keys into chill `/etc/homelab.env` (`DDNS_NAME`,
+  `INFOMANIAK_USER`, `INFOMANIAK_PASS`, `APP_DOMAIN=1x8.me`, `LEGO_EMAIL`,
+  `INFOMANIAK_API_TOKEN`); set `WG_IP=10.10.0.1` in `/opt/stacks/edge/.env`;
+  create `/opt/stacks/personal/.env` (`DOMAIN`, `VAULTWARDEN_ADMIN_TOKEN`).
+- Deploy new host units + app stacks, enable `wg1` and DDNS/lego timers.
+- Cutover window: stop debian stack + `wg-quick@wg0`; final sync; start chill
+  stack/wg1; verify peers + `v/r/s/home/jellyfin.1x8.me`, Tailscale fallback,
+  public check.
+- Phase 2: dashboard `private_domain: 1x8.me` + personal service metadata;
+  optional Tailscale route; `malice.biz` apex page TBD (logo dropped).
+- Phase 3: destroy VM 103 + snapshot, archive `homelab-perso`, update
+  AGENTS/RUNBOOK/skills, decide Hetzner repo fate.
+
 ## Current follow-up (2026-12-25; supersedes older plans below)
 
 - **Aim (JellyFiesta/Codetta):** let Codetta's `!jf` search and request albums
