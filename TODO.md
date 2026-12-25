@@ -14,43 +14,42 @@ Decisions:
 - Personal apps (Vaultwarden, FreshRSS, Syncthing) move into `stacks/personal`;
   data under `/mnt/fast/personal`; primary backups fold into chill's restic.
   The old Hetzner S3 restic repo stays available during the rollback week.
-- **Landing page decision (2026-12-25): the silver spinning "malice"
-  Windows-7-screensaver logo is DROPPED.** Do not build it. A simple
-  `malice.biz` apex page (if any) is undecided/deferred.
-- VM 103 stays powered off (`onboot=0`) for ~1 week after cutover before destroy.
+- **Landing page:** the original silver spinning logo plan was dropped; the
+  user subsequently implemented MALICE landing drafts live at `malice.biz`
+  (commits `491e1e1..65c4e9a`). No further work here.
+- VM 103 stayed powered off (`onboot=0`) after cutover 2026-12-25; destroy it
+  after the rollback week.
 
-Prep done 2026-12-25 (not cut over yet):
-- Proxmox snapshot `pre-merge-20261225` on VM 103; debian-01 restic snapshot
-  `8a7050da` (2026-12-25 03:37) present. Existing snapshot
-  `pre-remediation-20261117` still present under it.
-- debian-01 `/srv/{etc,state,media/sync}` staged at chill `/mnt/fast/personal`
-  (1.3G; excludes `state/docker`, `state/restic-cache`; secrets stay 0600).
-  Re-sync at cutover after stopping the debian stack.
-- chill `/etc/wireguard/wg1.conf` + `/etc/wireguard/wg1.key` staged (0600,
-  `wg-quick strip wg1` ok, service disabled/inactive; port 51820 free).
-- `lego` (Infomaniak provider) at chill `/usr/local/bin/lego`; staged cert tree
-  `/mnt/fast/personal/state/lego` (1x8.me wildcard valid to 2027-02-14).
-- Staged Syncthing `config.xml` GUI address changed to `172.17.0.1:8384` so
-  the edge Caddy can proxy it.
-- Repo staged (not deployed): `stacks/personal`, private Caddy `*.1x8.me` routes
-  + `*.h.malice.biz` fallback (cert mount `/etc/caddy/lego`), edge `WG_IP` port
-  publish, DDNS/lego host units, backup/firewall/stack-list updates.
+Cutover done 2026-12-25 (apps verified `65c4e9ae758dbe46134e12c44fca82e51668850f`):
+- VM 103 stopped + `onboot=0`; snapshots `pre-merge-20261225` /
+  `pre-remediation-20261117` retained for rollback.
+- `/srv/{etc,state,media/sync}` from debian-01 is live at chill
+  `/mnt/fast/personal` (1.3G). Vaultwarden, FreshRSS, Syncthing run from
+  `stacks/personal`; Syncthing uses GUI `172.17.0.1:8384` with a healthcheck
+  on that address. All healthy.
+- Personal WireGuard hub live as chill `wg1` (`10.10.0.1/24`,
+  `vpn.1x8.me`), peers unchanged. Livebox 6 IPv4 forward `webui_wireguard`
+  and IPv6 pinhole `webui_chill01` now target chill; debian pinhole deleted.
+  DDNS timer active (`vpn.1x8.me` A + AAAA = chill IPv6).
+- Private Caddy serves `*.1x8.me` via `TS_IP` + `WG_IP` with lego cert; keeps
+  `*.h.malice.biz` fallback. Dashboard `private_domain: 1x8.me` and personal
+  service links live. Host units `homelab-ddns-update`, `homelab-lego-renew`
+  enabled; `homelab-firewall-neko` wg1 exemption deployed; backup paths/dumps
+  include `/mnt/fast/personal`. AGENTS/RUNBOOK/skills updated.
+- Verified: WG handshake (workstation over IPv6 pinhole), `*.1x8.me` private
+  routes 200/302, `*.h.malice.biz` Tailscale fallback, public check exit 0,
+  Syncthing connection to `fedora` on `10.10.0.1:22000`, Vaultwarden/FreshRSS
+  data present.
 
-Remaining before cutover:
-- Livebox: forward UDP 51820 to `192.168.1.200` (was `.53`); create/verify the
-  IPv6 firewall rule for chill's device (or drop `vpn.1x8.me` AAAA).
-- Merge debian env keys into chill `/etc/homelab.env` (`DDNS_NAME`,
-  `INFOMANIAK_USER`, `INFOMANIAK_PASS`, `APP_DOMAIN=1x8.me`, `LEGO_EMAIL`,
-  `INFOMANIAK_API_TOKEN`); set `WG_IP=10.10.0.1` in `/opt/stacks/edge/.env`;
-  create `/opt/stacks/personal/.env` (`DOMAIN`, `VAULTWARDEN_ADMIN_TOKEN`).
-- Deploy new host units + app stacks, enable `wg1` and DDNS/lego timers.
-- Cutover window: stop debian stack + `wg-quick@wg0`; final sync; start chill
-  stack/wg1; verify peers + `v/r/s/home/jellyfin.1x8.me`, Tailscale fallback,
-  public check.
-- Phase 2: dashboard `private_domain: 1x8.me` + personal service metadata;
-  optional Tailscale route; `malice.biz` apex page TBD (logo dropped).
-- Phase 3: destroy VM 103 + snapshot, archive `homelab-perso`, update
-  AGENTS/RUNBOOK/skills, decide Hetzner repo fate.
+Remaining:
+- After ~1 week stable: destroy VM 103 (`qm destroy 103`; old 103 dumps on
+  `/mnt/vault/dump` need explicit approval before pruning), archive
+  `homelab-perso`, decide whether to keep the old Hetzner S3 restic repo or
+  fold its independent copy role into chill.
+- Optional: Tailscale route `10.10.0.1/32` so `*.1x8.me` works with Tailscale
+  alone (today `*.h.malice.biz` is the fallback).
+- First post-cutover backup run: confirm `/mnt/fast/dumps/vaultwarden.db` and
+  `freshrss-*.db` exist and restic includes `/mnt/fast/personal`.
 
 ## Current follow-up (2026-12-25; supersedes older plans below)
 

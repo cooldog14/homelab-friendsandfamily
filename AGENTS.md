@@ -46,8 +46,10 @@ Compose, Caddy and scripts remain authoritative when reconciling inventory.
   `hostpci0 00:02.0` Intel iGPU passthrough (UHD 630, vfio-pci).
   Runs the repo-managed stacks plus JellyFiesta and two external Musicbot services.
   IP LAN `192.168.1.200`,
-  WG `10.44.0.2`, Tailscale `100.92.173.71`.
-- VM 103 `debian-01` (running, 2 vCPU, 2G RAM, 16G+64G `scsi` disks). VM 102 `alpine-01` +
+  WG `10.44.0.2` (VPS tunnel) + `10.10.0.1` (personal hub `wg1`), Tailscale `100.92.173.71`.
+- VM 103 `debian-01` (stopped 2026-12-25 after merging into chill-01; `onboot=0`,
+  snapshot `pre-merge-20261225` kept for the rollback week, then destroy).
+  VM 102 `alpine-01` +
   LXC 200 `friend` destroyed 2026-09-30 (final vzdumps
   `vzdump-qemu-102-2026_09_30*`, `vzdump-lxc-200-2026_09_30*` on
   `/mnt/vault/dump`; weekly job now keep-last 6). LXC 204 `hermes-01` destroyed 2026-09-30
@@ -75,9 +77,11 @@ Compose, Caddy and scripts remain authoritative when reconciling inventory.
   inbound `6881`/`50300` DNAT to `10.30.0.4`. This is the only live peer
   on VPS `wg0`; `10.30.0.5-7` are dead config. The malice peer
   (`10.30.0.3` + `192.168.1.0/24`) was removed 2026-10-30.
-- f&f remote site terminates on `debian-01` (VM 103), which runs its own
-  hub `10.10.0.0/24` with peers at `109.0.200.185`. It is not on the VPS.
-  Remote admin access is Tailscale only; local SSH requires a key.
+- Personal WireGuard hub is `wg1` on `chill-01` (`10.10.0.1/24`,
+  `vpn.1x8.me:51820`; Livebox forwards UDP 51820 v4 + IPv6 pinhole to `.200`).
+  Private app names resolve to `10.10.0.1` under `*.1x8.me`; Tailscale
+  (`*.h.malice.biz`, tailnet IP) is the fallback and admin path. Public
+  `*.malice.biz` stays on the VPS. Local SSH requires a key.
 - LAN `192.168.1.0/24` (`vmbr0`): host `.2`, chill `.200` (outside the
   Livebox DHCP pool `.10-.150`). Chill SSH works from the workstation over the
   LAN (`ssh -i ~/.ssh/homelab-ansible-bootstrap deploy@192.168.1.200`) or via

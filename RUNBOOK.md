@@ -1217,3 +1217,32 @@ upload and complete backup; Cloudflare remained read-only due sign-in gate.
   confirm Gotify push on a device; require independent/offline recovery of
   backup keys or configure provider versioning/Object Lock if desired.
   Existing unresolved owner-deferred work: no dedicated Gally/Musicbot backups.
+
+## maintenance 2026-12-25: debian-01 (VM 103) merged into chill-01
+
+- Change: personal WireGuard hub moved from debian-01 to chill-01 as `wg1`
+  (`10.10.0.1/24`, `vpn.1x8.me:51820`, same keys/peers); chill `wg0` stays the
+  VPS backend tunnel. Livebox 6 (SAH API) UDP 51820 IPv4 rule `webui_wireguard`
+  now targets `192.168.1.200` (MAC `bc:24:11:f3:94:93`); IPv6 pinhole
+  `webui_chill01` replaced `webui_debian01` (chill MAC, same UDP port).
+- Change: Vaultwarden, FreshRSS, Syncthing moved to `stacks/personal` on chill;
+  data under `/mnt/fast/personal` (1.3G). `stacks/edge` serves `*.1x8.me` over
+  `wg1` and keeps `*.h.malice.biz` as Tailscale fallback; 1x8.me cert mounted
+  from `/mnt/fast/personal/state/lego/certificates`. Dashboard private links
+  now `*.1x8.me`. New host units `homelab-ddns-update`, `homelab-lego-renew`;
+  `homelab-firewall-neko` exempts `wg1` from the private_web ingress drop;
+  `host/backup.sh` dumps Vaultwarden/FreshRSS SQLite and includes
+  `/mnt/fast/personal`. Syncthing healthcheck probes `172.17.0.1:8384`.
+- Verify: `wg show wg1` handshake from workstation arrived over the IPv6
+  pinhole; `v/r/s/home/jellyfin/etc.1x8.me` return 200/302 via `10.10.0.1`
+  (no 404/000); `*.h.malice.biz` fallback 200/302 via Tailscale;
+  `homelab-public-check` exit 0; edge/personal containers healthy; Syncthing
+  established a secure connection to `fedora` over `10.10.0.1:22000`;
+  Vaultwarden has 1 user, FreshRSS DB 13.8 MB; DDNS A/AAAA point at
+  `90.70.114.247` and chill's global IPv6.
+- Rollback: VM 103 stopped with `onboot=0`; snapshots `pre-merge-20261225`
+  and `pre-remediation-20261117` retained. To roll back: `qm start 103`, start
+  its `homelab` compose + `wg-quick@wg0`, flip Livebox UDP 51820 IPv4 back to
+  `192.168.1.53` and restore IPv6 pinhole `webui_debian01` from
+  `~/livebox-backup-20261225/` (workstation), stop chill `wg-quick@wg1`.
+  Destroy VM 103 after the rollback week.
