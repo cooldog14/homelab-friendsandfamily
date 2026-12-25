@@ -25,7 +25,7 @@ services:
   musicbot/lavamusic: {label: Musicbot, private_host: musicbot, public_host: bot}
   comms/neko: {label: Neko, public_host: neko}
   comms/screego: {label: Screego, public_host: screego}
-  docs/kavita: {label: Kavita, public_host: kavita}
+
   docs/paperless: {label: Paperless, public_host: paperless}
   docs/stirling-pdf: {label: "Stirling PDF", private_host: stirling}
   docs/paperless-db: {internal: true}

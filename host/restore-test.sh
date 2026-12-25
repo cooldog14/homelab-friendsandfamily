@@ -19,15 +19,13 @@ if len(rows)!=1 or "backup-partial" in rows[0]["tags"]: sys.exit("expected one c
 print(rows[0]["id"])')
   restic --no-lock --no-cache restore "$snapshot" --target "$dest" \
     --include /mnt/fast/dumps/immich.sql --include /mnt/fast/dumps/paperless.sql \
-    --include /mnt/fast/dumps/kavita.db --include /mnt/fast/dumps/gotify.db \
+    --include /mnt/fast/dumps/gotify.db \
     --include /etc/homelab.env \
     --include /opt/vps-backup/Caddyfile --include /opt/vps-backup/nftables.conf >/dev/null
   for db in immich paperless; do grep -q 'PostgreSQL database dump complete' "$dest/mnt/fast/dumps/$db.sql"; done
-  for db in kavita gotify; do
-    file=$dest/mnt/fast/dumps/$db.db
-    test -s "$file"
-    test "$(sqlite3 -readonly "$file" 'PRAGMA integrity_check;')" = ok
-  done
+  file=$dest/mnt/fast/dumps/gotify.db
+  test -s "$file"
+  test "$(sqlite3 -readonly "$file" 'PRAGMA integrity_check;')" = ok
   grep -Eq '^[A-Z0-9_]+=' "$dest/etc/homelab.env"
   grep -Fq 'import /etc/caddy/sites/*.caddy' "$dest/opt/vps-backup/Caddyfile"
   grep -q homelab_nat "$dest/opt/vps-backup/nftables.conf"

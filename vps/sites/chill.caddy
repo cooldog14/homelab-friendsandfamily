@@ -10,9 +10,7 @@ files.malice.biz {
 paperless.malice.biz {
 	import public_proxy 8092
 }
-kavita.malice.biz {
-	import public_proxy 8094
-}
+
 neko.malice.biz {
 	import public_proxy 8097
 }
