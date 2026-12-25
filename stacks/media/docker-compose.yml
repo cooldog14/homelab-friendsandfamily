@@ -411,7 +411,7 @@ services:
         aliases: [navidrome]
 
   codetta:
-    image: ghcr.io/gavndev/codetta:0.17.0
+    image: ghcr.io/cooldog14/codetta:0.25.2-jf
     security_opt:
       - no-new-privileges:true
     read_only: true
@@ -424,6 +424,10 @@ services:
       CODETTA_SLSKD: "on"
       CODETTA_SLSKD_URL: http://gluetun:5030
       CODETTA_SLSKD_API_KEY: ${SLSKD_API_KEY}
+      CODETTA_INBOX_DIR: /inbox
+      CODETTA_JELLYFIESTA: "on"
+      CODETTA_JELLYFIESTA_URL: http://jellyfiesta:8077
+      CODETTA_JELLYFIESTA_INBOX_DIR: /jellyfiesta-inbox
     volumes:
       - ./state/codetta/config:/config
       - /mnt/data/media/music:/music
@@ -435,6 +439,11 @@ services:
       - type: bind
         source: /mnt/data/media/music/inbox/slskd/complete
         target: /inbox
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /mnt/data/media/music/inbox/jellyfiesta
+        target: /jellyfiesta-inbox
         bind:
           create_host_path: false
     networks:
