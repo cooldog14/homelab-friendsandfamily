@@ -66,4 +66,4 @@ still precede remote tracks. Only public metadata is shared across requests.
 
 ## Verify
 
-Run `python3 host/homelab-music-dedupe --self-check` as in `make check`. Start dedupe without `--apply`. Check a pre-existing track's SHA-256 before and after gap-fill, the added tracks and the review outcome.
+Run `python3 host/homelab-music-dedupe --self-check` as in `make check`. Start dedupe without `--apply`. Check a pre-existing track's SHA-256 before and after gap-fill, the added tracks and the review outcome. `host/homelab-music-organize` (dry-run by default, `--apply` to rename) normalizes `clean` album folders to `Artist/Album (Year)` from tags and skips destination conflicts.

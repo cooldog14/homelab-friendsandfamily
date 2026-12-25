@@ -41,7 +41,7 @@ else
 fi
 # These bootstrap-installed programs have no systemd unit family.
 case $unit in
-  homelab-restic-retention|homelab-music-dedupe|homelab-bulk-import)
+  homelab-restic-retention|homelab-music-dedupe|homelab-music-organize|homelab-bulk-import)
     [ -f "$src/$unit" ] || { echo "missing source: $src/$unit" >&2; exit 1; }
     entries=" bin:$unit"
     units=''
@@ -71,7 +71,7 @@ if [ -z "$unit" ]; then
     [ -f "$src/$program" ] || { echo "missing source: $src/$program" >&2; exit 1; }
     entries="$entries bin:$program"
   done
-  for program in homelab-restic-retention homelab-music-dedupe homelab-bulk-import; do
+  for program in homelab-restic-retention homelab-music-dedupe homelab-music-organize homelab-bulk-import; do
     [ ! -f "$src/$program" ] || entries="$entries bin:$program"
   done
 else
