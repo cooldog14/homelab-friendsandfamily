@@ -18,5 +18,5 @@ PrivateTmp=true
 ProtectSystem=strict
 RestrictAddressFamilies=AF_UNIX
 ReadWritePaths=/run/homelab-dashboard
-ReadOnlyPaths=/opt/stacks /opt/music-bot /usr/local/share/homelab-public-sites
+ReadOnlyPaths=/opt/stacks /opt/music-bot
 UMask=0077

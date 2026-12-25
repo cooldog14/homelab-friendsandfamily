@@ -49,7 +49,10 @@ check:
 	host_net=$$(grep -RInE '^[[:space:]]*network_mode:[[:space:]]*host' stacks/*/docker-compose.yml | grep -Ev 'stacks/(comms|observability|personal)/docker-compose.yml' || true); test -z "$$host_net" || { echo "Undocumented host network service(s):" >&2; echo "$$host_net" >&2; exit 1; }
 	$(SHELLCHECK) bootstrap.sh stacks/prepare-dirs.sh host/backup.sh host/restore-test.sh host/restore-immich.sh host/backup-watchdog.sh host/public-check.sh host/homelab-firewall-neko host/homelab-metrics host/homelab-restic-check host/homelab-alert-check host/homelab-pipeline-check host/homelab-ddns-update host/homelab-lego-renew host/malice-smartd-config vps/bootstrap.sh vps/homelab-traffic-report
 	python3 -c 'import ast,sys; [ast.parse(open(f, encoding="utf-8").read(), f) for f in sys.argv[1:]]' host/homelab-backup-stats host/homelab-restic-retention host/homelab-audit host/homelab-download-payloads host/homelab-dashboard-containers host/homelab-music-dedupe host/homelab-music-organize stacks/observability/dashboard/*.py
+	python3 host/check-alert-rules.py
+	docker run --rm -v "$(CURDIR)/stacks/observability/prometheus/rules:/rules:ro" --entrypoint /bin/promtool prom/prometheus:v3.16.0 test rules /rules/detection.test.yml
 	cd stacks/observability/dashboard && python3 -m unittest discover -s tests
+	python3 -m unittest discover -s host/tests
 	python3 host/homelab-gelato-import --self-check
 	python3 host/homelab-music-dedupe --self-check
 	python3 host/homelab-music-organize --self-check

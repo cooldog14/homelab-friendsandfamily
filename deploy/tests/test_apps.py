@@ -4,6 +4,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from deploy import apps
 
@@ -111,3 +112,25 @@ class ReleaseTests(unittest.TestCase):
  Container 7ee2c6593e48_games-mc-1 Waiting
  Container games-other-1 Running'''
         self.assertEqual(apps.actions(output, 'games'), {'mc'})
+
+    def test_rollback_removes_added_service_and_activates_restored_only(self):
+        old = apps.PENDING
+        old.mkdir(parents=True)
+        (old / 'inventory.json').write_text(json.dumps({
+            'changes': [], 'affected': {'media': ['jellyfin', 'newsvc']}, 'images': {},
+            'generation': 'g', 'containers': {'media': ['old-jellyfin']},
+        }))
+        with patch.object(apps, 'STACKS', ('media',)), \
+                patch.object(apps, 'compose', side_effect=['', json.dumps({'services': {'jellyfin': {}}})]), \
+                patch.object(apps, 'restore_files'), \
+                patch.object(apps, 'inspect_stack', return_value={
+                    'jellyfin': {'Id': 'new-jellyfin'}, 'newsvc': {'Id': 'new-container'}}), \
+                patch.object(apps, 'run') as run, \
+                patch.object(apps, 'activate') as activate, \
+                patch.object(apps, 'verify'), \
+                patch.object(apps, 'retire'):
+            apps.rollback()
+        run.assert_called_once_with('docker', 'rm', '-f', 'new-container',
+                                    label='media/newsvc rollback removal')
+        activate.assert_called_once_with('media', {'jellyfin'}, {'jellyfin'})
+        self.assertTrue((apps.STATE / 'recovered').is_dir())

@@ -18,7 +18,6 @@ PREVIOUS_PATHS = sorted(["/etc", "/mnt/data", "/mnt/fast/dumps", "/opt", "/root/
 KEEP = 3
 COMPLETE_TAG = "backup-complete"
 PARTIAL_TAG = "backup-partial"
-CODETTA_DUMP_SET = "codetta-dumps-v1"
 
 
 def die(message):
@@ -26,16 +25,13 @@ def die(message):
     raise SystemExit(1)
 
 
-def snapshots(read_only=False):
+def snapshots():
     """Return the repository's snapshots, or die trying."""
     if not os.environ.get("RESTIC_REPOSITORY"):
         die("RESTIC_REPOSITORY is not set")
-    command = ["restic"]
-    if read_only:
-        command += ["--no-lock", "--no-cache"]
     try:
         out = subprocess.run(
-            [*command, "snapshots", "--json"],
+            ["restic", "snapshots", "--json"],
             check=True,
             capture_output=True,
             text=True,
@@ -132,36 +128,10 @@ def main():
         action="store_true",
         help="print the snapshot IDs that would be forgotten and exit",
     )
-    parser.add_argument(
-        "--select-complete",
-        action="store_true",
-        help="print the newest complete snapshot ID, falling back to pre-tag history",
-    )
-    parser.add_argument(
-        "--with-dump-set",
-        action="store_true",
-        help="with --select-complete, append the required SQLite dump set",
-    )
     args = parser.parse_args()
-    if args.with_dump_set and not args.select_complete:
-        parser.error("--with-dump-set requires --select-complete")
 
-    found = snapshots(read_only=args.select_complete)
+    found = snapshots()
     groups = classify(found)
-    if args.select_complete:
-        candidates = groups["complete"] or groups["unclassified"]
-        if not candidates:
-            die("no complete or pre-tag application snapshot")
-        if not groups["complete"]:
-            print("restic-retention: selecting pre-tag history; verify backup journal", file=sys.stderr)
-        selected = candidates[0]
-        if args.with_dump_set:
-            tags = selected.get("tags") or []
-            print(selected["id"], CODETTA_DUMP_SET if CODETTA_DUMP_SET in tags else "legacy")
-        else:
-            print(selected["id"])
-        return
-
     excess = plan(groups, args.cleanup_legacy)
     ids = {s["id"] for s in excess}
     forget([s["id"] for s in excess], args.dry_run)

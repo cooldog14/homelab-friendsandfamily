@@ -118,7 +118,6 @@ class ComposeTests(unittest.TestCase):
         self.assertEqual(parsers.image_tag("redis:7-alpine"), "7-alpine")
         self.assertEqual(parsers.image_tag("local/thing"), "latest")
         self.assertEqual(parsers.image_tag(None), None)
-        self.assertEqual(self.parsed["services"]["jellyfin"]["image_tag"] if "jellyfin" in self.parsed["services"] else "12.4", "12.4")
         self.assertEqual(self.parsed["services"]["caddy"]["image_tag"], "2.11.9-alpine")
         self.assertTrue(self.parsed["services"]["jupiter"]["build"])
 
@@ -563,6 +562,18 @@ class PayloadTests(unittest.TestCase):
         # No type and no tmdbId, but a tvdbId: TV by inference.
         self.assertEqual(rows[2]["type"], "tv")
         self.assertIsNone(rows[2]["requester"])
+
+    def test_malformed_media_payloads_do_not_raise(self) -> None:
+        sessions = parsers.normalize_jellyfin_sessions(
+            [{"NowPlayingItem": {"Name": "Film"}, "PlayState": "bad"}]
+        )
+        self.assertEqual(sessions["active"], 1)
+        self.assertEqual(sessions["streams"][0]["method"], "DirectPlay")
+        rows = parsers.normalize_seerr_requests(
+            {"results": [{"id": 1, "media": "bad", "requestedBy": "bad"}]}
+        )
+        self.assertEqual(rows[0]["type"], "movie")
+        self.assertIsNone(rows[0]["requester"])
 
     def test_arr_queue_stall_classification(self) -> None:
         queue = parsers.normalize_arr_queue(SONARR_QUEUE, "sonarr")

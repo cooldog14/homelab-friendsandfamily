@@ -13,6 +13,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+from urllib.parse import urlsplit
 
 FEED = Path("/run/homelab-dashboard/containers.json")
 LOG_FEED = FEED.with_name("logs.json")
@@ -122,7 +123,7 @@ def collect(get=docker_get) -> dict:
     return {"version": 1, "collected_at": stamp, "containers": rows, "logs": logs}
 
 
-def inventory(parsers, root: Path, musicbot: Path, sites: Path) -> dict:
+def inventory(parsers, root: Path, musicbot: Path, targets: Path) -> dict:
     # Parse literal manifests, never `compose config` with production secrets.
     def text(path):
         if path.resolve() != path or not path.is_file():
@@ -133,8 +134,18 @@ def inventory(parsers, root: Path, musicbot: Path, sites: Path) -> dict:
                for path in root.glob("*/docker-compose.yml")}
     compose["musicbot"] = parsers.parse_compose(text(musicbot), "musicbot")
     private = parsers.parse_private_caddy(text(root / "edge/Caddyfile"))
-    public = [route for path in sorted(sites.glob("*.caddy"))
-              for route in parsers.parse_public_caddy(text(path))]
+    groups = json.loads(text(targets))
+    if not isinstance(groups, list):
+        raise ValueError("invalid public target inventory")
+    public = []
+    for group in groups:
+        if not isinstance(group, dict) or not isinstance(group.get("targets"), list):
+            raise ValueError("invalid public target inventory")
+        for target in group["targets"]:
+            host = urlsplit(target).hostname if isinstance(target, str) else None
+            if not host:
+                raise ValueError("invalid public target inventory")
+            public.append({"exposure": "public", "host": host, "upstream": None, "matcher": None})
     if not private or not public:
         raise ValueError("missing dashboard routes")
     meta = root / ".deployed-meta"
@@ -146,10 +157,6 @@ def inventory(parsers, root: Path, musicbot: Path, sites: Path) -> dict:
     git["dirty"] = fields["dirty"] == "1" if fields.get("dirty") else None
     return {"collected_at": time.time(), "inventory": {"compose": compose, "git": git},
             "routes": {"private": private, "public": public, "public_error": None}}
-
-
-def collect_logs(get, limit: int) -> dict:
-    return {}
 
 
 def publish(snapshot: dict, path: Path = FEED) -> None:
@@ -181,7 +188,7 @@ def main() -> int:
 
         try:
             publish(inventory(parsers, Path("/opt/stacks"), Path("/opt/music-bot/compose.yaml"),
-                              Path("/usr/local/share/homelab-public-sites")), path)
+                              Path("/opt/stacks/observability/prometheus/public.json")), path)
         except (OSError, ValueError, TypeError, AttributeError, yaml.YAMLError) as exc:
             # Do not echo the candidate contents; a YAML error can contain credentials.
             print(f"dashboard inventory failed: {type(exc).__name__}", file=sys.stderr)

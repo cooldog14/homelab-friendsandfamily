@@ -255,7 +255,7 @@ PY
     ) || return 1
     log "snapshot $snapshot saved before classification"
     if [ -z "$run_partial" ] && [ "${RESTIC_PRUNE:-1}" = 1 ]; then
-      restic tag --add backup-complete,codetta-dumps-v1 --remove backup-partial "$snapshot" || return 1
+      restic tag --add backup-complete --remove backup-partial "$snapshot" || return 1
     fi
   else
     rc=$?
