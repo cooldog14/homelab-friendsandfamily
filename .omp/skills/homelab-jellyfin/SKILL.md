@@ -32,6 +32,20 @@ streams** deletes alternate versions and invalidates warm results. Set its
 Jellyfin scheduled task to weekly Wednesday 01:10 Europe/Paris, not the
 default rolling seven-day interval. Do not purge to benchmark a warm open.
 
+Keep the Web/TV home minimal: My Media, Continue Watching and Next Up only.
+Both users' `DisplayPreferences/usersettings?client=emby` CustomPrefs set
+`homesection0=smalllibrarytiles`, `homesection1=resume`, `homesection2=nextup`
+and `homesection3..9=none` (no Continue Listening/Reading, Live TV or
+latest-media rows). `UserConfiguration.LatestItemsExcludes` also hides Music,
+Streaming Movies and Streaming Shows from latest-media sections on clients that
+ignore the Web home layout. Keep `MyMediaExcludes` empty so every library tile
+and header remains available. Server Branding `CustomCss` sets
+`.homeSectionsContainer .verticalSection { content-visibility: auto;
+contain-intrinsic-size: auto 350px; }` for offscreen lazy rendering; keep this
+CSS-only so it does not depend on the third-party JavaScript Injector plugin.
+Jellyfin Web persists React Query data in IndexedDB for 60 seconds, so reload
+(or wait a minute) before judging a home-preference change.
+
 ## Before changing
 
 - Radarr and Sonarr mount the pool at `/pool` with non-library children masked by empty read-only tmpfs (`dump`, `lost+found`, `private`, `takeover-primary`, `media/music`, and the other Arr's library). Their libraries are `/pool/media/movies` and `/pool/media/tv`; Bazarr binds only those two library paths. qBittorrent keeps `/pool/downloads` and legacy `/data/downloads`, never all of `/mnt/data`. Check roots, queues and saved paths before narrowing further.
