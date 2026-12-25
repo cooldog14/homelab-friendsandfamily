@@ -45,6 +45,9 @@ tests:
       - expr: 'count(ALERTS{alertname="WireGuardCollectionFailed",alertstate="firing"})'
         eval_time: 10m
         exp_samples: [{labels: '{}', value: 1}]
+      - expr: 'count(ALERTS{alertname="WireGuardHubCollectionFailed",alertstate="firing"})'
+        eval_time: 10m
+        exp_samples: [{labels: '{}', value: 1}]
       - expr: 'count(ALERTS{alertname="SystemdCollectionFailed",alertstate="firing"})'
         eval_time: 10m
         exp_samples: [{labels: '{}', value: 2}]

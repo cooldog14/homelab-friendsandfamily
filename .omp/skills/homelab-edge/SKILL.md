@@ -28,7 +28,7 @@ Blackbox job too; unknown private names must return 404.
 
 Start from the root with `PUBLIC_CADDY_SITES_DIR=vps/sites PRIVATE_CADDYFILE=stacks/edge/Caddyfile host/public-check.sh --config-lint`. Preserve documented exceptions: Jellyfin LAN TV bind, Screego host networking and observability loopback bindings. Public non-HTTP forwards to chill are Mumble `64738`, Neko `52000`, Screego `3478` and UDP `52100–52200`, Minecraft TCP `25565`. Do not widen bindings or add ports as a troubleshooting shortcut. Keep the [root rules and fallback shell](../../../AGENTS.md#access-matrix); never touch `/etc/wireguard` contents or flush VPS nftables.
 
-`host/homelab-firewall-neko` prerouting drops 80/443 from every interface except `tailscale0` and `wg1`; add an exemption before exposing a new private tunnel interface. UFW allows `wg1` only 80/443 and Syncthing 22000, and 8384 from `172.18.0.0/16` for the edge Caddy.
+`host/homelab-firewall-neko` prerouting drops 80/443 from every interface except `tailscale0` and `wg1`; add an exemption before exposing a new private tunnel interface. UFW allows `wg1` only 80/443 and Syncthing 22000, and 8384 from `172.18.0.0/16` for the edge Caddy. The same hook returns observability-bridge Blackbox probe traffic to `100.64.0.0/10` and `10.10.0.1:443`, so Prometheus probes both `*.1x8.me` and `*.h.malice.biz` from inside the VM.
 
 ## Verify
 
