@@ -71,13 +71,46 @@ const sheen = new THREE.PointLight(0xffffff, 320, 40, 2);
 sheen.position.set(-3, 4.5, 9);
 scene.add(sheen);
 
-const material = new THREE.MeshPhysicalMaterial({
-  color: 0xcfd6dd,
-  metalness: 0.86,
-  roughness: 0.22,
-  clearcoat: 0.85,
+function reflectionMap() {
+  const c = document.createElement('canvas');
+  c.width = 8;
+  c.height = 512;
+  const ctx = c.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, 0, 512);
+  g.addColorStop(0, '#fbfcfd');
+  g.addColorStop(0.15, '#d5dbe2');
+  g.addColorStop(0.31, '#ffffff');
+  g.addColorStop(0.44, '#a2abb4');
+  g.addColorStop(0.51, '#ffffff');
+  g.addColorStop(0.6, '#c6cdd4');
+  g.addColorStop(0.76, '#707a84');
+  g.addColorStop(0.9, '#30363c');
+  g.addColorStop(1, '#d8dee5');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 8, 512);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+const faceMap = reflectionMap();
+const faceMaterial = new THREE.MeshPhysicalMaterial({
+  map: faceMap,
+  color: 0xffffff,
+  metalness: 0.72,
+  roughness: 0.2,
+  clearcoat: 0.6,
   clearcoatRoughness: 0.08,
-  envMapIntensity: 1.3,
+  envMapIntensity: 1.2,
+});
+
+const sideMaterial = new THREE.MeshPhysicalMaterial({
+  color: 0x8e98a2,
+  metalness: 0.9,
+  roughness: 0.28,
+  envMapIntensity: 1.25,
 });
 
 const spinner = new THREE.Group();
@@ -93,19 +126,24 @@ loader.load('/drafts/01/vendor/helvetiker_bold.typeface.json', (font) => {
     size: 1.45,
     depth: 0.36,
     curveSegments: 24,
-    bevelEnabled: true,
-    bevelThickness: 0.07,
-    bevelSize: 0.045,
-    bevelSegments: 6,
+    bevelEnabled: false,
   });
   geometry.computeBoundingBox();
   const box = geometry.boundingBox;
+  const uv = geometry.attributes.uv;
+  const pos = geometry.attributes.position;
+  const spanX = box.max.x - box.min.x;
+  const spanY = box.max.y - box.min.y;
+  for (let i = 0; i < uv.count; i++) {
+    uv.setXY(i, (pos.getX(i) - box.min.x) / spanX, (pos.getY(i) - box.min.y) / spanY);
+  }
+  uv.needsUpdate = true;
   geometry.translate(
     -(box.max.x + box.min.x) / 2,
     -(box.max.y + box.min.y) / 2,
     -(box.max.z + box.min.z) / 2,
   );
-  spinner.add(new THREE.Mesh(geometry, material));
+  spinner.add(new THREE.Mesh(geometry, [faceMaterial, sideMaterial]));
 
   const start = performance.now();
   const startAngle = -0.42;
@@ -129,7 +167,10 @@ loader.load('/drafts/01/vendor/helvetiker_bold.typeface.json', (font) => {
     requestAnimationFrame(frame);
     if (now - last < interval - 1) return;
     last = now - ((now - last) % interval);
-    spinner.rotation.y = startAngle + ((now - start) / 1000) * (Math.PI * 2 / 12);
+    const angle = startAngle + ((now - start) / 1000) * (Math.PI * 2 / 12);
+    spinner.rotation.y = angle;
+    faceMap.offset.y = Math.sin(angle) * 0.06;
+    faceMap.offset.x = Math.sin(angle * 0.5) * 0.02;
     renderer.render(scene, camera);
   };
   requestAnimationFrame(frame);
