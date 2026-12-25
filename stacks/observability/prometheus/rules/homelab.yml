@@ -73,15 +73,15 @@ groups:
           summary: "Vhost privé down: {{ $labels.instance }}"
           description: "Le probe HTTPS privé échoue depuis 5 minutes (Caddy ou son upstream)."
       - alert: TLSCertExpiringSoonPrivate
-        # One wildcard certificate serves every private vhost: aggregate so one
-        # expiring cert does not emit sixteen identical alerts.
+        # Two wildcard certificates (1x8.me primary, h.malice.biz fallback) serve
+        # every private vhost; aggregate to avoid a burst of duplicate alerts.
         expr: min(probe_ssl_earliest_cert_expiry{job="blackbox-private"}) > 0 and min(probe_ssl_earliest_cert_expiry{job="blackbox-private"}) - time() < 14 * 24 * 3600
         for: 1h
         labels: {severity: warning}
         annotations:
           priority: "5"
           summary: "Certificat privé bientôt expiré"
-          description: "Le wildcard *.h.malice.biz expire dans {{ $value | humanizeDuration }}."
+          description: "Un wildcard privé (*.1x8.me ou *.h.malice.biz) expire dans {{ $value | humanizeDuration }}."
       - alert: TCPProbeDown
         expr: probe_success{job="blackbox-tcp"} == 0
         for: 2m
@@ -200,7 +200,9 @@ groups:
           summary: "Dépôt restic vide: {{ $labels.repository }} sur {{ $labels.host }}"
           description: "Le dépôt ne contient aucun snapshot."
       - alert: WireGuardHandshakeStale
-        expr: time() - homelab_wireguard_latest_handshake_seconds > 600
+        # Only the always-on VPS tunnel (wg0) pages. Personal peers on wg1 are
+        # often offline by design; wg1 health is checked by collection failure.
+        expr: time() - homelab_wireguard_latest_handshake_seconds{interface="wg0"} > 600
         for: 10m
         labels: {severity: warning}
         annotations:
@@ -366,6 +368,14 @@ groups:
           priority: "5"
           summary: "WireGuard runtime collection missing or failed"
           description: "chill-01 wg0 has no observed peers, a failed runtime query, or missing expected metrics."
+      - alert: WireGuardHubCollectionFailed
+        expr: homelab_wireguard_collect_success{host="chill-01",interface="wg1"} == 0 or homelab_wireguard_peer_count{host="chill-01",interface="wg1"} == 0 or absent(homelab_wireguard_collect_success{host="chill-01",interface="wg1"}) or absent(homelab_wireguard_peer_count{host="chill-01",interface="wg1"})
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          priority: "5"
+          summary: "Personal WireGuard hub collection missing or failed"
+          description: "chill-01 wg1 has no configured peers, a failed runtime query, or missing expected metrics."
       - alert: SystemdFailedUnits
         expr: homelab_systemd_failed_units > 0
         for: 5m

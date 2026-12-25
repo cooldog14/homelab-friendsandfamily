@@ -46,6 +46,28 @@ scrape_configs:
     params: {module: [http_2xx]}
     static_configs:
       - targets:
+          # Primary private names over the personal WireGuard hub (10.10.0.1).
+          - https://bazarr.1x8.me
+          - https://cockpit.1x8.me
+          - https://codetta.1x8.me/api/health
+          - https://files.1x8.me
+          - https://gotify.1x8.me
+          - https://home.1x8.me
+          - https://immich.1x8.me
+          - https://jellyfin.1x8.me
+          - https://musicbot.1x8.me
+          - https://prowlarr.1x8.me
+          - https://qbittorrent.1x8.me
+          - https://radarr.1x8.me
+          - https://slskd.1x8.me
+          - https://sonarr.1x8.me
+          - https://stirling.1x8.me
+          - https://suggestarr.1x8.me
+          - https://suwayomi.1x8.me
+          - https://v.1x8.me
+          - https://r.1x8.me
+          - https://s.1x8.me
+          # Tailscale fallback names.
           - https://bazarr.h.malice.biz
           - https://cockpit.h.malice.biz
           - https://codetta.h.malice.biz/api/health
