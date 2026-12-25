@@ -48,10 +48,11 @@ check:
 	wide_binds=$$(grep -RInE '^[[:space:]]*-[[:space:]]*"?(:|0\.0\.0\.0:)' stacks/*/docker-compose.yml || true); test -z "$$wide_binds" || { echo "Undocumented wide port bind(s):" >&2; echo "$$wide_binds" >&2; exit 1; }
 	host_net=$$(grep -RInE '^[[:space:]]*network_mode:[[:space:]]*host' stacks/*/docker-compose.yml | grep -Ev 'stacks/(comms|observability)/docker-compose.yml' || true); test -z "$$host_net" || { echo "Undocumented host network service(s):" >&2; echo "$$host_net" >&2; exit 1; }
 	$(SHELLCHECK) bootstrap.sh stacks/prepare-dirs.sh host/backup.sh host/restore-test.sh host/restore-immich.sh host/backup-watchdog.sh host/public-check.sh host/homelab-firewall-neko host/homelab-metrics host/homelab-restic-check host/homelab-alert-check host/homelab-pipeline-check host/malice-smartd-config vps/bootstrap.sh vps/homelab-traffic-report
-	python3 -c 'import ast,sys; [ast.parse(open(f, encoding="utf-8").read(), f) for f in sys.argv[1:]]' host/homelab-backup-stats host/homelab-restic-retention host/homelab-audit host/homelab-download-payloads host/homelab-dashboard-containers host/homelab-music-dedupe stacks/observability/dashboard/*.py
+	python3 -c 'import ast,sys; [ast.parse(open(f, encoding="utf-8").read(), f) for f in sys.argv[1:]]' host/homelab-backup-stats host/homelab-restic-retention host/homelab-audit host/homelab-download-payloads host/homelab-dashboard-containers host/homelab-music-dedupe host/homelab-music-organize stacks/observability/dashboard/*.py
 	cd stacks/observability/dashboard && python3 -m unittest discover -s tests
 	python3 host/homelab-gelato-import --self-check
 	python3 host/homelab-music-dedupe --self-check
+	python3 host/homelab-music-organize --self-check
 	python3 host/homelab-bulk-import --self-check
 
 	python3 -m unittest discover -s deploy/tests

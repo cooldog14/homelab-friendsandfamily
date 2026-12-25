@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+"""Normalize music album folders to the '<Artist>/<Album> (<Year>)' style.
+
+Dry-run by default. Names come from the first tagged audio file in each album
+folder; older '(YYYY) Album' folders without readable tags fall back to parsing
+the folder name. Existing destination folders are never overwritten.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import shutil
+import tempfile
+from pathlib import Path
+
+AUDIO_EXTS = {".flac", ".mp3", ".m4a", ".ogg", ".opus", ".wav", ".ape", ".aif", ".aiff", ".wv"}
+ROOT = Path("/mnt/data/media/music/clean")
+INVALID = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
+LEADING_YEAR = re.compile(r"^\((\d{4})\)\s*")
+TRAILING_YEAR = re.compile(r"\s*\((\d{4})\)$")
+YEAR = re.compile(r"(?<!\d)(\d{4})(?!\d)")
+
+
+def sanitize(name: str) -> str:
+    value = INVALID.sub("_", name).strip()
+    return value or "_"
+
+
+def strip_year(name: str) -> str:
+    return TRAILING_YEAR.sub("", LEADING_YEAR.sub("", name))
+
+
+def folder_year(name: str) -> str:
+    match = LEADING_YEAR.match(name) or TRAILING_YEAR.search(name)
+    return match.group(1) if match else ""
+
+
+def valid_year(value: str) -> str:
+    match = YEAR.search(value or "")
+    if match and 1000 <= int(match.group(1)) <= 2100:
+        return match.group(1)
+    return ""
+
+
+def read_tags(album: Path) -> dict[str, str]:
+    import mutagen
+
+    for path in sorted(album.rglob("*")):
+        if not path.is_file() or path.suffix.lower() not in AUDIO_EXTS:
+            continue
+        try:
+            audio = mutagen.File(str(path), easy=True)
+        except Exception:
+            continue
+        tags = getattr(audio, "tags", None)
+        if not tags:
+            continue
+        found: dict[str, str] = {}
+        for key in ("album", "albumartist", "artist", "date", "originaldate"):
+            value = tags.get(key)
+            if isinstance(value, (list, tuple)):
+                value = value[0] if value else ""
+            found[key] = str(value or "").strip()
+        if any(found.values()):
+            return found
+    return {}
+
+
+def target_names(artist_dir: str, album_dir: str, tags: dict[str, str]) -> tuple[str, str]:
+    raw_album = tags.get("album", "").strip()
+    old_style = bool(LEADING_YEAR.match(album_dir))
+    if raw_album:
+        title = sanitize(raw_album)
+    else:
+        title = sanitize(strip_year(album_dir))
+    tag_year = valid_year(tags.get("date", "")) or valid_year(tags.get("originaldate", ""))
+    f_year = folder_year(album_dir)
+    year = (tag_year or f_year) if old_style else (f_year or tag_year)
+    album_name = f"{title} ({year})" if year else title
+    raw_artist = tags.get("albumartist", "").strip() or tags.get("artist", "").strip()
+    artist_name = sanitize(raw_artist) if raw_artist else artist_dir
+    return artist_name, album_name
+
+
+def plan_renames(root: Path, tag_reader=read_tags) -> tuple[list[tuple[Path, Path]], list[tuple[Path, Path]]]:
+    renames: list[tuple[Path, Path]] = []
+    conflicts: list[tuple[Path, Path]] = []
+    seen: set[Path] = set()
+    for artist in sorted(p for p in root.iterdir() if p.is_dir()):
+        for album in sorted(p for p in artist.iterdir() if p.is_dir()):
+            if not any(p.suffix.lower() in AUDIO_EXTS for p in album.rglob("*") if p.is_file()):
+                continue
+            new_artist, new_album = target_names(artist.name, album.name, tag_reader(album))
+            src = album
+            dst = root / new_artist / new_album
+            if dst == src:
+                continue
+            if len(new_artist.encode()) > 255 or len(new_album.encode()) > 255:
+                conflicts.append((src, dst))
+                continue
+            if (dst.exists() and dst != src) or dst in seen:
+                conflicts.append((src, dst))
+                continue
+            seen.add(dst)
+            renames.append((src, dst))
+    return renames, conflicts
+
+
+def apply_renames(root: Path, renames: list[tuple[Path, Path]]) -> None:
+    for src, dst in renames:
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(src), str(dst))
+    for artist in sorted(p for p in root.iterdir() if p.is_dir()):
+        if not any(artist.iterdir()):
+            artist.rmdir()
+
+
+def self_check() -> None:
+    assert sanitize('Album: "X"/Sub?') == 'Album_ _X__Sub_'
+    assert sanitize("DAMN.") == "DAMN."
+    assert strip_year("(1990) Album") == "Album"
+    assert strip_year("Album (1990)") == "Album"
+    assert target_names("A", "(1978) Siembra", {"album": "Siembra", "artist": "W. C.", "date": "1978-01-01"}) == ("W. C.", "Siembra (1978)")
+    assert target_names("A", "(1978) Siembra", {}) == ("A", "Siembra (1978)")
+    assert target_names("A", "Melody A.M. (2001)", {"album": "Melody A.M.", "artist": "R", "date": "2001"}) == ("R", "Melody A.M. (2001)")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        old = root / "Old" / "(1990) Record"
+        (old / "Disc 1").mkdir(parents=True)
+        (old / "Disc 1" / "01.flac").write_bytes(b"x")
+        same = root / "Band" / "Keep (2000)"
+        same.mkdir(parents=True)
+        (same / "01.flac").write_bytes(b"x")
+        conflict = root / "Other" / "Target (1995)"
+        conflict.mkdir(parents=True)
+        (conflict / "01.flac").write_bytes(b"x")
+        clash = root / "Clash" / "(1995) Target"
+        clash.mkdir(parents=True)
+        (clash / "01.flac").write_bytes(b"x")
+        tags = {
+            old: {"album": "Record", "albumartist": "Band", "artist": "Band", "date": "1990"},
+            same: {"album": "Keep", "albumartist": "Band", "date": "2000"},
+            conflict: {"album": "Target", "albumartist": "Other", "date": "1995"},
+            clash: {"album": "Target", "albumartist": "Other", "date": "1995"},
+        }
+        renames, conflicts = plan_renames(root, lambda album: tags.get(album, {}))
+        assert renames == [(old, root / "Band" / "Record (1990)")], renames
+        assert conflicts == [(clash, root / "Other" / "Target (1995)")], conflicts
+        assert (clash / "01.flac").exists()
+        apply_renames(root, renames)
+        assert (root / "Band" / "Record (1990)" / "Disc 1" / "01.flac").exists()
+        assert not (root / "Old").exists()
+        assert (same / "01.flac").exists()
+    print("music-organize self-check ok")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", type=Path, default=ROOT)
+    parser.add_argument("--apply", action="store_true", help="rename folders (default: dry-run)")
+    parser.add_argument("--self-check", action="store_true")
+    args = parser.parse_args()
+    if args.self_check:
+        self_check()
+        return 0
+    if not args.root.is_dir():
+        parser.error(f"not a directory: {args.root}")
+    renames, conflicts = plan_renames(args.root)
+    for src, dst in renames:
+        print(f"rename: {src.relative_to(args.root)} -> {dst.relative_to(args.root)}")
+    for src, dst in conflicts:
+        print(f"conflict (skipped): {src.relative_to(args.root)} -> {dst.relative_to(args.root)}")
+    if args.apply:
+        apply_renames(args.root, renames)
+    print(json.dumps({
+        "root": str(args.root),
+        "renames": len(renames),
+        "conflicts": len(conflicts),
+        "applied": args.apply,
+    }, indent=2, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

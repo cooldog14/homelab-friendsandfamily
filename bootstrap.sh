@@ -40,6 +40,7 @@ install -m 644 host/homelab-dashboard.conf /etc/tmpfiles.d/
 install -m 644 host/restore-immich.sh /usr/local/sbin/homelab-restore-immich
 systemd-tmpfiles --create /etc/tmpfiles.d/homelab-dashboard.conf
 install -m 755 host/homelab-music-dedupe /usr/local/bin/homelab-music-dedupe
+install -m 755 host/homelab-music-organize /usr/local/bin/homelab-music-organize
 PUBLIC_SITES_SRC=public-sites
 [ -d "$PUBLIC_SITES_SRC" ] || PUBLIC_SITES_SRC=vps/sites
 targets=$(PUBLIC_CADDY_SITES_DIR="$PUBLIC_SITES_SRC" host/public-check.sh --targets)

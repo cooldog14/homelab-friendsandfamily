@@ -16,7 +16,7 @@ description: Use when working on Jellyfin, hardware transcodes, subtitles or the
 | `qbittorrent` | Acquisition into the shared downloads path. Normal global upload cap: **30,500 KiB/s (~250 Mbps)**, leaving uplink headroom for remote Jellyfin. |
 | `bazarr` | Writes subtitles alongside library media. |
 | `aiostreams` | Gelato source configuration via SSH tunnel to host loopback `:8300`; runtime data under `stacks/media/state/aiostreams`. Jellyfin uses `http://aiostreams:3000` on the media network. |
-| `jellyfin` | Playback from read-only `/pool/movies`, `/pool/tv` and `/data/media/music`; `/dev/dri` provides the passed-through UHD 630; `/mnt/fast/jellyfin-cache` maps to `/cache`. Gelato stages in `/downloads/gelato` (host `/mnt/pool/downloads/gelato`, Arr `/pool/downloads/gelato`). |
+| `jellyfin` | Playback from read-only `/pool/movies`, `/pool/tv` and `/data/media/music`; libraries are Movies, Shows, and split music libraries Music: Clean (`/clean`), Music: Bandcamp (`/messy/Bandcamp`) and Music: Messy (`/messy/Recovered archive` + `/messy/dumpsterfire`, excludes Bandcamp and inbox); `/dev/dri` provides the passed-through UHD 630; `/mnt/fast/jellyfin-cache` maps to `/cache`. Gelato stages in `/downloads/gelato` (host `/mnt/pool/downloads/gelato`, Arr `/pool/downloads/gelato`). |
 
 Jellyfin binds `10.44.0.2:8096` for `jellyfin.malice.biz` and `192.168.1.200:8096` for direct LAN TV playback. `jellyfin.h.malice.biz` uses the private Caddy bridge. Known proxies: `10.44.0.1` and `172.26.0.250` only. Local networks: LAN `192.168.1.0/24`, tailnet `100.64.0.0/10`, media and edge `172.21.0.0/16`, `172.26.0.0/16`, loopback `127.0.0.0/8`. Radarr, Sonarr, Bazarr, qBittorrent, Prowlarr and Suggestarr have private management routes. FlareSolverr is an internal dependency.
 
@@ -33,14 +33,17 @@ streams** deletes alternate versions and invalidates warm results. Set its
 Jellyfin scheduled task to weekly Wednesday 01:10 Europe/Paris, not the
 default rolling seven-day interval. Do not purge to benchmark a warm open.
 
-Keep the Web/TV home minimal: My Media, Continue Watching and Next Up only.
-Both users' `DisplayPreferences/usersettings?client=emby` CustomPrefs set
-`homesection0=smalllibrarytiles`, `homesection1=resume`, `homesection2=nextup`
-and `homesection3..9=none` (no Continue Listening/Reading, Live TV or
-latest-media rows). `UserConfiguration.LatestItemsExcludes` also hides Music,
+Keep the Web/TV home useful for new users: My Media tiles, Continue Watching,
+Next Up, Latest Media (recently added movies/series/music) and Continue
+Listening. Both users' `DisplayPreferences/usersettings?client=emby` CustomPrefs
+set `homesection0=smalllibrarytiles`, `homesection1=resume`,
+`homesection2=nextup`, `homesection3=latestmedia`, `homesection4=resumeaudio`
+and `homesection5..9=none`. `UserConfiguration.LatestItemsExcludes` hides only
 Streaming Movies and Streaming Shows from latest-media sections on clients that
-ignore the Web home layout. Keep `MyMediaExcludes` empty so every library tile
-and header remains available. Server Branding `CustomCss` sets
+ignore the Web home layout. `UserConfiguration.OrderedViews` orders tiles as
+Movies, Shows, Music: Clean, Music: Bandcamp, Music: Messy, Streaming Movies,
+Streaming Shows. Keep `MyMediaExcludes` empty so every library tile and header
+remains available. Server Branding `CustomCss` sets
 `.homeSectionsContainer .verticalSection { content-visibility: auto;
 contain-intrinsic-size: auto 350px; }` for offscreen lazy rendering; keep this
 CSS-only so it does not depend on the third-party JavaScript Injector plugin.
@@ -113,7 +116,9 @@ exact unique title because staged episode names carry no year, and use the
 majority quality/language profile, series type and season-folder setting,
 `/pool/media/tv`, `monitor=none` and no searches. New automatic adds get the
 `gelato-auto` tag; existing titles are not mutated. Ambiguous or inexact lookups
-stay in review.
+stay in review. Per-file Arr errors are reported and skipped; when a ManualImport
+submission or command state is uncertain, the importer skips that app's remaining
+files to avoid duplicate imports.
 
 Preview with `sudo /usr/local/bin/homelab-gelato-import --dry-run --add-missing`;
 run manually with `sudo systemctl start homelab-gelato-import.service`. Review
