@@ -7,10 +7,19 @@
 <link rel="stylesheet" href="/drafts/draft.css">
 <style>
   .face {
-    background: linear-gradient(180deg, #ffffff 0%, #e2e7ec 13%, #858e98 27%, #fbfdff 38%, #aab3bc 49%, #ffffff 58%, #7d8792 72%, #f1f4f7 84%, #99a2ac 100%);
+    background:
+      linear-gradient(115deg, rgba(255, 255, 255, 0) 29%, rgba(255, 255, 255, .8) 43%, rgba(255, 255, 255, 0) 57%),
+      linear-gradient(180deg, #ffffff 0%, #e8edf2 12%, #7f8892 24%, #ffffff 34%, #aab2bb 44%, #626c77 52%, #f4f7fa 60%, #a0a9b3 72%, #4e5762 86%, #dfe4e9 96%, #ffffff 100%);
     -webkit-background-clip: text;
     background-clip: text;
-    -webkit-text-stroke: .8px rgba(255, 255, 255, .55);
+    -webkit-text-stroke: 1.2px rgba(255, 255, 255, .65);
+    text-shadow: 0 -2px 0 rgba(255, 255, 255, .65), 0 2px 0 rgba(0, 0, 0, .9);
+  }
+  .word .layer {
+    color: transparent !important;
+    background: linear-gradient(180deg, #ffffff 0%, #c1c9d1 10%, #707a84 24%, #30363d 48%, #4f5760 66%, #949da6 82%, #dde2e7 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
   }
   .face,
   .layer { font-size: clamp(68px, 19vw, 262px); }
