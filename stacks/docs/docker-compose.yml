@@ -129,19 +129,6 @@ services:
       - /mnt/data/apps/paperless/export:/usr/src/paperless/export
       - /mnt/data/apps/paperless/consume:/usr/src/paperless/consume
 
-  kavita:
-    image: jvmilazz0/kavita:0.9.1
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
-    restart: unless-stopped
-    ports:
-      - "10.44.0.2:8094:5000"
-    volumes:
-      - /mnt/data/media/books:/books
-      - ./state/kavita:/kavita/config
-
 networks:
   homelab-edge:
     external: true

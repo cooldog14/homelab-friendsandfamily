@@ -179,7 +179,7 @@ class HomeTests(unittest.TestCase):
         self.assertEqual([link["label"] for link in groups[1]["links"]], ["Immich"])
         self.assertEqual(
             [link["label"] for link in groups[2]["links"]],
-            ["Kavita", "Paperless", "Stirling PDF"],
+            ["Paperless", "Stirling PDF"],
         )
         self.assertEqual(
             [link["label"] for link in groups[3]["links"]],

@@ -46,7 +46,7 @@ table inet homelab_ingress {
     # This is the app VM's tunnel; gluetun's P2P tunnel is a different netns.
     ip saddr 10.44.0.1 ct direction reply ct state established,related return
     # HTTP: see vps/sites/*.caddy. Direct forwards: see vps/nftables.conf.
-    ip saddr 10.44.0.1 ip daddr 10.44.0.2 tcp dport { 2283, 3330, 3478, 4533, 4567, 5050, 5055, 8086, 8087, 8092, 8094, 8096, 8097, 8098, 25565, 52000, 64738 } return
+    ip saddr 10.44.0.1 ip daddr 10.44.0.2 tcp dport { 2283, 3330, 3478, 4533, 4567, 5050, 5055, 8086, 8087, 8092, 8096, 8097, 8098, 25565, 52000, 64738 } return
     ip saddr 10.44.0.1 ip daddr 10.44.0.2 udp dport { 3478, 52000, 52100-52200, 64738 } return
     drop
   }
