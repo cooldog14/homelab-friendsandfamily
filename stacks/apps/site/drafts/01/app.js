@@ -20,13 +20,13 @@ function environment() {
   const ctx = c.getContext('2d');
 
   const sky = ctx.createLinearGradient(0, 0, 0, 512);
-  sky.addColorStop(0, '#0d1116');
-  sky.addColorStop(0.25, '#414b56');
-  sky.addColorStop(0.42, '#aab3bc');
-  sky.addColorStop(0.48, '#f4f8fb');
-  sky.addColorStop(0.53, '#7f8a95');
-  sky.addColorStop(0.68, '#2b3239');
-  sky.addColorStop(1, '#030405');
+  sky.addColorStop(0, '#05070a');
+  sky.addColorStop(0.25, '#2b323a');
+  sky.addColorStop(0.42, '#909aa5');
+  sky.addColorStop(0.48, '#ffffff');
+  sky.addColorStop(0.53, '#818c97');
+  sky.addColorStop(0.68, '#12161a');
+  sky.addColorStop(1, '#000000');
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, 1024, 512);
 
@@ -67,48 +67,23 @@ const fillLight = new THREE.DirectionalLight(0xcfe0ff, 1.0);
 fillLight.position.set(5, 1, 4);
 scene.add(fillLight);
 
-const sheen = new THREE.PointLight(0xffffff, 480, 40, 2);
+const sheen = new THREE.PointLight(0xffffff, 620, 40, 2);
 sheen.position.set(-3, 4.5, 9);
 scene.add(sheen);
 
-function reflectionMap() {
-  const c = document.createElement('canvas');
-  c.width = 8;
-  c.height = 512;
-  const ctx = c.getContext('2d');
-  const g = ctx.createLinearGradient(0, 0, 0, 512);
-  g.addColorStop(0, '#ffffff');
-  g.addColorStop(0.16, '#e7ebf0');
-  g.addColorStop(0.34, '#ffffff');
-  g.addColorStop(0.5, '#c9d1d9');
-  g.addColorStop(0.6, '#ffffff');
-  g.addColorStop(0.76, '#d0d7de');
-  g.addColorStop(0.9, '#a6afb8');
-  g.addColorStop(1, '#f2f5f8');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 8, 512);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  return tex;
-}
-
-const faceMap = reflectionMap();
 const faceMaterial = new THREE.MeshPhysicalMaterial({
-  map: faceMap,
-  color: 0xffffff,
-  metalness: 0.86,
-  roughness: 0.13,
+  color: 0xc8cfd6,
+  metalness: 0.72,
+  roughness: 0.1,
   clearcoat: 1.0,
-  clearcoatRoughness: 0.03,
-  envMapIntensity: 1.5,
+  clearcoatRoughness: 0.02,
+  envMapIntensity: 1.7,
 });
 
 const sideMaterial = new THREE.MeshPhysicalMaterial({
-  color: 0x9ba5af,
-  metalness: 0.95,
-  roughness: 0.18,
+  color: 0x9aa4ae,
+  metalness: 0.8,
+  roughness: 0.2,
   envMapIntensity: 1.4,
 });
 
@@ -125,7 +100,10 @@ loader.load('/drafts/01/vendor/helvetiker_bold.typeface.json', (font) => {
     size: 1.45,
     depth: 0.36,
     curveSegments: 24,
-    bevelEnabled: false,
+    bevelEnabled: true,
+    bevelThickness: 0.055,
+    bevelSize: 0.035,
+    bevelSegments: 6,
   });
   geometry.computeBoundingBox();
   const box = geometry.boundingBox;
@@ -168,8 +146,6 @@ loader.load('/drafts/01/vendor/helvetiker_bold.typeface.json', (font) => {
     last = now - ((now - last) % interval);
     const angle = startAngle + ((now - start) / 1000) * (Math.PI * 2 / 10);
     spinner.rotation.y = angle;
-    faceMap.offset.y = Math.sin(angle) * 0.06;
-    faceMap.offset.x = Math.sin(angle * 0.5) * 0.02;
     renderer.render(scene, camera);
   };
   requestAnimationFrame(frame);
