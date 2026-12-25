@@ -89,7 +89,7 @@ sql_backup() {
   if [ ! -f "$src" ]; then
     log "sqlite dump FAILED (missing): $src"
     SQLITE_FAILED="${SQLITE_FAILED}${SQLITE_FAILED:+, }$src(missing)"
-  elif sqlite3 "$src" ".backup '$tmp'" 2>/dev/null \
+  elif timeout 120 sqlite3 "$src" ".backup '$tmp'" 2>/dev/null \
     && [ -s "$tmp" ] \
     && sqlite3 "$tmp" "PRAGMA quick_check;" 2>/dev/null | grep -qx ok \
     && mv -T -- "$tmp" "$out"; then

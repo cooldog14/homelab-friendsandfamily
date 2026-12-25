@@ -25,7 +25,7 @@ YEAR = re.compile(r"(?<!\d)(\d{4})(?!\d)")
 
 def sanitize(name: str) -> str:
     value = INVALID.sub("_", name).strip()
-    return value or "_"
+    return "_" if value in ("", ".", "..") else value
 
 
 def strip_year(name: str) -> str:
@@ -97,6 +97,9 @@ def plan_renames(root: Path, tag_reader=read_tags) -> tuple[list[tuple[Path, Pat
             dst = root / new_artist / new_album
             if dst == src:
                 continue
+            if not dst.resolve().is_relative_to(root.resolve()):
+                conflicts.append((src, dst))
+                continue
             if len(new_artist.encode()) > 255 or len(new_album.encode()) > 255:
                 conflicts.append((src, dst))
                 continue
@@ -120,6 +123,8 @@ def apply_renames(root: Path, renames: list[tuple[Path, Path]]) -> None:
 def self_check() -> None:
     assert sanitize('Album: "X"/Sub?') == 'Album_ _X__Sub_'
     assert sanitize("DAMN.") == "DAMN."
+    assert sanitize(".") == "_" and sanitize("..") == "_"
+    assert target_names("A", "B", {"album": "X", "albumartist": "..", "date": "1990"}) == ("_", "X (1990)")
     assert strip_year("(1990) Album") == "Album"
     assert strip_year("Album (1990)") == "Album"
     assert target_names("A", "(1978) Siembra", {"album": "Siembra", "artist": "W. C.", "date": "1978-01-01"}) == ("W. C.", "Siembra (1978)")

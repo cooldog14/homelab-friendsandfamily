@@ -9,9 +9,11 @@ import re
 import subprocess
 import sys
 
-# The only path set a restorable snapshot may have. Keep in sync with the
-# `restic backup` arguments in host/backup.sh.
-EXPECTED_PATHS = sorted(["/etc", "/mnt/data", "/mnt/fast/dumps", "/opt", "/root/.ssh"])
+# Path sets a restorable snapshot may have. Keep in sync with the `restic
+# backup` arguments in host/backup.sh. PREVIOUS_PATHS predates the
+# /mnt/fast/personal addition; remove it once those snapshots age out.
+EXPECTED_PATHS = sorted(["/etc", "/mnt/data", "/mnt/fast/dumps", "/mnt/fast/personal", "/opt", "/root/.ssh"])
+PREVIOUS_PATHS = sorted(["/etc", "/mnt/data", "/mnt/fast/dumps", "/opt", "/root/.ssh"])
 
 KEEP = 3
 COMPLETE_TAG = "backup-complete"
@@ -77,7 +79,7 @@ def classify(found):
                 raise ValueError("invalid snapshot tags")
             if COMPLETE_TAG in tags and PARTIAL_TAG in tags:
                 raise ValueError("snapshot has conflicting status tags")
-            if paths_of(snapshot) != EXPECTED_PATHS:
+            if paths_of(snapshot) not in (EXPECTED_PATHS, PREVIOUS_PATHS):
                 group = "legacy"
             elif COMPLETE_TAG in tags:
                 group = "complete"
