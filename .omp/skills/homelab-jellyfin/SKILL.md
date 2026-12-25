@@ -10,6 +10,7 @@ description: Use when working on Jellyfin, hardware transcodes, subtitles or the
 | Service | Role |
 |---|---|
 | `jellyseerr` | `requests.malice.biz`; sends movie/TV requests to Radarr/Sonarr. |
+| `suggestarr` | Private `suggestarr.h.malice.biz`; reads Jellyfin history and requests similar titles through Seerr/Radarr/Sonarr. State in `state/suggestarr`. |
 | `radarr`, `sonarr` | Organize movies/TV; import from `/mnt/pool/downloads` into `/mnt/pool/media/movies` and `/mnt/pool/media/tv`. |
 | `prowlarr`, `flaresolverr` | Indexer management and challenge handling. FlareSolverr has a 2.5 GiB memory cap. |
 | `qbittorrent` | Acquisition into the shared downloads path. Normal global upload cap: **30,500 KiB/s (~250 Mbps)**, leaving uplink headroom for remote Jellyfin. |
@@ -17,7 +18,7 @@ description: Use when working on Jellyfin, hardware transcodes, subtitles or the
 | `aiostreams` | Gelato source configuration via SSH tunnel to host loopback `:8300`; runtime data under `stacks/media/state/aiostreams`. Jellyfin uses `http://aiostreams:3000` on the media network. |
 | `jellyfin` | Playback from read-only `/pool/movies`, `/pool/tv` and `/data/media/music`; `/dev/dri` provides the passed-through UHD 630; `/mnt/fast/jellyfin-cache` maps to `/cache`. Gelato stages in `/downloads/gelato` (host `/mnt/pool/downloads/gelato`, Arr `/pool/downloads/gelato`). |
 
-Jellyfin binds `10.44.0.2:8096` for `jellyfin.malice.biz` and `192.168.1.200:8096` for direct LAN TV playback. `jellyfin.h.malice.biz` uses the private Caddy bridge. Known proxies: `10.44.0.1` and `172.26.0.250` only. Local networks: LAN `192.168.1.0/24`, tailnet `100.64.0.0/10`, media and edge `172.21.0.0/16`, `172.26.0.0/16`, loopback `127.0.0.0/8`. Radarr, Sonarr, Bazarr, qBittorrent and Prowlarr have private management routes. FlareSolverr is an internal dependency.
+Jellyfin binds `10.44.0.2:8096` for `jellyfin.malice.biz` and `192.168.1.200:8096` for direct LAN TV playback. `jellyfin.h.malice.biz` uses the private Caddy bridge. Known proxies: `10.44.0.1` and `172.26.0.250` only. Local networks: LAN `192.168.1.0/24`, tailnet `100.64.0.0/10`, media and edge `172.21.0.0/16`, `172.26.0.0/16`, loopback `127.0.0.0/8`. Radarr, Sonarr, Bazarr, qBittorrent, Prowlarr and Suggestarr have private management routes. FlareSolverr is an internal dependency.
 
 Gelato `PlaybackFailover` retries failed default starts, not manual versions or mid-stream disconnects. Preserve a compact 1080p option among eight links when available. Compare playback negotiation with and without `MaxStreamingBitrate`; remote user limits override the server remote limit. A limit below every source still needs transcoding. Check FFmpeg filters for actual burn-in before changing subtitle settings.
 
