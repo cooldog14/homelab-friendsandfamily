@@ -77,7 +77,6 @@ pg_dump_container() {
   log "postgres dump ok: $out"
 }
 pg_dump_container photos-immich-db-1 "$DUMP_DIR/immich.sql" || true
-pg_dump_container docs-paperless-db-1 "$DUMP_DIR/paperless.sql" || true
 # SQLite hot-backup: raw restic copies of live sqlite files can be corrupt.
 # Every dump is written aside, integrity-checked, then swapped only on success.
 # A failure alerts and continues; the previous good dump remains untouched.
@@ -104,8 +103,6 @@ sql_backup() {
 # NOTE: filebrowser's bbolt files are not SQLite; their raw restic copies are
 # outside the SQLite dump path. Dump the SQLite side of each Filebrowser.
 sql_backup /opt/stacks/apps/state/filebrowser-quantum/database.sqlite "$DUMP_DIR/filebrowser-quantum.sqlite"
-sql_backup /opt/stacks/apps/state/filebrowser-family/database.sqlite "$DUMP_DIR/filebrowser-family.sqlite"
-sql_backup /opt/stacks/apps/state/filebrowser-upload/database.sqlite "$DUMP_DIR/filebrowser-upload.sqlite"
 
 sql_backup /opt/stacks/media/state/prowlarr/prowlarr.db "$DUMP_DIR/prowlarr.db"
 sql_backup /opt/stacks/media/state/radarr/radarr.db "$DUMP_DIR/radarr.db"
@@ -184,8 +181,6 @@ filebrowser_bolt_copy() {
   fi
 }
 filebrowser_bolt_copy apps-filebrowser-1 /opt/stacks/apps/state/filebrowser-quantum/database.db "$DUMP_DIR/filebrowser-quantum.boltdb"
-filebrowser_bolt_copy apps-filebrowser-family-1 /opt/stacks/apps/state/filebrowser-family/database.db "$DUMP_DIR/filebrowser-family.boltdb"
-filebrowser_bolt_copy apps-filebrowser-upload-1 /opt/stacks/apps/state/filebrowser-upload/database.db "$DUMP_DIR/filebrowser-upload.boltdb"
 
 if docker inspect -f '{{.State.Running}}' media-suwayomi-1 2>/dev/null | grep -qx true; then
   if docker pause media-suwayomi-1 >/dev/null 2>&1; then
@@ -228,8 +223,6 @@ backup_repository() {
   # because the consistent dumps above are the restore source.
   if restic backup --tag backup-partial /opt "$DUMP_DIR" /mnt/data /mnt/fast/personal /etc /root/.ssh \
     --exclude /opt/stacks/apps/state/filebrowser-quantum/database.db \
-    --exclude /opt/stacks/apps/state/filebrowser-family/database.db \
-    --exclude /opt/stacks/apps/state/filebrowser-upload/database.db \
     --exclude /opt/stacks/media/state/codetta/config/listening.sqlite3 \
     --exclude '/opt/stacks/media/state/codetta/config/listening.sqlite3-*' \
     --exclude /opt/stacks/media/state/codetta/config/musicbrainz-refresh.sqlite3 \
@@ -243,7 +236,6 @@ backup_repository() {
     --exclude /mnt/data/media/tv \
     --exclude /opt/stacks/photos/state/immich/db \
     --exclude /opt/stacks/photos/state/immich/model-cache \
-    --exclude /opt/stacks/docs/state/paperless-db \
     --exclude /opt/stacks/observability/state/prometheus --json > "$backup_result"; then
     snapshot=$(python3 - "$backup_result" <<'PY'
 import json

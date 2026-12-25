@@ -18,11 +18,11 @@ rows=[snap for group in json.load(sys.stdin) for snap in group["snapshots"]]
 if len(rows)!=1 or "backup-partial" in rows[0]["tags"]: sys.exit("expected one complete backup")
 print(rows[0]["id"])')
   restic --no-lock --no-cache restore "$snapshot" --target "$dest" \
-    --include /mnt/fast/dumps/immich.sql --include /mnt/fast/dumps/paperless.sql \
+    --include /mnt/fast/dumps/immich.sql \
     --include /mnt/fast/dumps/gotify.db \
     --include /etc/homelab.env \
     --include /opt/vps-backup/Caddyfile --include /opt/vps-backup/nftables.conf >/dev/null
-  for db in immich paperless; do grep -q 'PostgreSQL database dump complete' "$dest/mnt/fast/dumps/$db.sql"; done
+  grep -q 'PostgreSQL database dump complete' "$dest/mnt/fast/dumps/immich.sql"
   file=$dest/mnt/fast/dumps/gotify.db
   test -s "$file"
   test "$(sqlite3 -readonly "$file" 'PRAGMA integrity_check;')" = ok
