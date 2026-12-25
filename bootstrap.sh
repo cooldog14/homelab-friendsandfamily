@@ -142,6 +142,13 @@ systemctl restart homelab-firewall-neko.service
 # 0600, then: systemctl enable --now wg-quick@wg0
 # wg1 is the personal VPN hub (10.10.0.1/24) moved from debian-01; its config
 # and key live host-only in /etc/wireguard/wg1.* (never in git).
+# Edge Caddy publishes WG_IP=10.10.0.1, so Docker must wait for wg1 at boot.
+install -d -m 0755 /etc/systemd/system/docker.service.d
+cat > /etc/systemd/system/docker.service.d/10-wg1.conf <<'EOF'
+[Unit]
+Wants=wg-quick@wg1.service
+After=wg-quick@wg1.service
+EOF
 # tailscaled is installed and running but unauthenticated: join the tailnet once,
 # by hand, then it persists. `--accept-dns=false` keeps the host resolver alone
 # (same reason AdGuard went away). Read the IP back for stacks/edge/.env:
