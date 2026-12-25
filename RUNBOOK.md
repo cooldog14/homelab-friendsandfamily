@@ -4,6 +4,23 @@ Break one thing at a time.
 Use a quiet window.
 Do not test by deleting data.
 
+## maintenance 2026-12-25: music clean is source of truth; Navidrome retired
+
+- Clean: quarantined then deleted 297 incomplete and 11 duplicate albums from
+  `/mnt/data/media/music/clean`; renamed 83 folders to `Artist/Album (Year)`
+  via `host/homelab-music-organize`; backfilled 274 missing `cover.*` files
+  from Jellyfin art (726 albums remain, all with artist/year in Jellyfin).
+- Clean cross-library dedupe: quarantined 83 duplicate tracks (566M) from
+  `messy/Bandcamp` whose artist/title also exists in `clean`; manifest in
+  `/mnt/data/media/music-quarantine-bandcamp-dedupe-2026-12-25`.
+- Jellyfin: removed MusicBrainz from all music libraries (TheAudioDB and local
+  tags/art remain); removed `/data/media/music/messy/dumpsterfire` from the
+  `Music: Messy` paths so scans skip its corrupt files while existing indexed
+  items stay visible.
+- Navidrome retired: removed Compose service, `nvdr.malice.biz`, backup line,
+  dashboard/metrics entries and `prepare-dirs` state dir; removed live
+  container/state. Playlists remain in the existing SQLite backup dumps.
+
 ## maintenance 2026-12-25: removed comms/games stacks and Gally VM; Tailscale route advertised
 
 - Change: deleted `stacks/comms` (Mumble, Neko, Screego) and `stacks/games`

@@ -204,7 +204,6 @@ class Collectors:
         self.radarr = clients.Arr("radarr", radarr.url, radarr.key)
         bazarr = settings.integration("bazarr")
         self.bazarr = clients.Bazarr(bazarr.url, bazarr.key)
-        self.navidrome = clients.Navidrome(settings.navidrome_url)
 
         self.telemetry = Store(10)
         self.infra = Store(15)
@@ -514,7 +513,7 @@ class Collectors:
 
     def _fetch_integrations(self) -> dict:
         result: dict[str, dict] = {"jellyfin": {}, "jellyseerr": {}, "prowlarr": {},
-                                  "sonarr": {}, "radarr": {}, "bazarr": {}, "navidrome": {}}
+                                  "sonarr": {}, "radarr": {}, "bazarr": {}}
 
         jellyfin = self.jellyfin
         if not jellyfin.configured:
@@ -596,19 +595,14 @@ class Collectors:
 
         if not self.seerr.configured:
             result["jellyseerr"]["health_checked_at"] = time.time()
-        for name, client, call in (
-            ("bazarr", self.bazarr, self.bazarr.status),
-            ("navidrome", self.navidrome, self.navidrome.ping),
-        ):
-            configured = bool(client.configured) if name == "bazarr" else bool(self.settings.navidrome_url)
-            entry = {"configured": configured, "error": None}
-            if configured:
-                try:
-                    entry["status_payload"] = call()
-                except clients.ClientError as exc:
-                    entry["error"] = str(exc)
-            entry["health_checked_at"] = time.time()
-            result[name] = entry
+        entry = {"configured": bool(self.bazarr.configured), "error": None}
+        if entry["configured"]:
+            try:
+                entry["status_payload"] = self.bazarr.status()
+            except clients.ClientError as exc:
+                entry["error"] = str(exc)
+        entry["health_checked_at"] = time.time()
+        result["bazarr"] = entry
 
         return result
 

@@ -36,8 +36,6 @@ def snapshots() -> tuple[dict, dict]:
             entry.update(health_payload=[], queue_payload={"records": [], "totalRecords": 0}, queue_success=True, queue_checked_at=1000)
         if name == "bazarr":
             entry["status_payload"] = {"data": {"bazarr_version": "1.6.2"}}
-        if name == "navidrome":
-            entry["status_payload"] = True
         entries[name] = entry
     by_key = {
         ("edge/caddy" if name == "caddy" else f"media/{name}"): {"state": "running", "health": "healthy" if name == "caddy" else None}
@@ -123,26 +121,11 @@ class ResponseShapeTests(unittest.TestCase):
             with patch("clients.http_json", return_value=payload), self.assertRaises(clients.ClientError):
                 client.status()
 
-    def test_navidrome_requires_exact_ping_not_login_page(self) -> None:
-        client = clients.Navidrome("http://navidrome:4533")
-        for body in (b".", b"<html>login</html>", b"", b"{}"):
-            response = Mock()
-            response.__enter__ = Mock(return_value=response)
-            response.__exit__ = Mock(return_value=False)
-            response.read.return_value = body
-            with patch("clients.urllib.request.urlopen", return_value=response):
-                if body == b".":
-                    self.assertTrue(client.ping())
-                else:
-                    with self.assertRaises(clients.ClientError):
-                        client.ping()
-
     def test_bazarr_settings_and_redaction_follow_existing_integrations(self) -> None:
-        settings = Settings.from_env({"BAZARR_API_KEY": "private-bazarr-key", "BAZARR_URL": "http://custom:6767", "NAVIDROME_URL": "http://custom:4533"})
+        settings = Settings.from_env({"BAZARR_API_KEY": "private-bazarr-key", "BAZARR_URL": "http://custom:6767"})
         self.assertTrue(settings.integration("bazarr").configured)
         self.assertEqual(settings.integration("bazarr").url, "http://custom:6767")
         self.assertIn("private-bazarr-key", settings.secrets)
-        self.assertEqual(settings.navidrome_url, "http://custom:4533")
         self.assertFalse(Settings.from_env({}).integration("bazarr").configured)
 
 
@@ -203,7 +186,7 @@ class MetricsTests(unittest.TestCase):
         self.assertIn('queue_id="id\\"\\\\\\nnext"', self.render())
 
     def test_missing_credentials_or_malformed_status_is_unhealthy(self) -> None:
-        for app_name in ("jellyseerr", "radarr", "sonarr", "bazarr", "navidrome"):
+        for app_name in ("jellyseerr", "radarr", "sonarr", "bazarr"):
             for change in ({"configured": False}, {"error": "HTTP 401"}, {"status_payload": {}}):
                 with self.subTest(app=app_name, change=change):
                     integrations = copy.deepcopy(self.integrations)
@@ -294,8 +277,6 @@ class CollectorMetricsTests(unittest.TestCase):
             setattr(collector, name, client)
         collector.bazarr = Mock(configured=True)
         collector.bazarr.status.return_value = {"data": {"bazarr_version": "1.6.2"}}
-        collector.navidrome = Mock()
-        collector.navidrome.ping.return_value = True
         return collector
 
     def test_failed_refresh_replaces_queue_payload_not_retains_success(self) -> None:

@@ -385,31 +385,6 @@ services:
       - jellyfin
       - jellyseerr
 
-  navidrome:
-    image: deluan/navidrome:0.64.2
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
-    user: "1000:1000"
-    ports:
-      - "10.44.0.2:4533:4533"
-    environment:
-      TZ: Europe/Paris
-      ND_ENABLEINSIGHTSCOLLECTOR: "false"
-      ND_ENABLESHARING: "false"
-      ND_LOGLEVEL: info
-      ND_MUSICFOLDER: /music
-      ND_SCANNER_SCHEDULE: "@every 1h"
-    volumes:
-      - ./state/navidrome:/data
-      - /mnt/data/media/music:/music:ro
-    restart: unless-stopped
-    networks:
-      default:
-      homelab-edge:
-        aliases: [navidrome]
-
   codetta:
     image: ghcr.io/cooldog14/codetta:0.25.2-jf
     security_opt:

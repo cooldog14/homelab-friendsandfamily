@@ -107,7 +107,6 @@ sql_backup /opt/stacks/apps/state/filebrowser-quantum/database.sqlite "$DUMP_DIR
 sql_backup /opt/stacks/apps/state/filebrowser-family/database.sqlite "$DUMP_DIR/filebrowser-family.sqlite"
 sql_backup /opt/stacks/apps/state/filebrowser-upload/database.sqlite "$DUMP_DIR/filebrowser-upload.sqlite"
 
-sql_backup /opt/stacks/media/state/navidrome/navidrome.db "$DUMP_DIR/navidrome.db"
 sql_backup /opt/stacks/media/state/prowlarr/prowlarr.db "$DUMP_DIR/prowlarr.db"
 sql_backup /opt/stacks/media/state/radarr/radarr.db "$DUMP_DIR/radarr.db"
 sql_backup /opt/stacks/media/state/sonarr/sonarr.db "$DUMP_DIR/sonarr.db"

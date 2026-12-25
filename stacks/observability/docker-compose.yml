@@ -179,7 +179,6 @@ services:
       RADARR_API_KEY: ${DASHBOARD_RADARR_API_KEY:-}
       BAZARR_URL: http://bazarr:6767
       BAZARR_API_KEY: ${DASHBOARD_BAZARR_API_KEY:-}
-      NAVIDROME_URL: http://navidrome:4533
       DASHBOARD_FRESHRSS_FEED_URL: ${DASHBOARD_FRESHRSS_FEED_URL:-}
     volumes:
       # Read-only mounts; a stopped tailscaled leaves a directory, not a stale

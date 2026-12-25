@@ -104,8 +104,8 @@ for path in /sys/class/net/br-*; do
   done
   # Post-DNAT cross-bridge: DNAT rewrites dst before filter, so the rules above
   # miss published-port traffic. Block container->other-bridge instead. Safe:
-  # every cross-service reference is same-stack DNS (gotenberg/tika/navidrome/
-  # redis) or edge->published-port, and edge is exempt.
+  # every cross-service reference is same-stack DNS (gotenberg/tika/redis)
+  # or edge->published-port, and edge is exempt.
   # (Proven 2026-11-03: pre-DNAT-only left :5030 open.)
   for other_path in /sys/class/net/br-*; do
     [ -e "$other_path" ] || continue

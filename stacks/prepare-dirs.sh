@@ -7,7 +7,7 @@ cd /opt/stacks
 for path in apps/state/filebrowser-quantum apps/state/filebrowser-upload apps/state/filebrowser-family \
   media/state media/state/gluetun media/state/jellyfin-config \
   media/state/qbittorrent media/state/prowlarr media/state/radarr media/state/sonarr \
-  media/state/bazarr media/state/jellyseerr media/state/suggestarr media/state/navidrome \
+  media/state/bazarr media/state/jellyseerr media/state/suggestarr \
   media/state/slskd /mnt/fast/jellyfin-cache /mnt/fast/scratch /mnt/fast/imports \
   /mnt/data/family /mnt/data/photos /mnt/data/apps/paperless \
   /mnt/data/apps/paperless/data /mnt/data/apps/paperless/media /mnt/data/apps/paperless/export \

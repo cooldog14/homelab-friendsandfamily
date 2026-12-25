@@ -1,25 +1,33 @@
 ---
 name: homelab-music
-description: Use when working on music acquisition, tagging, review, dedupe, library or playback through slskd, Codetta, Navidrome, JellyFiesta or Jellyfin.
+description: Use when working on music acquisition, tagging, review, dedupe, library or playback through slskd, Codetta, JellyFiesta or Jellyfin.
 ---
 
 ## Scope and inventory
 
-[Media Compose](../../../stacks/media/docker-compose.yml) manages slskd, Codetta and Navidrome. [JellyFiesta](#jellyfiesta) deploys separately.
+[Media Compose](../../../stacks/media/docker-compose.yml) manages slskd and Codetta. [JellyFiesta](#jellyfiesta) deploys separately.
 
 | Service | Role |
 |---|---|
 | `slskd` | Soulseek client. [Config](../../../stacks/media/config/slskd/slskd.yml) shares the music, movies and TV trees read-only (music inbox excluded); only `inbox/slskd` is writable. No personal trees are mounted. |
 | `codetta` | Music management, review and tagging. Mounts `/mnt/data/media/music` as `/music`. Replaces wrtag and the old import timer. |
-| `navidrome` | Reads `/mnt/data/media/music` as `/music:ro`; public `nvdr.malice.biz`. The mount does not establish which roots the live server indexes. |
 | `jellyfiesta` | Separate private Compose project on `media_default`. Self-contained v2 engine: local Jellyfin/inbox lookup, direct Deezer FLAC/MP3 acquisition and album download, and temporary YouTube fallback. No Octo-Fiesta or Subsonic dependency. |
+
+Navidrome is retired; its playlist backup is kept with the SQLite dumps and its state/public `nvdr.malice.biz` vhost were removed. Do not re-add it.
+
+Jellyfin music libraries:
+
+- `Music: Clean` (`/mnt/data/media/music/clean`, `Artist/Album (Year)`) is the curated source of truth. `host/homelab-music-organize` normalizes its folder names from tags (dry-run by default).
+- `Music: Bandcamp` (`/mnt/data/media/music/messy/Bandcamp` raw dump). Tracks already present in `clean` are removed from Bandcamp rather than the other way round.
+- `Music: Messy` (`/mnt/data/media/music/messy/Recovered archive` only). `messy/dumpsterfire` is not a library path so scans skip its corrupt files, but its previously indexed items stay visible in Jellyfin until manually cleaned.
+- MusicBrainz metadata fetching is disabled on music libraries to avoid scan timeouts; TheAudioDB stays enabled for art. Local tags and `cover.*` files are primary; clean album folders have local cover files backfilled from Jellyfin art.
 
 slskd and Codetta are private. The user upload inbox is `/mnt/data/media/music/inbox/user` via `filebrowser-upload` ([apps](../homelab-apps/SKILL.md)). Load [edge](../homelab-edge/SKILL.md) for Gluetun or exposure changes.
 
 ## Before changing
 
 - Restore Codetta's listening and MusicBrainz refresh SQLite dumps with the music files. Do not restart legacy wrtag hooks.
-- Never force-confirm or bulk-queue partial releases. Check live Navidrome library selections before bulk import; overlapping roots can index tracks twice. See the [partial-album incident](../../../RUNBOOK.md#maintenance-2026-11-20-music-pipeline-stops-re-importing-partial-albums).
+- Never force-confirm or bulk-queue partial releases. See the [partial-album incident](../../../RUNBOOK.md#maintenance-2026-11-20-music-pipeline-stops-re-importing-partial-albums).
 
 ## JellyFiesta
 

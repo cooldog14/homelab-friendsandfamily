@@ -25,7 +25,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
-APPS = ("jellyseerr", "radarr", "sonarr", "bazarr", "navidrome", "caddy")
+APPS = ("jellyseerr", "radarr", "sonarr", "bazarr", "caddy")
 ARR_APPS = ("radarr", "sonarr")
 MAX_AGE_SECONDS = 300
 
@@ -54,8 +54,6 @@ def _version(payload: Any, key: str = "version") -> bool:
 
 def _status_ok(app: str, entry: dict) -> bool:
     payload = entry.get("status_payload")
-    if app == "navidrome":
-        return payload is True
     if app == "bazarr":
         return _version(payload.get("data") if isinstance(payload, dict) else None, "bazarr_version")
     if app in ARR_APPS:

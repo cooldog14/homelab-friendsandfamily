@@ -288,7 +288,6 @@ groups:
           or absent(homelab_app_check_timestamp_seconds{app="radarr"})
           or absent(homelab_app_check_timestamp_seconds{app="sonarr"})
           or absent(homelab_app_check_timestamp_seconds{app="bazarr"})
-          or absent(homelab_app_check_timestamp_seconds{app="navidrome"})
           or absent(homelab_app_check_timestamp_seconds{app="caddy"})
         for: 5m
         labels: {severity: warning}
