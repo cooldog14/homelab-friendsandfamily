@@ -360,6 +360,31 @@ services:
       - radarr
       - sonarr
 
+  suggestarr:
+    image: ciuse99/suggestarr:v3.8.0
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    # Root-in-container writes a 1000-owned bind, same as jellyseerr.
+    cap_drop:
+      - ALL
+    cap_add:
+      - DAC_OVERRIDE
+      - CHOWN
+    environment:
+      TZ: Europe/Paris
+      LOG_LEVEL: info
+      SUGGESTARR_PORT: "5000"
+    networks:
+      default:
+      homelab-edge:
+        aliases: [suggestarr]
+    volumes:
+      - ./state/suggestarr:/app/config/config_files
+    depends_on:
+      - jellyfin
+      - jellyseerr
+
   navidrome:
     image: deluan/navidrome:0.64.2
     security_opt:
