@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import http.client
 import json
+import socket
 import threading
 import time
 import unittest
@@ -408,6 +409,54 @@ class HomeTests(unittest.TestCase):
         self.assertEqual(self.get_json(failing, "/api/home/weather"), {"weather": None})
         self.assertEqual(self.get_json(failing, "/api/home/headlines"), {"headlines": None})
         self.assertEqual(failures, {"weather": 2, "feed": 2})
+
+    def test_head_omits_bodies_and_oversized_post_closes(self):
+        server = self.serve()
+        self.assertEqual(app.Handler.timeout, 10)
+        for path in ("/api/health", "/metrics", "/static/styles.css"):
+            with self.subTest(path=path):
+                conn = http.client.HTTPConnection(*server.server_address, timeout=3)
+                try:
+                    conn.request("GET", path)
+                    response = conn.getresponse()
+                    body = response.read()
+                    status = response.status
+                    length = response.getheader("Content-Length")
+                finally:
+                    conn.close()
+                conn = http.client.HTTPConnection(*server.server_address, timeout=3)
+                try:
+                    conn.request("HEAD", path)
+                    head = conn.getresponse()
+                    self.assertEqual(head.status, status)
+                    self.assertEqual(head.getheader("Content-Length"), length)
+                    self.assertEqual(head.read(), b"")
+                    self.assertEqual(int(length), len(body))
+                finally:
+                    conn.close()
+        conn = http.client.HTTPConnection(*server.server_address, timeout=3)
+        try:
+            conn.request("POST", "/api/tailscale/ping", body=b"x" * (app.MAX_BODY + 1),
+                         headers={"Content-Type": "application/json"})
+            response = conn.getresponse()
+            self.assertEqual(response.status, 413)
+            self.assertEqual(response.getheader("Connection"), "close")
+            self.assertTrue(response.will_close)
+            response.read()
+        finally:
+            conn.close()
+        # Unread oversized bytes and a pipelined request must not produce a second response.
+        with socket.create_connection(server.server_address, timeout=3) as sock:
+            sock.sendall(
+                b"POST /api/tailscale/ping HTTP/1.1\r\nHost: localhost\r\nContent-Length: 5000\r\n\r\n"
+                + b"x" * 5000
+                + b"GET /api/health HTTP/1.1\r\nHost: localhost\r\n\r\n"
+            )
+            raw = b""
+            while chunk := sock.recv(4096):
+                raw += chunk
+        self.assertIn(b" 413 ", raw)
+        self.assertEqual(raw.count(b"HTTP/1.1 "), 1)
 
     def test_concurrent_weather_misses_coalesce_without_blocking_headlines(self):
         started = threading.Event()

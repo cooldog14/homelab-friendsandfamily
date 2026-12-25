@@ -165,19 +165,26 @@ class ContainerFeedTests(unittest.TestCase):
         root = self.path.parent
         (root / "edge").mkdir()
         (root / "edge/Caddyfile").write_text("@app host private.example\nreverse_proxy @app backend:80\nheader X-Key secret-value\n")
-        (root / "site.caddy").write_text("public.example {\nreverse_proxy backend:80\n}\n")
+        (root / "public.json").write_text(json.dumps([{"targets": [
+            "https://public.example", "https://health.malice.biz/live"]}]))
         (root / "edge/docker-compose.yml").write_text("services: {proxy: {image: proxy:1, environment: {TOKEN: secret-value}}}")
         bot = root / "bot.yml"
         bot.write_text("services: {bot: {command: secret-value}}")
         (root / ".deployed-meta").write_text("commit=abc123\ndirty=0\nother=secret-value\n")
         path = root / "inventory.json"
-        host.publish(host.inventory(parsers, root, bot, root), path)
+        host.publish(host.inventory(parsers, root, bot, root / "public.json"), path)
         self.assertNotIn("secret-value", path.read_text())
         data = self.collector._fetch_inventory()
         self.assertIs(data["git"]["dirty"], False)
         self.assertEqual(data["compose"]["edge"]["services"]["proxy"]["image"], "proxy:1")
         self.assertIn("bot", data["compose"]["musicbot"]["services"])
-        self.assertEqual(self.collector._fetch_routes()["private"][0]["host"], "private.example")
+        routes = self.collector._fetch_routes()
+        self.assertEqual(routes["private"][0]["host"], "private.example")
+        self.assertEqual({route["host"] for route in routes["public"]},
+                         {"public.example", "health.malice.biz"})
+        self.assertIsNone(routes["public"][0]["upstream"])
+        with self.assertRaises(ValueError):
+            host.inventory(parsers, root, bot, root / "missing.json")
         with patch("time.time", return_value=NOW + 121):
             with self.assertRaisesRegex(clients.ClientError, "stale"):
                 self.collector._fetch_inventory()

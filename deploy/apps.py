@@ -200,14 +200,17 @@ def install(target, data, mode=0o644):
             path.unlink(missing_ok=True)
 
 
-def snapshot(changes, plans, images):
+def snapshot(changes, plans, images, runtime=None):
     temp = Path(tempfile.mkdtemp(dir=STATE))
     for p in [*files(SOURCE), *MARKERS]:
         if (LIVE / p).is_file():
             (temp / p).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(LIVE / p, temp / p)
     affected = {s: sorted(todo) for s, (_, todo, _) in plans.items() if todo}
-    record = dict(changes=list(map(str, changes)), affected=affected, images=images, generation=temp.name)
+    containers = {stack: sorted(row[0] for row in rows.values())
+                  for stack, rows in (runtime or {}).items()}
+    record = dict(changes=list(map(str, changes)), affected=affected, images=images,
+                  generation=temp.name, containers=containers)
     (temp / 'inventory.json').write_text(json.dumps(record))
     # Keep replaced images reachable through the weekly dangling-image prune.
     for key, (_, image) in images.items():
@@ -286,6 +289,12 @@ def restore_files(old, paths):
             target.unlink(missing_ok=True)
 
 
+def remove_added_containers(stack, expected, existing_ids):
+    for name, row in inspect_stack(stack).items():
+        if name not in expected and row['Id'] not in existing_ids:
+            run('docker', 'rm', '-f', row['Id'], label=f'{stack}/{name} rollback removal')
+
+
 def rollback():
     old = PENDING if PENDING.exists() else PREVIOUS
     require(old.is_dir(), 'No application rollback saved')
@@ -297,8 +306,13 @@ def rollback():
         if name in record['affected'].get(stack, []):
             run('docker', 'image', 'tag', image, ref, label=f'{key} previous image')
     restore_files(old, record['changes'])
+    existing = record.get('containers') or {}
     for stack, names in record['affected'].items():
-        activate(stack, set(names), set(names))
+        expected = set(json.loads(compose(LIVE, stack, 'config', '--format', 'json'))['services'])
+        remove_added_containers(stack, expected, set(existing.get(stack, [])))
+        restored = set(names) & expected
+        if restored:
+            activate(stack, restored, restored)
     verify()
     restore_files(old, MARKERS)
     retire(STATE / 'recovered')
@@ -369,7 +383,7 @@ def main(action, sha, approval=None):
             for stack in STACKS:
                 stable(stack, runtime[stack])
             require(approval == approval_key(changes, plans, runtime), 'Live files changed during staging')
-            snapshot(changes, plans, images)
+            snapshot(changes, plans, images, runtime)
             install(LIVE / MARKERS[0], b'commit=unverified\ndirty=1\n')
             if build:
                 run('docker', 'image', 'tag', image_id, 'homelab-dashboard:local')

@@ -102,6 +102,7 @@ class Handler(BaseHTTPRequestHandler):
     server_version = "homelab-dashboard"
     sys_version = ""
     protocol_version = "HTTP/1.1"
+    timeout = 10
 
     @property
     def dashboard(self) -> DashboardServer:
@@ -121,7 +122,13 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Content-Security-Policy", CSP)
         self.send_header("X-Frame-Options", "DENY")
+        if getattr(self, "close_connection", False):
+            self.send_header("Connection", "close")
         self.end_headers()
+
+    def _write_body(self, body: bytes) -> None:
+        if getattr(self, "command", None) != "HEAD":
+            self.wfile.write(body)
 
     def _json(self, payload: Any, status: int = HTTPStatus.OK) -> None:
         try:
@@ -130,7 +137,7 @@ class Handler(BaseHTTPRequestHandler):
             body = json.dumps({"error": f"serialization failed: {exc}"}).encode("utf-8")
             status = HTTPStatus.INTERNAL_SERVER_ERROR
         self._headers(int(status), "application/json; charset=utf-8", len(body))
-        self.wfile.write(body)
+        self._write_body(body)
 
     def _error(self, status: int, message: str) -> None:
         self._json({"error": message}, status)
@@ -142,9 +149,11 @@ class Handler(BaseHTTPRequestHandler):
         try:
             size = int(length)
         except ValueError:
+            self.close_connection = True
             self._error(HTTPStatus.BAD_REQUEST, "invalid Content-Length")
             return None
         if size < 0 or size > MAX_BODY:
+            self.close_connection = True
             self._error(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "body too large")
             return None
         return self.rfile.read(size)
@@ -171,7 +180,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/metrics":
             body = self.dashboard.collectors.render_metrics().encode("utf-8")
             self._headers(HTTPStatus.OK, "text/plain; version=0.0.4; charset=utf-8", len(body))
-            self.wfile.write(body)
+            self._write_body(body)
             return
         if path in STATIC_FILES:
             self._static(*STATIC_FILES[path])
@@ -230,8 +239,7 @@ class Handler(BaseHTTPRequestHandler):
             self._error(HTTPStatus.NOT_FOUND, "not found")
             return
         self._headers(HTTPStatus.OK, content_type, len(body))
-        if self.command != "HEAD":
-            self.wfile.write(body)
+        self._write_body(body)
 
     def _tailscale_ping(self, body: bytes) -> None:
         try:

@@ -435,7 +435,9 @@ def normalize_jellyfin_sessions(payload: Any) -> dict:
         item = session.get("NowPlayingItem") or {}
         if not isinstance(item, dict) or not item:
             continue
-        play = session.get("PlayState") or {}
+        play = session.get("PlayState")
+        if not isinstance(play, dict):
+            play = {}
         method = str(play.get("PlayMethod") or "DirectPlay")
         streams.append(
             {
@@ -495,7 +497,12 @@ def normalize_seerr_requests(payload: Any) -> list[dict]:
     for request in _as_list(records):
         if not isinstance(request, dict):
             continue
-        media = request.get("media") or {}
+        media = request.get("media")
+        if not isinstance(media, dict):
+            media = {}
+        requester = request.get("requestedBy")
+        if not isinstance(requester, dict):
+            requester = {}
         media_type = request.get("type") or media.get("mediaType")
         if not media_type:
             media_type = "tv" if media.get("tvdbId") else "movie"
@@ -505,8 +512,7 @@ def normalize_seerr_requests(payload: Any) -> list[dict]:
                 "type": str(media_type),
                 "tmdb_id": media.get("tmdbId"),
                 "tvdb_id": media.get("tvdbId"),
-                "requester": (request.get("requestedBy") or {}).get("displayName")
-                or (request.get("requestedBy") or {}).get("username"),
+                "requester": requester.get("displayName") or requester.get("username"),
                 "created": request.get("createdAt"),
                 "updated": request.get("updatedAt"),
                 "status": request.get("status"),

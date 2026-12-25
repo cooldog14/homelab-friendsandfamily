@@ -338,7 +338,7 @@ class Collectors:
         durations = {
             row["metric"].get("instance"): row["value"]
             for row in prom.query(
-                'probe_duration_seconds{job=~"blackbox-http|blackbox-private|blackbox-tcp"}'
+                'probe_duration_seconds{job=~"blackbox-http|blackbox-private"}'
             )
         }
         expiries = {
@@ -362,14 +362,6 @@ class Collectors:
                 "expires_ts": expiries.get(row["metric"].get("instance")),
             }
             for row in prom.query('probe_success{job=~"blackbox-http|blackbox-private"}')
-        ]
-        tcp_probes = [
-            {
-                "instance": row["metric"].get("instance"),
-                "success": row["value"] == 1.0,
-                "duration": durations.get(row["metric"].get("instance")),
-            }
-            for row in prom.query('probe_success{job="blackbox-tcp"}')
         ]
 
         repo_keys = ("host", "repository")
@@ -427,7 +419,6 @@ class Collectors:
             "backup_markers": markers,
             "wireguard": wireguard,
             "http_probes": http_probes,
-            "tcp_probes": tcp_probes,
             "repos": repos,
             "prometheus_alerts": parsers.normalize_prometheus_alerts(prom.alerts()),
         }
