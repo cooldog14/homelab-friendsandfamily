@@ -3,90 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MALICE — Brushed Alloy</title>
+<title>MALICE</title>
 <link rel="stylesheet" href="/drafts/draft.css">
 <style>
-  body {
-    background-color: #06101f;
-    background-image:
-      linear-gradient(rgba(115, 163, 255, .075) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(115, 163, 255, .075) 1px, transparent 1px),
-      radial-gradient(ellipse 70% 58% at 50% 44%, #1c416f 0%, #0a1a33 48%, #03070f 100%);
-    background-size: 46px 46px, 46px 46px, 100% 100%;
-    background-position: center;
-  }
-  .plate {
-    position: relative;
-    display: grid;
-    place-items: center;
-    width: min(94vw, 1080px);
-    aspect-ratio: 3.25 / 1;
-    border-radius: 58px;
-    border: 1px solid rgba(222, 235, 255, .32);
-    background:
-      repeating-linear-gradient(90deg, rgba(255, 255, 255, .055) 0 1px, transparent 1px 4px),
-      linear-gradient(145deg, #222e3f 0%, #647487 18%, #1c2634 39%, #96a6b7 52%, #202b3b 66%, #5e6e82 83%, #131c29 100%);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, .55),
-      inset 0 -2px 0 rgba(0, 0, 0, .65),
-      inset 0 0 70px rgba(0, 0, 0, .45),
-      0 30px 70px rgba(0, 0, 0, .62),
-      0 0 90px rgba(53, 111, 214, .18);
-  }
-  .plate::before {
-    content: "";
-    position: absolute;
-    inset: 13px;
-    border: 1px solid rgba(255, 255, 255, .16);
-    border-radius: 46px;
-    pointer-events: none;
-  }
-  .rivet {
-    position: absolute;
-    width: 12px;
-    height: 12px;
-    border-radius: 50%;
-    background: radial-gradient(circle at 35% 30%, #eef5ff, #768496 48%, #1f2835 100%);
-    box-shadow: 0 1px 2px #000a;
-  }
-  .rivet.tl { top: 28px; left: 32px; }
-  .rivet.tr { top: 28px; right: 32px; }
-  .rivet.bl { bottom: 28px; left: 32px; }
-  .rivet.br { bottom: 28px; right: 32px; }
-  .logo { width: min(84vw, 960px); }
-  .draft-tag { color: rgba(208, 225, 255, .46); }
+  body { background: #0c0d0f; }
+  .face { font-family: "Arial Black", "Helvetica Neue", Arial, sans-serif; font-weight: 900; letter-spacing: .02em; }
+  .word-spin { animation-duration: 14s; animation-timing-function: steps(420, end); }
 </style>
 </head>
 <body>
 <div class="stage">
-  <div class="plate">
-    <span class="rivet tl"></span><span class="rivet tr"></span>
-    <span class="rivet bl"></span><span class="rivet br"></span>
-    <div class="spin-wrap">
-      <div class="word-spin">
-        <svg class="logo" viewBox="0 0 1200 360" role="img" aria-label="MALICE">
-          <defs>
-            <linearGradient id="steel" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stop-color="#ffffff"/>
-              <stop offset=".2" stop-color="#b9c7d8"/>
-              <stop offset=".36" stop-color="#f4f8ff"/>
-              <stop offset=".5" stop-color="#68788d"/>
-              <stop offset=".63" stop-color="#dbe5f1"/>
-              <stop offset=".82" stop-color="#8394a9"/>
-              <stop offset="1" stop-color="#eef4fc"/>
-            </linearGradient>
-          </defs>
-          <g font-family="Arial Black, Impact, Helvetica Neue, sans-serif" font-size="208"
-             font-weight="900" letter-spacing="8" text-anchor="middle" dominant-baseline="central">
-            <text x="600" y="190" fill="#070d17" opacity=".9">MALICE</text>
-            <text x="600" y="186" fill="#f1f6ff" opacity=".25">MALICE</text>
-            <text x="600" y="180" fill="url(#steel)" stroke="#ffffff" stroke-opacity=".45" stroke-width="1.2">MALICE</text>
-          </g>
-        </svg>
-      </div>
+  <div class="spin-wrap">
+    <div class="word-spin">
+      <div class="word" data-depth="38"><span class="face">MALICE</span></div>
     </div>
   </div>
 </div>
-<div class="draft-tag">02 / Brushed Alloy</div>
+<script src="/drafts/draft.js"></script>
 </body>
 </html>

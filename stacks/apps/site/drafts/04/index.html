@@ -3,88 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MALICE — Orbital</title>
+<title>MALICE</title>
 <link rel="stylesheet" href="/drafts/draft.css">
 <style>
-  body {
-    background:
-      radial-gradient(circle at 16% 14%, rgba(255, 40, 210, .34), transparent 42%),
-      radial-gradient(circle at 86% 82%, rgba(0, 230, 255, .3), transparent 48%),
-      radial-gradient(circle at 50% 48%, #191033 0%, #080513 48%, #020108 100%);
-  }
-  .horizon {
-    position: absolute;
-    left: -40%;
-    right: -40%;
-    bottom: -25%;
-    height: 62%;
-    transform: perspective(520px) rotateX(72deg);
-    transform-origin: 50% 100%;
-    opacity: .38;
-    background-image:
-      linear-gradient(rgba(0, 235, 255, .55) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(255, 54, 219, .55) 1px, transparent 1px);
-    background-size: 54px 36px;
-    mask-image: linear-gradient(to top, #000 0%, rgba(0, 0, 0, .55) 46%, transparent 100%);
-  }
-  .ring {
-    position: absolute;
-    width: min(88vw, 980px);
-    aspect-ratio: 1;
-    border-radius: 50%;
-    border: 1px solid rgba(0, 230, 255, .32);
-    box-shadow: 0 0 40px rgba(0, 230, 255, .14), inset 0 0 60px rgba(255, 54, 219, .08);
-    transform: rotateX(69deg) rotateZ(-18deg);
-  }
-  .ring:nth-child(3) {
-    width: min(72vw, 790px);
-    border-color: rgba(255, 54, 219, .32);
-    transform: rotateX(69deg) rotateZ(25deg);
-  }
-  .flash {
-    position: absolute;
-    width: min(88vw, 1020px);
-    height: 8vh;
-    border-radius: 50%;
-    background: rgba(111, 86, 255, .28);
-    filter: blur(72px);
-  }
-  .logo { width: min(92vw, 1180px); }
-  .draft-tag { color: rgba(184, 225, 255, .54); }
+  body { background: #141416; }
+  .face { background: linear-gradient(180deg, #fafafa 0%, #c9cdd2 40%, #868b92 50%, #dfe2e6 60%, #a5aab0 80%, #f1f2f4 100%); font-family: "Trebuchet MS", "Segoe UI", sans-serif; font-weight: 700; }
+  .word-spin { animation-duration: 13s; animation-timing-function: steps(390, end); }
 </style>
 </head>
 <body>
 <div class="stage">
-  <div class="horizon"></div>
-  <div class="ring"></div>
-  <div class="ring"></div>
-  <div class="flash"></div>
   <div class="spin-wrap">
     <div class="word-spin">
-      <svg class="logo" viewBox="0 0 1200 360" role="img" aria-label="MALICE">
-        <defs>
-          <linearGradient id="iridescent" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#ffffff"/>
-            <stop offset=".18" stop-color="#d6e3ff"/>
-            <stop offset=".34" stop-color="#ffffff"/>
-            <stop offset=".48" stop-color="#9c9edb"/>
-            <stop offset=".6" stop-color="#f7fcff"/>
-            <stop offset=".76" stop-color="#b9c6e3"/>
-            <stop offset=".92" stop-color="#ffffff"/>
-            <stop offset="1" stop-color="#98a7c8"/>
-          </linearGradient>
-        </defs>
-        <g font-family="Arial Black, Impact, Helvetica Neue, sans-serif" font-size="208"
-           font-weight="900" letter-spacing="8" text-anchor="middle" dominant-baseline="central">
-          <text x="593" y="180" fill="#00ecff" opacity=".7">MALICE</text>
-          <text x="607" y="180" fill="#ff35d8" opacity=".7">MALICE</text>
-          <text x="600" y="195" fill="#0a0a24">MALICE</text>
-          <text x="600" y="180" fill="url(#iridescent)" stroke="#ffffff" stroke-opacity=".7" stroke-width="1.3">MALICE</text>
-        </g>
-      </svg>
+      <div class="word" data-depth="32"><span class="face">MALICE</span></div>
     </div>
   </div>
 </div>
-<div class="draft-tag">04 / Orbital</div>
+<script src="/drafts/draft.js"></script>
 </body>
 </html>

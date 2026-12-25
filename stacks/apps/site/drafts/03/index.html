@@ -3,71 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MALICE — Liquid Sky</title>
+<title>MALICE</title>
 <link rel="stylesheet" href="/drafts/draft.css">
 <style>
-  body {
-    background:
-      radial-gradient(circle at 50% 42%, #ffffff 0%, #eef6ff 26%, #c8def7 48%, #8db4e3 74%, #6049a8 100%);
-  }
-  .sun {
-    position: absolute;
-    width: min(62vw, 720px);
-    aspect-ratio: 1;
-    border-radius: 50%;
-    background: radial-gradient(circle at 38% 32%, #ffffff 0%, #cbe5ff 38%, rgba(107, 159, 233, .38) 68%, transparent 72%);
-    filter: blur(2px);
-    box-shadow: 0 0 120px rgba(255, 255, 255, .8);
-  }
-  .bubble {
-    position: absolute;
-    border-radius: 50%;
-    border: 1px solid rgba(255, 255, 255, .62);
-    background: radial-gradient(circle at 32% 28%, rgba(255, 255, 255, .92), rgba(185, 219, 255, .25) 38%, rgba(76, 129, 210, .08) 66%, transparent 72%);
-    box-shadow: inset 0 0 26px rgba(255, 255, 255, .55);
-  }
-  .b1 { width: 210px; height: 210px; top: 10%; left: 9%; }
-  .b2 { width: 110px; height: 110px; right: 13%; bottom: 17%; }
-  .b3 { width: 56px; height: 56px; right: 25%; top: 18%; }
-  .b4 { width: 34px; height: 34px; left: 24%; bottom: 20%; }
-  .logo {
-    width: min(92vw, 1180px);
-    filter: drop-shadow(0 24px 30px rgba(27, 84, 173, .38));
-  }
-  .draft-tag { color: rgba(15, 40, 80, .62); }
+  .face { font-family: "Segoe UI", Tahoma, Arial, sans-serif; font-weight: 600; letter-spacing: .14em; }
+  .face,
+  .layer { font-size: clamp(56px, 14vw, 190px); }
+  .word-spin { animation-duration: 16s; animation-timing-function: steps(480, end); }
 </style>
 </head>
 <body>
 <div class="stage">
-  <div class="sun"></div>
-  <div class="bubble b1"></div>
-  <div class="bubble b2"></div>
-  <div class="bubble b3"></div>
-  <div class="bubble b4"></div>
   <div class="spin-wrap">
     <div class="word-spin">
-      <svg class="logo" viewBox="0 0 1200 360" role="img" aria-label="MALICE">
-        <defs>
-          <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#ffffff"/>
-            <stop offset=".18" stop-color="#f6fbff"/>
-            <stop offset=".36" stop-color="#9fb9d8"/>
-            <stop offset=".5" stop-color="#ffffff"/>
-            <stop offset=".65" stop-color="#7897bd"/>
-            <stop offset=".82" stop-color="#d8eaff"/>
-            <stop offset="1" stop-color="#f9fdff"/>
-          </linearGradient>
-        </defs>
-        <g font-family="Arial Black, Impact, Helvetica Neue, sans-serif" font-size="210"
-           font-weight="900" letter-spacing="8" text-anchor="middle" dominant-baseline="central">
-          <text x="600" y="196" fill="#284e86" opacity=".5">MALICE</text>
-          <text x="600" y="188" fill="#7da2d5" opacity=".55">MALICE</text>
-          <text x="600" y="180" fill="url(#sky)" stroke="#ffffff" stroke-opacity=".96" stroke-width="2">MALICE</text>
-        </g>
-      </svg>
+      <div class="word" data-depth="22"><span class="face">MALICE</span></div>
     </div>
   </div>
 </div>
-<div class="draft-tag">03 / Liquid Sky</div>
+<script src="/drafts/draft.js"></script>
 </body>
 </html>
