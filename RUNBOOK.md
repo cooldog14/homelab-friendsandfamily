@@ -30,11 +30,23 @@ Do not test by deleting data.
   Added `work-01-homelab` pubkey to root `authorized_keys` on malice and VPS
   (chill-01 `deploy` already authorized) and `~/.ssh/config` aliases
   `malice`/`chill-01`/`vps`.
+- SSH cleanup: removed Gally deploy key/credentials; added
+  `99-keep-ssh-host-keys.cfg` (`ssh_deletekeys: false`, `ssh_pwauth: false`)
+  so cloud-init no longer rotates the VM host key on boot; rebuilt work
+  `known_hosts` with only malice/chill-01/vps/work-01 (verified fingerprints)
+  and removed `/root/.ssh/authorized_keys` (also blocked by
+  `PermitRootLogin no`/`AllowUsers work`).
 - Verified after reboot: cloud-init kept `.201`, IPv4 egress 200, ufw active,
-  sshd policy, Hermes active, no failed units, tailscale serve status, SSH
-  to malice/chill-01/vps, root SSH denied, `https://work-01.tail61489d.ts.net/`
-  302. Weekly `weekly-vault` (`all 1`) covers it; the 2026-12-25 dump remains
-  in `/mnt/vault/dump/`.
+  sshd policy, host key stable (`39yWE6...`), root key absent, Hermes active,
+  no failed units, tailscale serve status, SSH to malice/chill-01/vps,
+  root SSH denied, `https://work-01.tail61489d.ts.net/` 302. Weekly
+  `weekly-vault` (`all 1`) covers it; the 2026-12-25 dump remains in
+  `/mnt/vault/dump/`.
+- Observed during work: malice host had unclean reboots 2026-12-26 at
+  12:55/12:57/13:54/14:06 CET (`last -x` crash, no shutdown logs, temps
+  normal, no pstore/OOM); consistent with the failed-UPS/power issue. VM 100
+  and chill-01 come back on host boot; fix host power before relying on
+  uptime.
 
 ## maintenance 2026-12-25: music clean is source of truth; Navidrome retired
 
