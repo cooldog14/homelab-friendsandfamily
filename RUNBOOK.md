@@ -4,18 +4,37 @@ Break one thing at a time.
 Use a quiet window.
 Do not test by deleting data.
 
-## maintenance 2026-12-26: restored VM 100 work-01
+## maintenance 2026-12-26: restored VM 100 work-01 as Hermes-only, cleaned and hardened
 
 - Owner correction: the 2026-12-25 removal was meant to drop Gally only, not
   the whole VM (Hermes runs there). Restored VM 100 from
   `/mnt/vault/dump/vzdump-qemu-100-2026_12_25-22_00_15.vma.zst` to `fast`
   (150G qcow2; `qmrestore ... 100 --storage fast`) and started it.
-- Verified: running at LAN `192.168.1.54`, Tailscale `100.64.201.69` (same
-  node), no failed units; `gally-gally-1` and `gally-backup-1` up, Hermes
-  gateway listening on `127.0.0.1:9120` behind `tailscale serve`;
-  `https://work-01.tail61489d.ts.net/` returned 302. Weekly `weekly-vault`
-  (`all 1`) backs it up again; the 2026-12-25 dump remains in
-  `/mnt/vault/dump/`.
+- Owner decision: keep Hermes only on this VM; Gally is not needed for now.
+  Removed Gally containers/volumes/images/build cache, purged Docker and
+  containerd packages (`docker.list`/keyring removed), removed
+  `/home/work/{.config/gally-deploy,git/gally,.ssh/gally_github_deploy*,.git-credentials}`
+  and the `docker` group membership; root disk usage 13G/150G.
+- Network: `.54` is inside the Livebox DHCP pool and had been reassigned, so
+  replies were ARPed to another MAC and IPv4 egress failed. Moved VM 100 to
+  static LAN `192.168.1.201/24` (`qm set ... --ipconfig0` and netplan);
+  Tailscale stays `100.64.201.69`.
+- Hardening: sshd drop-in `99-homelab-hardening` (`PermitRootLogin no`,
+  `AllowUsers work`, no X11/agent forwarding, `MaxAuthTries 3`, key-only),
+  root `authorized_keys` removed; ufw default-deny ingress with only LAN
+  `192.168.1.0/24:22`, `tailscale0`, and UDP `41641`; unattended-upgrades
+  already enabled (no auto-reboot).
+- Hermes reliability/access: `hermes-gateway.service` user unit
+  (`Restart=always`, linger enabled) active; `tailscale serve` proxies
+  `https://work-01.tail61489d.ts.net/` to `127.0.0.1:9120` (tailnet only).
+  Added `work-01-homelab` pubkey to root `authorized_keys` on malice and VPS
+  (chill-01 `deploy` already authorized) and `~/.ssh/config` aliases
+  `malice`/`chill-01`/`vps`.
+- Verified after reboot: cloud-init kept `.201`, IPv4 egress 200, ufw active,
+  sshd policy, Hermes active, no failed units, tailscale serve status, SSH
+  to malice/chill-01/vps, root SSH denied, `https://work-01.tail61489d.ts.net/`
+  302. Weekly `weekly-vault` (`all 1`) covers it; the 2026-12-25 dump remains
+  in `/mnt/vault/dump/`.
 
 ## maintenance 2026-12-25: music clean is source of truth; Navidrome retired
 
@@ -126,8 +145,8 @@ fresh play sessions for load tests.
   inclusion in a VM archive or `/opt` is not a recovery contract. Keep
   configuration in the owning project. Revisit before it accepts durable user
   data or a loss would require more than a rebuild. Gally and its work-01 VM
-  were removed 2026-12-25 and VM 100 was restored 2026-12-26; the 2026-12-25
-  vzdump is retained in `/mnt/vault/dump/`.
+  were removed 2026-12-25; VM 100 was restored 2026-12-26 as the Hermes-only
+  agent VM, with the 2026-12-25 vzdump retained in `/mnt/vault/dump/`.
 - Power cuts with a failed UPS explain the recent unclean boots. After a cut,
   check host mounts and filesystem errors before guest writes. Check SMART
   history, database recovery, failed units and external probes. Repair the
