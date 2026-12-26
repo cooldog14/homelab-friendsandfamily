@@ -66,8 +66,9 @@ Cleanup 2026-12-25 (second pass):
   restart timer/quiesce, and dashboard entries. Archived their state + world
   to `/mnt/data/archive/removed-comms-games-20261225.tar.gz` and removed the
   live directories/images.
-- Removed Gally: VM 100 `work-01` backed up to `/mnt/vault/dump/` and
-  destroyed. Tailnet device `work-01` should be removed in the admin console.
+- Gally removal reversed 2026-12-26: VM 100 `work-01` restored from the
+  2026-12-25 vault dump (Gally + Hermes); keep the `work-01` tailnet device.
+  Separating Hermes into its own VM is still an owner request.
 - Tailscale subnet route `10.10.0.1/32` approved; verified Tailscale-only
   access with wg0 stopped. Retired `*.h.malice.biz`: private Caddy site and h
   matchers removed, 17 fallback probes removed (37→20), Cloudflare DNS-01 and
