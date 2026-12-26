@@ -47,6 +47,12 @@ Do not test by deleting data.
   normal, no pstore/OOM); consistent with the failed-UPS/power issue. VM 100
   and chill-01 come back on host boot; fix host power before relying on
   uptime.
+- Interim power-loss safeguards on malice until UPS/PSU fixed: all SMART
+  pass (0 reallocated/pending/uncorrectable; ext4 clean, no I/O errors);
+  `/etc/sysctl.d/99-power-loss.conf` caps dirty writeback (64M background /
+  256M total, 10s expire) and `tune2fs -e remount-ro` set on pve-root, sda,
+  sdb, sdd1, sdf1. Fresh chill-01 dump is Dec 20; take a new backup once
+  power is stable.
 
 ## maintenance 2026-12-25: music clean is source of truth; Navidrome retired
 
