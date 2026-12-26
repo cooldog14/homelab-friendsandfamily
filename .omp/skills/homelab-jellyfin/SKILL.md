@@ -13,6 +13,7 @@ description: Use when working on Jellyfin, hardware transcodes, subtitles or the
 | `suggestarr` | Private `suggestarr.h.malice.biz`; reads Jellyfin history and requests similar titles through Seerr/Radarr/Sonarr. State in `state/suggestarr`. |
 | `radarr`, `sonarr` | Organize movies/TV; import from `/mnt/pool/downloads` into `/mnt/pool/media/movies` and `/mnt/pool/media/tv`. |
 | `prowlarr`, `flaresolverr` | Indexer management and challenge handling. FlareSolverr has a 2.5 GiB memory cap. |
+| `bitmagnet`, `bitmagnet-postgres` | Self-hosted DHT metadata crawler + Postgres, sharing gluetun's namespace; Prowlarr Torznab indexer at `http://127.0.0.1:3333/torznab`. Data on `/mnt/fast/bitmagnet/postgres` (not backed up; disposable). WebUI loopback-only via SSH tunnel to `127.0.0.1:3333`. |
 | `qbittorrent` | Acquisition into the shared downloads path. Normal global upload cap: **30,500 KiB/s (~250 Mbps)**, leaving uplink headroom for remote Jellyfin. |
 | `bazarr` | Writes subtitles alongside library media. |
 | `aiostreams` | Gelato source configuration via SSH tunnel to host loopback `:8300`; runtime data under `stacks/media/state/aiostreams`. Jellyfin uses `http://aiostreams:3000` on the media network. |
@@ -66,7 +67,7 @@ hits after the Gelato response, so a broad Web search can return more than the
 ## Before changing
 
 - Radarr and Sonarr mount the pool at `/pool` with non-library children masked by empty read-only tmpfs (`dump`, `lost+found`, `private`, `takeover-primary`, `media/music`, and the other Arr's library). Their libraries are `/pool/media/movies` and `/pool/media/tv`; Bazarr binds only those two library paths. qBittorrent keeps `/pool/downloads` and legacy `/data/downloads`, never all of `/mnt/data`. Check roots, queues and saved paths before narrowing further.
-- Manage indexers in Prowlarr and sync both apps. Knaben covers both, showRSS feeds Sonarr, and TorrentsCSV is search-only in Prowlarr unless categories match. Test through the actual VPN path, not from a laptop. Check both Arr health APIs after sync.
+- Manage indexers in Prowlarr and sync both apps. Knaben covers both, showRSS feeds Sonarr, and TorrentsCSV is search-only in Prowlarr unless categories match. Bitmagnet is added as Generic Torznab at `http://127.0.0.1:3333/torznab` (no API key); its WebUI is `ssh -N -L 3333:127.0.0.1:3333 chill-01` then `http://localhost:3333`. Test through the actual VPN path, not from a laptop. Check both Arr health APIs after sync.
 
 - qBittorrent saves the cap in its persistent `state/qbittorrent` config, not in Compose. If rebuilding without that state, set **Settings → Speed → Global Rate Limits → Upload** to `30500` KiB/s (not the alternative limit). With alternative mode off, verify that `/api/v2/transfer/uploadLimit` returns `31232000` bytes/s.
 
