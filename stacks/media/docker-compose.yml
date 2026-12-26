@@ -73,6 +73,8 @@ services:
       - "172.17.0.1:8701:8701"
       - "172.17.0.1:9696:9696"
       - "172.17.0.1:5030:5030"
+      # Bitmagnet WebUI: loopback-only for an admin SSH tunnel, like AIOStreams.
+      - "127.0.0.1:3333:3333"
     volumes:
       - ./state/gluetun:/gluetun
     environment:
@@ -166,6 +168,67 @@ services:
       BROWSER_TIMEOUT: "120000"
       MAX_TIMEOUT: "120000"
     restart: unless-stopped
+
+  # DHT crawler replacing Cloudflare-gated public trackers. State stays on
+  # the fast SSD, outside restic's root/pool scope; crawl data is disposable.
+  bitmagnet-postgres:
+    image: postgres:16.16-alpine
+    security_opt:
+      - no-new-privileges:true
+    # initdb chowns the cluster and drops to postgres.
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - SETUID
+      - SETGID
+    mem_limit: 1536m
+    mem_reservation: 512m
+    shm_size: 1g
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${BITMAGNET_POSTGRES_PASSWORD:?set BITMAGNET_POSTGRES_PASSWORD in media .env}
+      POSTGRES_DB: bitmagnet
+    volumes:
+      - /mnt/fast/bitmagnet/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d bitmagnet"]
+      interval: 10s
+      timeout: 5s
+      start_period: 20s
+      retries: 5
+
+  bitmagnet:
+    image: ghcr.io/bitmagnet-io/bitmagnet:v0.10.0
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 768m
+    mem_reservation: 256m
+    restart: unless-stopped
+    # DHT and peer traffic egress via the VPS; Prowlarr shares the namespace.
+    network_mode: "service:gluetun"
+    depends_on:
+      gluetun:
+        condition: service_started
+      bitmagnet-postgres:
+        condition: service_healthy
+    environment:
+      TZ: Europe/Paris
+      POSTGRES_HOST: bitmagnet-postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_NAME: bitmagnet
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${BITMAGNET_POSTGRES_PASSWORD:?set BITMAGNET_POSTGRES_PASSWORD in media .env}
+    command:
+      - worker
+      - run
+      - --keys=http_server
+      - --keys=queue_server
+      - --keys=dht_crawler
 
   radarr:
     image: lscr.io/linuxserver/radarr:7.0.3
