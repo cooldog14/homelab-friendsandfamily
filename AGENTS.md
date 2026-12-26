@@ -53,8 +53,10 @@ Compose, Caddy and scripts remain authoritative when reconciling inventory.
   `/mnt/vault/dump`; weekly job now keep-last 6). LXC 204 `hermes-01` destroyed 2026-09-30
   (persona/config saved to `/mnt/primary/users/francis/hermes`, final
   `vzdump-lxc-204-2026_09_30*` 2.4G retained).
-- VM 100 `work-01` (Gally) destroyed 2026-12-25 after a final vzdump;
-  dark archive at `/mnt/vault/dump/`.
+- VM 100 `work-01` restored 2026-12-26 from its 2026-12-25 final vzdump
+  (Gally and Hermes gateway; `onboot=1`, LAN `192.168.1.54`, Tailscale
+  `100.64.201.69`). Weekly `weekly-vault` job (`all 1`) covers it again;
+  the 2026-12-25 dump remains in `/mnt/vault/dump/`.
 - VPS `debian-13` (`194.58.47.21:4522`): public edge, Caddy TLS +
   nftables NAT. No apps. SSH is key-only (`PermitRootLogin
   prohibit-password`, `PasswordAuthentication no` via

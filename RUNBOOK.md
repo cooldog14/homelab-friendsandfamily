@@ -4,6 +4,19 @@ Break one thing at a time.
 Use a quiet window.
 Do not test by deleting data.
 
+## maintenance 2026-12-26: restored VM 100 work-01
+
+- Owner correction: the 2026-12-25 removal was meant to drop Gally only, not
+  the whole VM (Hermes runs there). Restored VM 100 from
+  `/mnt/vault/dump/vzdump-qemu-100-2026_12_25-22_00_15.vma.zst` to `fast`
+  (150G qcow2; `qmrestore ... 100 --storage fast`) and started it.
+- Verified: running at LAN `192.168.1.54`, Tailscale `100.64.201.69` (same
+  node), no failed units; `gally-gally-1` and `gally-backup-1` up, Hermes
+  gateway listening on `127.0.0.1:9120` behind `tailscale serve`;
+  `https://work-01.tail61489d.ts.net/` returned 302. Weekly `weekly-vault`
+  (`all 1`) backs it up again; the 2026-12-25 dump remains in
+  `/mnt/vault/dump/`.
+
 ## maintenance 2026-12-25: music clean is source of truth; Navidrome retired
 
 - Clean: quarantined then deleted 297 incomplete and 11 duplicate albums from
@@ -64,9 +77,8 @@ Do not test by deleting data.
   removing `/opt/stacks/{comms,games}`, `/mnt/data/apps/minecraft`, and their
   unused images.
 - Gally: VM 100 `work-01` (Gally only) was shut down, a fresh vzdump was saved
-  in `/mnt/vault/dump/`, then the VM was destroyed. Existing weekly VM 100
-  archives remain until pruned; remove the stale `work-01` tailnet device in
-  the admin console.
+  in `/mnt/vault/dump/`, then the VM was destroyed (reversed 2026-12-26:
+  VM 100 restored). Existing weekly VM 100 archives remain until pruned.
 - Tailscale: chill now advertises subnet route `10.10.0.1/32` via
   `tailscale set --advertise-routes=10.10.0.1/32`. Admin approval is still
   pending; the `*.h.malice.biz` private Caddy fallback and its 17 probes stay
@@ -114,7 +126,8 @@ fresh play sessions for load tests.
   inclusion in a VM archive or `/opt` is not a recovery contract. Keep
   configuration in the owning project. Revisit before it accepts durable user
   data or a loss would require more than a rebuild. Gally and its work-01 VM
-  were removed 2026-12-25; its final vzdump is retained in `/mnt/vault/dump/`.
+  were removed 2026-12-25 and VM 100 was restored 2026-12-26; the 2026-12-25
+  vzdump is retained in `/mnt/vault/dump/`.
 - Power cuts with a failed UPS explain the recent unclean boots. After a cut,
   check host mounts and filesystem errors before guest writes. Check SMART
   history, database recovery, failed units and external probes. Repair the
