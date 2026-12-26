@@ -69,6 +69,9 @@ Cleanup 2026-12-25 (second pass):
 - Gally removal reversed 2026-12-26: VM 100 `work-01` restored from the
   2026-12-25 vault dump and repurposed Hermes-only (Gally/Docker removed,
   hardened, LAN `.201`); keep the `work-01` tailnet device.
+- Urgent: malice host is crashing/rebooting uncleanly (multiple crashes
+  2026-12-26, `last -x` shows crash, no shutdown logs) — fix power/UPS or
+  hardware before relying on uptime.
 - Tailscale subnet route `10.10.0.1/32` approved; verified Tailscale-only
   access with wg0 stopped. Retired `*.h.malice.biz`: private Caddy site and h
   matchers removed, 17 fallback probes removed (37→20), Cloudflare DNS-01 and
