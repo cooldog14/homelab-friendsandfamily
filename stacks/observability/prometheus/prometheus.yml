@@ -56,6 +56,7 @@ scrape_configs:
           - https://immich.1x8.me
           - https://jeffy.1x8.me/health
           - https://jellyfin.1x8.me
+          - https://llm.1x8.me/api/version
           - https://musicbot.1x8.me
           - https://prowlarr.1x8.me
           - https://qbittorrent.1x8.me

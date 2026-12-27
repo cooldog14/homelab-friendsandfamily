@@ -77,6 +77,38 @@ services:
       homelab-edge:
         aliases: [jeffy]
 
+  # Pinned: newer Ollama requires NVIDIA driver 570+ for Pascal (CC 6.1);
+  # chill-01 runs 550.163 with CUDA v12; 0.24.0 is the tested-good build.
+  ollama:
+    image: ollama/ollama:0.24.0
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: unless-stopped
+    runtime: nvidia
+    environment:
+      OLLAMA_HOST: 0.0.0.0:11434
+      OLLAMA_MODELS: /models
+      OLLAMA_KEEP_ALIVE: "-1"
+      OLLAMA_MAX_LOADED_MODELS: "1"
+      OLLAMA_NUM_PARALLEL: "1"
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+      TZ: Europe/Paris
+    volumes:
+      - /mnt/fast/ollama-models:/models
+    healthcheck:
+      test: ["CMD-SHELL", "OLLAMA_HOST=127.0.0.1:11434 ollama list >/dev/null"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    networks:
+      default:
+      homelab-edge:
+        aliases: [ollama]
+
 networks:
   homelab-edge:
     external: true
