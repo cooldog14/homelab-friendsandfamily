@@ -39,7 +39,7 @@ Compose, Caddy and scripts remain authoritative when reconciling inventory.
 - `malice`: Proxmox VE 9.2.28 (kernel 7.0.14-26) bare metal, the only
   hypervisor. PVE firewall disabled. No ZFS pools. UPS failed; do not
   assume power-loss protection. VM archives are host-only.
-- VM 101 `chill-01` (running): 6 vCPU, 24G RAM, 80G `local-lvm` disk
+- VM 101 `chill-01` (running): 6 vCPU, 22G RAM, 80G `local-lvm` disk
   (`scsi0`, `virtio-scsi-single`, `iothread=1`),
   `hostpci0 00:02.0` Intel iGPU passthrough (UHD 630, vfio-pci).
   Runs the repo-managed stacks plus JellyFiesta and two external Musicbot services.
@@ -54,7 +54,7 @@ Compose, Caddy and scripts remain authoritative when reconciling inventory.
   (persona/config saved to `/mnt/primary/users/francis/hermes`, final
   `vzdump-lxc-204-2026_09_30*` 2.4G retained).
 - VM 100 `work-01` restored 2026-12-26 from its 2026-12-25 final vzdump and
-  repurposed as the Hermes agent VM (`onboot=1`, LAN `192.168.1.201`,
+  repurposed as the Hermes agent VM (`2G RAM`, `onboot=1`, LAN `192.168.1.201`,
   Tailscale `100.64.201.69`, HTTPS via `tailscale serve` to
   `127.0.0.1:9120`). Gally, Docker and their data removed; ufw denies
   ingress except LAN `:22`, `tailscale0` and UDP `41641`; SSH is key-only

@@ -127,7 +127,7 @@ staged files in Radarr/Sonarr Manual Import.
 
 ## Capacity and benchmark limits
 
-`chill-01` has 6 vCPU and 24 GiB RAM; Jellyfin's Compose limit is 4 GiB (raised from 3 GiB on 2026-12-24 after the acceptance run; GPU capacity, not RAM, remains the transcode ceiling).
+`chill-01` has 6 vCPU and 22 GiB RAM (static, balloon disabled); Jellyfin's Compose limit is 4 GiB (raised from 3 GiB on 2026-12-24 after the acceptance run; GPU capacity, not RAM, remains the transcode ceiling).
 On 2026-12-24 a LAN benchmark at `http://192.168.1.200:8096` with four concurrent
 1080p 10-bit HEVC sources forced through VAAPI H.264 at ~11.6 Mbps plus four
 music streams and 700 MB Gelato staging saturated the UHD 630 `vcs0` engine

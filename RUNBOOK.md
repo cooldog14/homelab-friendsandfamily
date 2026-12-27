@@ -4,6 +4,26 @@ Break one thing at a time.
 Use a quiet window.
 Do not test by deleting data.
 
+## maintenance 2026-12-27: static VM right-sizing to clear HypervisorMemoryLow
+
+- Change: reduced static RAM on both running guests and disabled ballooning:
+  `chill-01` 24 -> 22 GiB (`memory: 22528`, `balloon: 0`), `work-01`
+  4 -> 2 GiB (`memory: 2048`, `balloon: 0`). Configured guest RAM fell from
+  28 to 24 GiB; both guests are Linux and the host has no ZFS/Ceph, so fixed
+  allocation (not ballooning) was chosen for predictability.
+- Live: `qm shutdown` + `qm set` + `qm start` for VMs 100 and 101; verified
+  chill-01 host-key fingerprint via guest agent before SSH. Malice
+  `MemAvailable` rose from ~2.0 GiB (6.4%) to ~5.8 GiB (18%); guests report
+  22 / 2 GiB total.
+- Boot note: chill-01 reboot reverted the runtime `resolvectl dns eth0 8.8.8.8`
+  pin; 1.1.1.1 still returned cached `10.10.0.1` for several `*.1x8.me`
+  names, so blackbox probes failed until the pin was re-applied, caches
+  flushed, and `blackbox-exporter`, `dashboard` and `gotify-bridge` restarted.
+  Verify 20/20 private probes after any reboot before the DNS TTL expiry.
+- Verify: `make verify` green; `homelab-public-check` ran ~2 minutes after boot
+  and passed all 8 public targets (boot-race fix holds); no failed units;
+  Alertmanager has no active alerts; `ArrHealthIssues` remains clear.
+
 ## maintenance 2026-12-26: restored VM 100 work-01 as Hermes-only, cleaned and hardened
 
 - Owner correction: the 2026-12-25 removal was meant to drop Gally only, not
