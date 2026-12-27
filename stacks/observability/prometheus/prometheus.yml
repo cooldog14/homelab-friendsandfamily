@@ -54,7 +54,6 @@ scrape_configs:
           - https://gotify.1x8.me
           - https://home.1x8.me
           - https://immich.1x8.me
-          - https://jeffy.1x8.me/health
           - https://jellyfin.1x8.me
           - https://musicbot.1x8.me
           - https://prowlarr.1x8.me
@@ -64,8 +63,8 @@ scrape_configs:
           - https://sonarr.1x8.me
           - https://stirling.1x8.me
           - https://suggestarr.1x8.me
+          - https://stt.1x8.me/health
           - https://suwayomi.1x8.me
-          - https://vega.1x8.me/health
           - https://v.1x8.me
           - https://r.1x8.me
           - https://s.1x8.me

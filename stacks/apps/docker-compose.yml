@@ -33,53 +33,9 @@ services:
       - ./state/filebrowser-quantum:/home/filebrowser/data
       - ./config/filebrowser/config.yaml:/home/filebrowser/data/config.yaml:ro
 
-  jeffy:
-    image: python:3.12-slim-bookworm
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
-    restart: unless-stopped
-    user: "1000:1000"
-    command:
-      - sh
-      - -c
-      - |
-        set -e
-        mkdir -p "$$HOME" "$$HF_HOME" /state/feedback /state/trained
-        if [ ! -x /cache/jeffy-venv/bin/jeffy-serve ]; then
-          python3 -m venv /cache/jeffy-venv
-          /cache/jeffy-venv/bin/pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch
-          /cache/jeffy-venv/bin/pip install --no-cache-dir jeffy-classify==0.1.0a22
-        fi
-        exec /cache/jeffy-venv/bin/jeffy-serve
-    environment:
-      HOME: /cache/home
-      HF_HOME: /cache/hf
-      JEFFY_DEVICE: cpu
-      JEFFY_PORT: "8400"
-      JEFFY_ANALYTICS_FILE: /state/analytics.jsonl
-      JEFFY_FEEDBACK_DIR: /state/feedback
-      JEFFY_TRAINED_DIR: /state/trained
-      TZ: Europe/Paris
-    volumes:
-      # CPU-only classifier; venv and Hugging Face encoders live on the fast SSD.
-      - /mnt/fast/jeffy-cache:/cache
-      - ./state/jeffy:/state
-    healthcheck:
-      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8400/health', timeout=10)"]
-      interval: 30s
-      timeout: 15s
-      retries: 5
-      start_period: 240s
-    networks:
-      default:
-      homelab-edge:
-        aliases: [jeffy]
-
-  # Open Jev-style decision model: Vega 0.8B (frozen Qwen3.5-0.8B + engine),
-  # calibrated boolean/choice/score probabilities, no text generation.
-  vega:
+  # Parakeet Ultra STT: 0.6B TDT, 25 languages, float32 on the GTX 1080
+  # (CUDA 12.4 torch wheel for Pascal / driver 550). OpenAI-compatible API.
+  stt:
     image: python:3.12-slim-bookworm
     security_opt:
       - no-new-privileges:true
@@ -88,26 +44,30 @@ services:
     restart: unless-stopped
     runtime: nvidia
     user: "1000:1000"
+    working_dir: /app
     command:
       - sh
       - -c
       - |
         set -e
         mkdir -p "$$HOME" "$$HF_HOME"
-        if [ ! -x /cache/vega-venv/bin/vegaml-serve ]; then
-          python3 -m venv /cache/vega-venv
-          /cache/vega-venv/bin/pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cu124
-          /cache/vega-venv/bin/pip install --no-cache-dir "vegaml[serve]==0.20.8"
+        if [ ! -x /cache/venv/bin/python ]; then
+          python3 -m venv /cache/venv
+          /cache/venv/bin/python -m pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cu124
+          /cache/venv/bin/python -m pip install --no-cache-dir -r /app/requirements.txt
         fi
-        exec /cache/vega-venv/bin/vegaml-serve --preload --device cuda --host 0.0.0.0 --port 8400
+        exec /cache/venv/bin/python -m uvicorn server:app --host 0.0.0.0 --port 8400
     environment:
       HOME: /cache/home
       HF_HOME: /cache/hf
+      PYTHONUNBUFFERED: "1"
+      STT_API_KEY: ${STT_API_KEY:?set STT_API_KEY}
       NVIDIA_VISIBLE_DEVICES: all
       NVIDIA_DRIVER_CAPABILITIES: compute,utility
       TZ: Europe/Paris
     volumes:
-      - /mnt/fast/vega-cache:/cache
+      - /mnt/fast/stt-cache:/cache
+      - ./config/stt:/app:ro
     healthcheck:
       test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8400/health', timeout=10)"]
       interval: 30s
@@ -117,7 +77,7 @@ services:
     networks:
       default:
       homelab-edge:
-        aliases: [vega]
+        aliases: [stt]
 
 networks:
   homelab-edge:

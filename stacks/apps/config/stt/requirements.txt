@@ -1,0 +1,7 @@
+torch>=2.4
+transformers>=5.17,<6
+fastapi>=0.110
+uvicorn>=0.27
+python-multipart
+imageio-ffmpeg
+numpy
