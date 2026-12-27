@@ -16,7 +16,7 @@ time; an unobserved check is 0. Failed/stale queues omit all item samples.
 Metric contract: app_healthy/check_timestamp_seconds cover all APPS;
 arr_queue_check_success/check_timestamp_seconds cover ARR_APPS;
 arr_queue_import_blocked{app,queue_id}=1 only for importBlocked/importPending;
-arr_health_issues{app} counts warning/error entries on valid fresh health checks.
+arr_health_issues{app} counts warning/error entries other than UpdateCheck on valid fresh health checks.
 All names have the homelab_ prefix. No user/library metadata is rendered.
 """
 
@@ -160,5 +160,9 @@ def render(integrations: dict, containers: dict, now: float) -> str:
             and _fresh(_epoch(entry.get("health_checked_at")), now)
             and _version(entry.get("status_payload")) and health is not None
         ):
-            emit("arr_health_issues", sum(row["type"].lower() in ("warning", "error") for row in health), app)
+            emit("arr_health_issues", sum(
+                row["type"].lower() in ("warning", "error")
+                and str(row.get("source", "")).lower() != "updatecheck"
+                for row in health
+            ), app)
     return "\n".join(samples) + "\n"

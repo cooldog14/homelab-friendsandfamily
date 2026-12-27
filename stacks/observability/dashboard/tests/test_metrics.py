@@ -241,8 +241,12 @@ class MetricsTests(unittest.TestCase):
         self.assertNotIn('homelab_arr_health_issues{app="sonarr"}', self.render())
 
     def test_health_issue_count_includes_only_warning_and_error(self) -> None:
-        self.integrations["data"]["radarr"]["health_payload"] = [{"type": value} for value in ("warning", "Error", "ok", "notice")]
-        self.assertIn('homelab_arr_health_issues{app="radarr"} 2\n', self.render())
+        self.integrations["data"]["radarr"]["health_payload"] = [
+            *({"type": value} for value in ("warning", "Error", "ok", "notice")),
+            {"type": "warning", "source": "UpdateCheck", "message": "New version"},
+            {"type": "error", "source": "Indexer", "message": "Indexer down"},
+        ]
+        self.assertIn('homelab_arr_health_issues{app="radarr"} 3\n', self.render())
 
     def test_empty_and_expired_cache_is_failed_and_timestamps_do_not_advance(self) -> None:
         text = metrics.render({"data": None}, {"data": None}, 1001)

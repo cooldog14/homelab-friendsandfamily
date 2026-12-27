@@ -1,5 +1,7 @@
 [Unit]
 Description=Black-box check of public vhosts (fails loudly on non-2xx/3xx)
+After=network-online.target docker.service tailscaled.service wg-quick@wg0.service
+Wants=network-online.target
 OnFailure=notify@%n.service
 
 [Service]

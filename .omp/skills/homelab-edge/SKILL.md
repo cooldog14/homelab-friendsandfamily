@@ -20,6 +20,7 @@ Cockpit's [origin allowlist](../../../host/cockpit.conf) must match its private 
 ## Before changing
 
 Use `make plan SCOPE=vps` before `make vps APPROVE=<sha>` for public changes.
+`*.1x8.me` is public authoritative DNS with a 3600 s TTL; after an A/AAAA change, clients and blackbox probes keep the old address until caches expire. Lower the TTL before an IP move or expect a short `PrivateEndpointDown` window.
 The VPS target checks Caddy imports and both nftables candidates, not bootstrap,
 SSH or tunnel settings. Review additions and removals against the generated
 probe inventory below. For private Caddy, the application rollout recreates
