@@ -77,37 +77,47 @@ services:
       homelab-edge:
         aliases: [jeffy]
 
-  # Pinned: newer Ollama requires NVIDIA driver 570+ for Pascal (CC 6.1);
-  # chill-01 runs 550.163 with CUDA v12; 0.24.0 is the tested-good build.
-  ollama:
-    image: ollama/ollama:0.24.0
+  # Open Jev-style decision model: Vega 0.8B (frozen Qwen3.5-0.8B + engine),
+  # calibrated boolean/choice/score probabilities, no text generation.
+  vega:
+    image: python:3.12-slim-bookworm
     security_opt:
       - no-new-privileges:true
     cap_drop:
       - ALL
     restart: unless-stopped
     runtime: nvidia
+    user: "1000:1000"
+    command:
+      - sh
+      - -c
+      - |
+        set -e
+        mkdir -p "$$HOME" "$$HF_HOME"
+        if [ ! -x /cache/vega-venv/bin/vegaml-serve ]; then
+          python3 -m venv /cache/vega-venv
+          /cache/vega-venv/bin/pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cu124
+          /cache/vega-venv/bin/pip install --no-cache-dir "vegaml[serve]==0.20.8"
+        fi
+        exec /cache/vega-venv/bin/vegaml-serve --preload --device cuda --host 0.0.0.0 --port 8400
     environment:
-      OLLAMA_HOST: 0.0.0.0:11434
-      OLLAMA_MODELS: /models
-      OLLAMA_KEEP_ALIVE: "-1"
-      OLLAMA_MAX_LOADED_MODELS: "1"
-      OLLAMA_NUM_PARALLEL: "1"
+      HOME: /cache/home
+      HF_HOME: /cache/hf
       NVIDIA_VISIBLE_DEVICES: all
       NVIDIA_DRIVER_CAPABILITIES: compute,utility
       TZ: Europe/Paris
     volumes:
-      - /mnt/fast/ollama-models:/models
+      - /mnt/fast/vega-cache:/cache
     healthcheck:
-      test: ["CMD-SHELL", "OLLAMA_HOST=127.0.0.1:11434 ollama list >/dev/null"]
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8400/health', timeout=10)"]
       interval: 30s
-      timeout: 10s
+      timeout: 15s
       retries: 5
-      start_period: 60s
+      start_period: 300s
     networks:
       default:
       homelab-edge:
-        aliases: [ollama]
+        aliases: [vega]
 
 networks:
   homelab-edge:

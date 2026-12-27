@@ -18,7 +18,7 @@ stack_categories: {apps: apps, comms: comms, docs: docs, edge: edge,
 services:
   apps/filebrowser: {label: Files, private_host: files}
   apps/jeffy: {internal: true, note: "jeffy.1x8.me · CPU text classifier"}
-  apps/ollama: {internal: true, note: "llm.1x8.me · Qwen3 1.7B boolean LLM"}
+  apps/vega: {internal: true, note: "vega.1x8.me · Vega 0.8B decision model"}
   musicbot/lavalink: {internal: true}
   musicbot/lavamusic: {label: Musicbot, private_host: musicbot, public_host: bot}
 
