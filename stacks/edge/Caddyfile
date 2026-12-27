@@ -1,8 +1,8 @@
 # Private vhosts: tailnet-only domain *.1x8.me (Caddy binds chill's TS_IP).
-# Public *.malice.biz vhosts live on the VPS in vps/sites/*.caddy. Never
-# duplicate a public host in this file.
+# Public 1x8.me landing page and *.malice.biz vhosts live on the VPS in
+# vps/sites/*.caddy. Never duplicate a public host in this file.
 #
-# 1x8.me wildcard DNS points at chill-01's Tailscale IP 100.92.173.71
+# *.1x8.me wildcard DNS points at chill-01's Tailscale IP 100.92.173.71
 # (TTL 3600); clients need the tailnet. The 1x8.me cert is renewed by
 # host/homelab-lego-renew (lego, Infomaniak DNS-01) and mounted read-only
 # at /etc/caddy/lego.
@@ -78,9 +78,4 @@
 *.1x8.me {
 	tls /etc/caddy/lego/1x8.me.crt /etc/caddy/lego/1x8.me.key
 	import private_routes
-}
-
-1x8.me {
-	tls /etc/caddy/lego/1x8.me.crt /etc/caddy/lego/1x8.me.key
-	reverse_proxy 10.44.0.2:8100
 }

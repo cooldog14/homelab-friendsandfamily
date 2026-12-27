@@ -1,0 +1,8 @@
+1x8.me {
+	import public_proxy 8100
+}
+
+http://1x8.me {
+	import public_headers
+	redir https://{host}{uri} 308
+}

@@ -13,10 +13,10 @@ Private path: tailnet client, then `chill-01` Tailscale address
 80/443 from every interface except `tailscale0` (while returning
 observability-bridge probes to the Tailscale address).
 
-DNS: `*.1x8.me` and apex `1x8.me` point publicly at `100.92.173.71` with a
-3600 s TTL. `*.malice.biz` stays public through the VPS. Cloud-init sets VM
-nameservers to `8.8.8.8 1.1.1.1`; runtime `resolvectl dns` pins do not survive
-a reboot.
+DNS: `*.1x8.me` points publicly at `100.92.173.71` with a 3600 s TTL; apex
+`1x8.me` points at the VPS for the public landing page. `*.malice.biz` stays
+public through the VPS. Cloud-init sets VM nameservers to `8.8.8.8 1.1.1.1`;
+runtime `resolvectl dns` pins do not survive a reboot.
 
 Rules of thumb:
 

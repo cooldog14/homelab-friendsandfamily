@@ -77,7 +77,8 @@ Compose, Caddy and scripts remain authoritative when reconciling inventory.
   inbound `6881`/`50300` DNAT to `10.30.0.4`.
 - Private app names resolve to chill's Tailscale IP `100.92.173.71` under
   `*.1x8.me`; edge Caddy binds only that address, so they need the tailnet.
-  Public `*.malice.biz` stays on the VPS. Local SSH requires a key.
+  Public `*.malice.biz` and the apex `1x8.me` landing page stay on the VPS.
+  Local SSH requires a key.
 - LAN `192.168.1.0/24` (`vmbr0`): host `.2`, chill `.200` (outside the
   Livebox DHCP pool `.10-.150`). Chill SSH works from the workstation over the
   LAN (`ssh -i ~/.ssh/homelab-ansible-bootstrap deploy@192.168.1.200`) or via
