@@ -155,11 +155,13 @@ Remaining:
   and sdd Dec 30. sdc is still online/unmounted and has no scheduled test.
 - Upload one `homelab-restore-test.jpg`, wait for the next complete snapshot,
   then run `make restore-immich`. Keep the old anonymous volume until verified.
-- Cloud bucket `backupbackup` (shared by chill and malice): DONE 2026-12-27
-  versioning enabled + 30-day noncurrent-version expiry; version recovery
-  tested. Remaining: separate host/admin keys and bucket policy (needs Hetzner
-  console key creation), independent key recovery; object lock still off
-  (cannot be enabled on an existing bucket).
+- Cloud bucket `backupbackup`: DONE 2026-12-27 versioning enabled + 30-day
+  noncurrent-version expiry, recovery tested; bucket policy denies
+  `DeleteObjectVersion` and bucket-config changes to `towa`, `homelab-chill`
+  and `homelab-malice`; hosts rotated to their own keys and restic verified;
+  `homelab-admin` is the only bucket-config key. Remaining: move
+  `/home/francis/hetzner` secrets into a password manager/offline recovery;
+  object lock still off (needs a new bucket).
 
 ## Historical notes (not current operating instructions)
 

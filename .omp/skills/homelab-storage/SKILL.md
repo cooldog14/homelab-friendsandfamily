@@ -23,12 +23,14 @@ The [2026-11-02 retirement and recovery](../../../RUNBOOK.md#maintenance-2026-11
 [Retention](../../../host/homelab-restic-retention) separates the newest three complete and three partial generations, protects `restore-verified` even during legacy cleanup, and retains unclassified history until three complete generations exist. Prefer `backup-complete` for restores. [Restic check](../../../host/homelab-restic-check) reads 5% weekly. [Malice backup](../../../host/malice-restic-backup) runs nightly at 04:45 to Hetzner S3 (host `/etc`, `/etc/pve`, `/root`, `/usr/local/sbin`); [weekly check](../../../host/malice-restic-check.timer) samples 5%.
 
 Cloud bucket `backupbackup` (shared by chill and malice on Hetzner `hel1`) has
-versioning and 30-day noncurrent-version expiry enabled since 2026-12-27, but
-no object lock or bucket policy. Both hosts share one project key, so restic
-tags and versioning protect against routine retention and accidental deletion,
-not key compromise. Preserve independent key-recovery credentials;
-`make restore-immich` checks a disposable photo across both repositories once
-uploaded and captured in a complete snapshot.
+versioning, 30-day noncurrent-version expiry and a bucket policy since
+2026-12-27. Hosts use dedicated `homelab-chill` / `homelab-malice` keys; the
+policy denies them (and `towa`) permanent version deletion and bucket-config
+changes (`homelab-admin` alone can change settings). No object lock
+(unavailable on an existing bucket). Keep the admin and host credentials in an
+independent password manager/offline recovery; `make restore-immich` checks a
+disposable photo across both repositories once uploaded and captured in a
+complete snapshot.
 
 - Proxmox `weekly-vault` backs up VM disks Sundays 03:30 Paris, zstd, **keep-last 6 per guest**. Budget space for the next run before pruning; no manual deletion. No dedicated data backups for Musicbot by owner decision; see [recovery policy](../../../RUNBOOK.md#recovery-policy). A whole-VM archive is not coverage for virtiofs data.
 

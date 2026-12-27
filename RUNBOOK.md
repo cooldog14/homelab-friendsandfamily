@@ -257,10 +257,14 @@ fresh play sessions for load tests.
   a clean weekly check.
 - 2026-12-27: bucket `backupbackup` versioning enabled with a lifecycle rule
   expiring noncurrent versions after 30 days (plus expired delete markers);
-  recovery of a deleted object's prior version was verified. Bucket policy and
-  per-key separation still pending: both hosts share one project key, and a
-  bucket policy allowlisting a separate admin key needs one created in Hetzner
-  Console. Object lock is unavailable on the existing bucket.
+  recovery of a deleted object's prior version was verified.
+- 2026-12-27: bucket policy denies `DeleteObjectVersion`, `DeleteBucketPolicy`,
+  `PutBucketPolicy`, `PutBucketVersioning`, `PutLifecycleConfiguration`,
+  `PutBucketObjectLockConfiguration`, `PutReplicationConfiguration` and
+  `DeleteBucket` to principals `towa`, `homelab-chill` and `homelab-malice`;
+  only `homelab-admin` can change bucket settings. chill and malice now use
+  `homelab-chill` / `homelab-malice` keys; restic snapshot access verified.
+  Object lock is unavailable on the existing bucket.
 - 2026-12-23 baseline (superseded for versioning above): authenticated S3
   metadata checks found no bucket versioning, object lock, or bucket policy on
   either host. This doesn't prove all credentials lack delete rights. Restic
