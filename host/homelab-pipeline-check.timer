@@ -3,7 +3,7 @@ Description=Local alert pipeline watchdog (every 5 minutes)
 
 [Timer]
 OnCalendar=*:0/5
-Persistent=true
+OnBootSec=2min
 
 [Install]
 WantedBy=timers.target

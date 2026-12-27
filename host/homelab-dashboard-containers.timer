@@ -2,7 +2,7 @@
 Description=Refresh the dashboard container inventory
 
 [Timer]
-OnBootSec=5s
+OnBootSec=30s
 OnUnitInactiveSec=10s
 AccuracySec=1s
 

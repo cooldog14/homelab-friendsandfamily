@@ -1,5 +1,7 @@
 [Unit]
 Description=Local watchdog for Prometheus/Alertmanager/bridge/Gotify
+After=network-online.target docker.service tailscaled.service
+Wants=network-online.target
 OnFailure=notify@%n.service
 
 [Service]
