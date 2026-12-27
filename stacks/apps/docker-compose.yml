@@ -27,7 +27,9 @@ services:
         aliases: [filebrowser]
     volumes:
       - /mnt/data:/srv
-      - /mnt/pool:/srv/pool
+      - /mnt/pool/downloads:/srv/downloads
+      - /mnt/pool/media/movies:/srv/media/movies
+      - /mnt/pool/media/tv:/srv/media/tv
       - ./state/filebrowser-quantum:/home/filebrowser/data
       - ./config/filebrowser/config.yaml:/home/filebrowser/data/config.yaml:ro
 

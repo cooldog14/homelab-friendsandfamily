@@ -256,7 +256,6 @@ backup_repository() {
     --exclude /opt/stacks/media/state/codetta/config/library-index.sqlite3 \
     --exclude '/opt/stacks/media/state/codetta/config/library-index.sqlite3-*' \
     --exclude /mnt/data/apps/suwayomi \
-    --exclude /mnt/data/downloads \
     --exclude /mnt/data/media/music/inbox/slskd/incomplete \
     --exclude /mnt/data/media/movies \
     --exclude /mnt/data/media/tv \
@@ -305,7 +304,7 @@ PY
 
 # DELIBERATE OMISSIONS: movies and TV are re-downloadable bulk media (and live
 # on /mnt/pool, not /mnt/data, so those excludes are belt-and-braces);
-# slskd/incomplete holds transient chunks; /mnt/data/downloads is empty.
+# slskd/incomplete holds transient chunks.
 # messy (65G raw-intake archive) and media/downloads (music review queue) ARE
 # backed up since the 2026-10-16 sdc failure: hand-curated, irreplaceable,
 # and static enough that restic dedup makes them near-free after one pass.

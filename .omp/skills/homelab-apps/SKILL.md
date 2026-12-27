@@ -7,7 +7,7 @@ description: Use when working on Filebrowser, Immich uploads, Stirling PDF, Suwa
 
 | Stack | Compose services and declared access |
 |---|---|
-| [apps](../../../stacks/apps/docker-compose.yml) | `filebrowser`: private `files.1x8.me`, `/mnt/data` as `/srv`, `/mnt/pool` as `/srv/pool`. See [Filebrowser config](../../../stacks/apps/config/filebrowser/config.yaml). |
+| [apps](../../../stacks/apps/docker-compose.yml) | `filebrowser`: private `files.1x8.me`, `/mnt/data` as `/srv`, with `/mnt/pool/downloads`, `/mnt/pool/media/movies` and `/mnt/pool/media/tv` mounted under `/srv/downloads` and `/srv/media/`. See [Filebrowser config](../../../stacks/apps/config/filebrowser/config.yaml). |
 | [photos](../../../stacks/photos/docker-compose.yml) | `immich-server`: `photos.malice.biz` and private `immich.1x8.me`; bind `/mnt/data/photos:/data` with `UPLOAD_LOCATION=/data`. `immich-db`, `immich-redis`: internal. |
 | [docs](../../../stacks/docs/docker-compose.yml) | `stirling-pdf`: private `stirling.1x8.me`; persists under `/mnt/data/apps/stirling`. |
 | [media](../../../stacks/media/docker-compose.yml) | `suwayomi`: `mg.malice.biz` and private `suwayomi.1x8.me`; Tachidesk state in `/mnt/data/apps/suwayomi`. |

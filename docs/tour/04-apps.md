@@ -4,7 +4,7 @@ Compose files live in `stacks/` and deploy to `/opt/stacks` on `chill-01`.
 State and `.env` files stay on the host and are never shipped from git.
 
 - `apps`: Filebrowser at private `files.1x8.me`; `/mnt/data` is mounted as
-  `/srv`.
+  `/srv`, with pool downloads and movies/TV mounted under it.
 - `photos`: Immich at `photos.malice.biz` and private `immich.1x8.me`; uploads
   bind `/mnt/data/photos` at `/data`.
 - `docs`: Stirling PDF at private `stirling.1x8.me`.

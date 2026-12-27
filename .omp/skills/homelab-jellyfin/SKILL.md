@@ -65,7 +65,7 @@ hits after the Gelato response, so a broad Web search can return more than the
 
 ## Before changing
 
-- Radarr and Sonarr mount the pool at `/pool` with non-library children masked by empty read-only tmpfs (`dump`, `lost+found`, `private`, `takeover-primary`, `media/music`, and the other Arr's library). Their libraries are `/pool/media/movies` and `/pool/media/tv`; Bazarr binds only those two library paths. qBittorrent keeps `/pool/downloads` and legacy `/data/downloads`, never all of `/mnt/data`. Check roots, queues and saved paths before narrowing further.
+- Radarr and Sonarr mount the pool at `/pool` with non-library children masked by empty read-only tmpfs (`dump`, `lost+found`, `private`, `takeover-primary`, `media/music`, and the other Arr's library). Their libraries are `/pool/media/movies` and `/pool/media/tv`; Bazarr binds only those two library paths. qBittorrent keeps only `/pool/downloads`, never all of `/mnt/data`. Check roots, queues and saved paths before narrowing further.
 - Manage indexers in Prowlarr and sync both apps. Knaben covers both, showRSS feeds Sonarr, and TorrentsCSV is search-only in Prowlarr unless categories match. Test through the actual VPN path, not from a laptop. Check both Arr health APIs after sync.
 
 - qBittorrent saves the cap in its persistent `state/qbittorrent` config, not in Compose. If rebuilding without that state, set **Settings → Speed → Global Rate Limits → Upload** to `30500` KiB/s (not the alternative limit). With alternative mode off, verify that `/api/v2/transfer/uploadLimit` returns `31232000` bytes/s.

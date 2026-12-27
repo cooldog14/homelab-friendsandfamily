@@ -123,7 +123,6 @@ services:
       WEBUI_EXTERNAL_ACCESS: "true"
     volumes:
       - ./state/qbittorrent:/config
-      - /mnt/data/downloads:/data/downloads
       - /mnt/pool/downloads:/pool/downloads
     restart: unless-stopped
 
