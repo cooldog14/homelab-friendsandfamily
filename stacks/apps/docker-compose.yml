@@ -33,6 +33,50 @@ services:
       - ./state/filebrowser-quantum:/home/filebrowser/data
       - ./config/filebrowser/config.yaml:/home/filebrowser/data/config.yaml:ro
 
+  jeffy:
+    image: python:3.12-slim-bookworm
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: unless-stopped
+    user: "1000:1000"
+    command:
+      - sh
+      - -c
+      - |
+        set -e
+        mkdir -p "$HOME" "$HF_HOME" /state/feedback /state/trained
+        if [ ! -x /cache/jeffy-venv/bin/jeffy-serve ]; then
+          python3 -m venv /cache/jeffy-venv
+          /cache/jeffy-venv/bin/pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch
+          /cache/jeffy-venv/bin/pip install --no-cache-dir jeffy-classify==0.1.0a22
+        fi
+        exec /cache/jeffy-venv/bin/jeffy-serve
+    environment:
+      HOME: /cache/home
+      HF_HOME: /cache/hf
+      JEFFY_DEVICE: cpu
+      JEFFY_PORT: "8400"
+      JEFFY_ANALYTICS_FILE: /state/analytics.jsonl
+      JEFFY_FEEDBACK_DIR: /state/feedback
+      JEFFY_TRAINED_DIR: /state/trained
+      TZ: Europe/Paris
+    volumes:
+      # CPU-only classifier; venv and Hugging Face encoders live on the fast SSD.
+      - /mnt/fast/jeffy-cache:/cache
+      - ./state/jeffy:/state
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8400/health', timeout=10)"]
+      interval: 30s
+      timeout: 15s
+      retries: 5
+      start_period: 240s
+    networks:
+      default:
+      homelab-edge:
+        aliases: [jeffy]
+
 networks:
   homelab-edge:
     external: true

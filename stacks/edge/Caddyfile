@@ -32,6 +32,8 @@
 	@codetta host codetta.1x8.me
 	@suwayomi host suwayomi.1x8.me
 	@suggestarr host suggestarr.1x8.me
+	# CPU text classifier (Jeffy) for tailnet callers.
+	@jeffy host jeffy.1x8.me
 	# Private Jellyfin: tailnet clients stream direct instead of going
 	# through the VPS hairpin (public Jellyfin keeps jellyfin.malice.biz).
 	@jellyfin host jellyfin.1x8.me
@@ -61,6 +63,7 @@
 		reverse_proxy @codetta codetta:8111
 		reverse_proxy @suwayomi 10.44.0.2:4567
 		reverse_proxy @suggestarr suggestarr:5000
+		reverse_proxy @jeffy jeffy:8400
 		# No websocket config needed: Jellyfin WS is same-origin /socket on 8096,
 		# Caddy proxies Upgrade transparently.
 		reverse_proxy @jellyfin jellyfin:8096
