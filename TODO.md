@@ -139,9 +139,11 @@ Remaining:
 - **Known limitation:** Codetta cancel stops polling only; the engine job may
   continue and leave files in the JellyFiesta inbox.
 
-- **Backup:** `homelab-backup.service` failed on chill-01 at 04:35 UTC on Dec 24.
-  Check the unit journal and latest complete local and cloud snapshots before
-  relying on either. The WAN heartbeat does not verify backup completion.
+- DONE 2026-12-27: Dec 24/25 `homelab-backup` failures were stale restic locks
+  from a Dec 23 run killed by an unclean reboot; locks cleared Dec 25. Dec 26–27
+  runs are complete in both repos (`e781a78a` offsite, `6d270e2c` local, both
+  include `/mnt/fast/personal`), weekly check clean. `host/backup.sh` now runs
+  `restic unlock` before each backup.
 
 - **Power:** repair or replace the failed UPS. Test battery runtime and
   unattended graceful shutdown during an approved window.
@@ -153,8 +155,11 @@ Remaining:
   and sdd Dec 30. sdc is still online/unmounted and has no scheduled test.
 - Upload one `homelab-restore-test.jpg`, wait for the next complete snapshot,
   then run `make restore-immich`. Keep the old anonymous volume until verified.
-- Both cloud buckets have no observed versioning, object lock or bucket policy.
-  Keep backup keys independently recoverable and assess provider protection.
+- Cloud bucket `backupbackup` (shared by chill and malice): DONE 2026-12-27
+  versioning enabled + 30-day noncurrent-version expiry; version recovery
+  tested. Remaining: separate host/admin keys and bucket policy (needs Hetzner
+  console key creation), independent key recovery; object lock still off
+  (cannot be enabled on an existing bucket).
 
 ## Historical notes (not current operating instructions)
 

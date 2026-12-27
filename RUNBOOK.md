@@ -239,11 +239,22 @@ fresh play sessions for load tests.
   review if headroom is insufficient; never delete archives to silence the
   alert.
 
-## backup protection review (2026-12-23)
+## backup protection review (2026-12-23, updated 2026-12-27)
 
-- Authenticated S3 metadata checks found no bucket versioning, object lock, or
-  bucket policy on either host. This doesn't prove all credentials lack delete
-  rights. Restic `restore-verified` tags prevent routine pruning only.
+- 2026-12-27: Dec 24/25 chill backup failures were stale restic locks left by
+  a run killed by an unclean reboot; `host/backup.sh` now runs `restic unlock`
+  before each repository backup. Both repos have complete Dec 27 snapshots and
+  a clean weekly check.
+- 2026-12-27: bucket `backupbackup` versioning enabled with a lifecycle rule
+  expiring noncurrent versions after 30 days (plus expired delete markers);
+  recovery of a deleted object's prior version was verified. Bucket policy and
+  per-key separation still pending: both hosts share one project key, and a
+  bucket policy allowlisting a separate admin key needs one created in Hetzner
+  Console. Object lock is unavailable on the existing bucket.
+- 2026-12-23 baseline (superseded for versioning above): authenticated S3
+  metadata checks found no bucket versioning, object lock, or bucket policy on
+  either host. This doesn't prove all credentials lack delete rights. Restic
+  `restore-verified` tags prevent routine pruning only.
 - Local backup credentials live separately on chill and malice in root-only
   environment files. Independence of key-recovery copies is not demonstrated.
   Preserve independent recovery credentials outside the administrative session.

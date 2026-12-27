@@ -243,6 +243,8 @@ repository_failed=
 run_partial="${PG_FAILED}${SQLITE_FAILED}${QUIESCE_FAILED}${VPS_PULL_FAILED}"
 backup_repository() {
   read_failed=0
+  # A reboot during a run leaves restic locks behind; unlock drops stale locks only.
+  restic unlock > /dev/null 2>&1 || log "restic unlock failed; continuing"
   # /mnt/data covers the takeover tree; live database internals are excluded
   # because the consistent dumps above are the restore source.
   if restic backup --tag backup-partial /opt "$DUMP_DIR" /mnt/data /mnt/fast/personal /etc /root/.ssh \
