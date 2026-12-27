@@ -82,5 +82,5 @@
 
 1x8.me {
 	tls /etc/caddy/lego/1x8.me.crt /etc/caddy/lego/1x8.me.key
-	redir https://home.1x8.me{uri} permanent
+	reverse_proxy 10.44.0.2:8100
 }
