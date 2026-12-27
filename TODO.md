@@ -8,6 +8,12 @@ removed ddns timer/records, wg1 firewall/probe/metrics/alerts, Livebox UDP
 51820 forward+pinhole, Tailscale subnet route, wg1 config/UFW/docker drop-in.
 `wg0` VPS tunnels unchanged.
 
+DONE 2026-12-27: boot fixes — Proxmox cloud-init nameserver `8.8.8.8 1.1.1.1`
+persists on VMs 100/101; `homelab-pipeline-check` waits for
+network/docker/tailscale and runs 2 min after boot instead of `Persistent`
+catch-up; `homelab-dashboard-containers` starts 30 s after boot; chill-01 / work-01
+RAM made static at 22 / 2 GiB (`balloon: 0`).
+
 ## Audit follow-ups (2026-12-25; full-repo audit)
 
 DONE 2026-12-25: findings 1-18 fixed and verified with `make check`.
@@ -19,7 +25,7 @@ DONE 2026-12-25: findings 1-18 fixed and verified with `make check`.
 - Dashboard guards non-dict `PlayState`/`media`/`requestedBy`, sets socket timeout 10 s, closes on body errors, and omits HEAD bodies.
 - Retention classify/plan tests run in `make check`; Navidrome `4533` allowlist and comments removed; vacuous parser assertion deleted; dead retention options/tag, `collect_logs` stub, and `blackbox-tcp` query removed.
 
-## VM merge: debian-01 (103) into chill-01 (started 2026-12-25)
+## VM merge: debian-01 (103) into chill-01 (started 2026-12-25; wg1/DDNS/fallback hostnames superseded 2026-12-27 — see top section)
 
 Decisions:
 - Private/admin default domain becomes **`1x8.me`** (wildcard already resolves to
@@ -92,11 +98,10 @@ Remaining:
   `/mnt/vault/dump` need explicit approval before pruning), archive
   `homelab-perso`, decide whether to keep the old Hetzner S3 restic repo or
   fold its independent copy role into chill.
-- Backup verification: manual `homelab-backup` on 2026-12-25 looped on the
-  existing Jellyfin SQLite dump (Jellyfin writing lyrics restarts `.backup`);
-  stopped it and validated `/mnt/fast/dumps/vaultwarden.db` +
-  `freshrss-francis.db` directly (integrity ok). Watch the 04:30 scheduled run
-  and confirm restic includes `/mnt/fast/personal`.
+- Backup verification: DONE 2026-12-27 — Dec 26–27 scheduled runs completed in
+  both repos and include `/mnt/fast/personal` (see DONE entry above). Manual
+  2026-12-25 run was stopped after the Jellyfin SQLite dump looped; the dumps
+  were validated directly (`vaultwarden.db`, `freshrss-francis.db`, integrity ok).
 
 ## Current follow-up (2026-12-25; supersedes older plans below)
 
