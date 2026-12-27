@@ -15,11 +15,21 @@ Do not test by deleting data.
   chill-01 host-key fingerprint via guest agent before SSH. Malice
   `MemAvailable` rose from ~2.0 GiB (6.4%) to ~5.8 GiB (18%); guests report
   22 / 2 GiB total.
-- Boot note: chill-01 reboot reverted the runtime `resolvectl dns eth0 8.8.8.8`
-  pin; 1.1.1.1 still returned cached `10.10.0.1` for several `*.1x8.me`
-  names, so blackbox probes failed until the pin was re-applied, caches
-  flushed, and `blackbox-exporter`, `dashboard` and `gotify-bridge` restarted.
-  Verify 20/20 private probes after any reboot before the DNS TTL expiry.
+- DNS persistence: the first chill-01 reboot lost the runtime
+  `resolvectl dns eth0 8.8.8.8` pin while `1.1.1.1` still held cached old
+  `10.10.0.1` records. Proxmox cloud-init nameserver for VMs 100 and 101 is
+  now `8.8.8.8 1.1.1.1` (`qm set <vmid> --nameserver`; dropped `9.9.9.9`,
+  which returned REFUSED). Verified with a chill-01 stop/start: cloud-init
+  wrote both resolvers, `resolvectl` used 8.8.8.8 with no runtime pin,
+  private names resolved to `100.92.173.71`, 20/20 blackbox probes went green
+  and all 8 public targets passed. The host key rotated; its fingerprint was
+  verified via the guest agent before updating `known_hosts`.
+- Boot alert race: `homelab-pipeline-check.timer` (`Persistent=true`) fired
+  ~8 s after boot before Prometheus/Alertmanager were ready, failed once and
+  sent a false Gotify failure notification. Timer now runs `OnBootSec=2min`
+  without boot catch-up, and the service waits for
+  network/docker/tailscale; `homelab-dashboard-containers.timer` first run is
+  delayed to 30 s. Failed unit reset and state file back to `ok`.
 - Verify: `make verify` green; `homelab-public-check` ran ~2 minutes after boot
   and passed all 8 public targets (boot-race fix holds); no failed units;
   Alertmanager has no active alerts; `ArrHealthIssues` remains clear.
