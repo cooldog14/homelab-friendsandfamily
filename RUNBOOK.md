@@ -91,8 +91,9 @@ Do not test by deleting data.
   20/20, all 36 scrape targets up, alert rules 42 (hub alert removed),
   `homelab-public-check` exit 0. Resolvers that cached the old 3600s TTL keep
   returning `10.10.0.1` until it expires; chill was runtime-pinned to
-  `resolvectl dns eth0 8.8.8.8` meanwhile (self-reverts on reboot) and
-  devices must disable their personal WireGuard client configs.
+  `resolvectl dns eth0 8.8.8.8` meanwhile (self-reverts on reboot), blackbox,
+  gotify bridge and dashboard containers were restarted to refresh cached
+  sandbox DNS, and devices must disable their personal WireGuard client configs.
 
 ## maintenance 2026-12-25: retired *.h.malice.biz private fallback (Tailscale route approved)
 

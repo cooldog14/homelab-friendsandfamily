@@ -132,7 +132,7 @@ def preview(root):
         cfg = json.loads(compose(root, stack, 'config', '--format', 'json'))['services']
         if stack == 'edge':
             require(all(p['host_ip'] != '127.0.0.1' for p in cfg['caddy']['ports']),
-                    'edge: missing tailnet or WireGuard address')
+                    'edge: missing tailnet address')
         current = inspect_stack(stack)
         runtime[stack] = {name: runtime_state(row) for name, row in current.items()}
         orphans = current.keys() - cfg.keys()
