@@ -4,6 +4,23 @@ Break one thing at a time.
 Use a quiet window.
 Do not test by deleting data.
 
+Current procedures: [deploy rollback](#deploy-rollback),
+[public service down](#public-service-down),
+[private Caddy address conflict](#private-caddy-address-conflict-after-reboot),
+[private Caddy bad config](#private-caddy-bad-config),
+[VPS Caddy bad config](#vps-caddy-bad-config),
+[backup stale](#backup-stale),
+[WireGuard link](#wireguard-link),
+[storage migration guardrails](#storage-migration-guardrails).
+
+Policy: [recovery policy](#recovery-policy),
+[service expectations](#service-expectations),
+[backup protection review](#backup-protection-review-2026-12-23-updated-2026-12-27).
+
+Recent maintenance entries come first; current procedures and policy are linked
+above, and older dated history follows. Dated entries are evidence, not current
+instructions.
+
 ## maintenance 2026-12-27: static VM right-sizing to clear HypervisorMemoryLow
 
 - Change: reduced static RAM on both running guests and disabled ballooning:

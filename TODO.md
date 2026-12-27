@@ -1,5 +1,9 @@
 # todo
 
+Current work and follow-ups are at the top. The Archive section is historical,
+not current instructions. Current procedures live in [RUNBOOK.md](RUNBOOK.md);
+the [documentation tour](docs/README.md) explains the lab.
+
 ## Tailscale-only private access (2026-12-27)
 
 DONE 2026-12-27: retired personal WireGuard hub `wg1`; `*.1x8.me` and apex now
@@ -168,7 +172,7 @@ Remaining:
   `/home/francis/hetzner` secrets into a password manager/offline recovery;
   object lock still off (needs a new bucket).
 
-## Historical notes (not current operating instructions)
+## Archive (historical, not current instructions)
 
 ## next (updated 2026-10-21)
 

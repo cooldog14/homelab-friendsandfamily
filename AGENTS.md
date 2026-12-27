@@ -1,5 +1,9 @@
 # agents.md — homelab infrastructure reference for automation
 
+For a human walkthrough, start at [docs/README.md](docs/README.md).
+Its guided tour explains the lab in short chapters; this file and the scoped
+skills are the detailed reference.
+
 Read `AGENTS.md` first. Its hard rules apply to every session:
 git is source of truth, never print/commit secrets, use Tailscale for
 admin access except key-only local LAN SSH and console recovery.
