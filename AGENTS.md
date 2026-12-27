@@ -45,7 +45,8 @@ Compose, Caddy and scripts remain authoritative when reconciling inventory.
   assume power-loss protection. VM archives are host-only.
 - VM 101 `chill-01` (running): 6 vCPU, 22G RAM, 80G `local-lvm` disk
   (`scsi0`, `virtio-scsi-single`, `iothread=1`),
-  `hostpci0 00:02.0` Intel iGPU passthrough (UHD 630, vfio-pci).
+  `hostpci0 00:02.0` Intel iGPU (UHD 630) and `hostpci1 01:00` NVIDIA GTX 1080
+  passthrough, both vfio-pci.
   Runs the repo-managed stacks plus JellyFiesta and two external Musicbot services.
   IP LAN `192.168.1.200`,
   WG `10.44.0.2` (VPS tunnel), Tailscale `100.92.173.71`.

@@ -25,9 +25,10 @@ services:
     mem_limit: 4g
     mem_reservation: 1536m
     cpus: 2.0
-    # Intel UHD 630 passed through to the VM (hostpci0 00:02.0 on malice,
-    # vfio-pci bound). Guest has card0/card1 + renderD128 (group 991).
-    # Enable QSV/VAAPI in the Jellyfin dashboard; CPU fallback otherwise.
+    # Intel UHD 630 (hostpci0 00:02.0) and NVIDIA GTX 1080 (hostpci1 01:00)
+    # passed through from malice via vfio-pci. Jellyfin uses NVENC; /dev/dri
+    # keeps the Intel device available for QSV/VAAPI fallback.
+    runtime: nvidia
     devices:
       - /dev/dri:/dev/dri
     group_add:
@@ -54,6 +55,8 @@ services:
         aliases: [jellyfin]
     environment:
       TZ: Europe/Paris
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: video,compute,utility
 
   # VPN egress for torrent/P2P traffic (qbittorrent, prowlarr, flaresolverr,
   # slskd). Ported from the arr LXC: without this, P2P egresses via the home
