@@ -85,8 +85,14 @@ Do not test by deleting data.
   `/root/wg1-retired-20261227/` (0600); Livebox 6 (SAH API) deleted UDP 51820
   IPv4 forward `webui_wireguard` and IPv6 pinhole `webui_chill01`; Tailscale
   subnet route `10.10.0.1/32` unadvertised (`tailscale set --advertise-routes=`).
-- Verify: `home.1x8.me` resolves to `100.92.173.71`, returns 200 over
-  tailscale0; private blackbox probes healthy; `homelab-public-check` exit 0.
+- Verify: authoritative DNS returns `100.92.173.71` for `1x8.me`/`*` (wildcard
+  also answers `vpn.1x8.me`); edge Caddy publishes only `100.92.173.71:80/443`;
+  `home`/`immich` 200 and unknown host 404 over tailscale0; private probes
+  20/20, all 36 scrape targets up, alert rules 42 (hub alert removed),
+  `homelab-public-check` exit 0. Resolvers that cached the old 3600s TTL keep
+  returning `10.10.0.1` until it expires; chill was runtime-pinned to
+  `resolvectl dns eth0 8.8.8.8` meanwhile (self-reverts on reboot) and
+  devices must disable their personal WireGuard client configs.
 
 ## maintenance 2026-12-25: retired *.h.malice.biz private fallback (Tailscale route approved)
 
