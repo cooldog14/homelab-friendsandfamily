@@ -130,7 +130,7 @@ staged files in Radarr/Sonarr Manual Import.
 
 The GTX 1080 (8 GiB, NVENC/NVDEC) was added 2026-12-27 for transcoding plus light LLM inference; the 2026-12-24 UHD 630 ceiling below predates it and has not been re-benchmarked with NVENC.
 
-`chill-01` has 6 vCPU and 22 GiB RAM (static, balloon disabled); Jellyfin's Compose limit is 4 GiB (raised from 3 GiB on 2026-12-24 after the acceptance run; GPU capacity, not RAM, remains the transcode ceiling).
+`chill-01` has 6 vCPU and 22 GiB RAM (static, balloon disabled); Jellyfin's Compose limit is 6 GiB (3 GiB on 2026-12-24, raised to 4 GiB then 6 GiB on 2026-12-27 for NVENC/4K concurrency headroom; GPU capacity, not RAM, remains the transcode ceiling).
 On 2026-12-24 a LAN benchmark at `http://192.168.1.200:8096` with four concurrent
 1080p 10-bit HEVC sources forced through VAAPI H.264 at ~11.6 Mbps plus four
 music streams and 700 MB Gelato staging saturated the UHD 630 `vcs0` engine

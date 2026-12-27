@@ -22,7 +22,7 @@ services:
     cap_drop:
       - ALL
     user: "1000:1000"
-    mem_limit: 4g
+    mem_limit: 6g
     mem_reservation: 1536m
     cpus: 2.0
     # Intel UHD 630 (hostpci0 00:02.0) and NVIDIA GTX 1080 (hostpci1 01:00)
