@@ -1,6 +1,6 @@
 ---
 name: homelab-storage
-description: Use when working on disks, retired primary storage, mount sources, virtiofs, quotas, capacity, backups or recovery.
+description: Use when working on disks, mount sources, virtiofs, quotas, capacity, backups or recovery.
 ---
 
 ## Scope and inventory
@@ -10,13 +10,12 @@ Recorded disk roles on `malice`; verify live sources before touching them.
 | Disk | Host mount | Share → guest mount | Role |
 |---|---|---|---|
 | sdd 4 TB | `/mnt/bulk` → bind `/mnt/pool` | `pve1-pool` → `/mnt/pool` | Movies, TV, downloads, and the backed-up takeover tree. |
-| sdc 2 TB | Former `/mnt/primary` | None | Retired from service, still online and unmounted. Do not mount it as the live data source. |
 | sdf 466 GB SSD | `/mnt/fast/chill-01` | `pve1-fast` → `/mnt/fast` | Cache, imports, scratch and dumps. Sibling `proxmox/images/100` is host-only. |
 | sdb 466 GB | `/mnt/vault` | None | Proxmox `data` requires this mount. Host-only `/mnt/vault/dump`, not a guest filesystem. |
 | sda 1 TB | `/mnt/backup` | `pve1-backup` → `/mnt/backup` | Local restic, backup-only. |
-| sde SSD | Proxmox and `local-lvm` | VM disks | Keep bulk data off chill-01 root, which holds images and `/opt/stacks/*/state`. The retired Grafana state remains under `observability/state/grafana`; no active SQLite dump or restore-test requirement. |
+| sde SSD | Proxmox and `local-lvm` | VM disks | Keep bulk data off chill-01 root, which holds images and `/opt/stacks/*/state`. |
 
-The [2026-11-02 retirement and recovery](../../../RUNBOOK.md#maintenance-2026-11-02-sdc-retired-takeover-made-live-host-upgraded) records guest `/mnt/data` as a bind from `/mnt/pool/takeover-primary/r1/mnt/data`, not the retired `pve1-primary` virtiofs share. On the host, takeover `media/music` is bound read-only over `/mnt/pool/media/music`; `/mnt/bulk/media/music` follows. The old NFS export and debian-01 automount were removed.
+Guest `/mnt/data` is a bind from `/mnt/pool/takeover-primary/r1/mnt/data`. On the host, takeover `media/music` is bound read-only over `/mnt/pool/media/music`; `/mnt/bulk/media/music` follows.
 
 [Chill backup](../../../host/backup.sh) writes nightly offsite and local restic snapshots of `/opt`, `/mnt/fast/dumps`, `/mnt/fast/personal`, `/mnt/data`, `/etc` and `/root/.ssh`. `backup_and_prune` excludes the live Filebrowser bbolt file, Suwayomi live state, `/mnt/data/downloads`, slskd incomplete, movies/TV, Immich DB/model cache and Prometheus TSDB. Music review and curated `messy` stay included. The script pulls VPS config, creates the Immich SQL dump and live SQLite dumps, copies Filebrowser bbolt consistently and pauses Suwayomi for its tar. Use the script's dump list, not live files, to identify consistent database recovery artifacts.
 

@@ -9,7 +9,7 @@ description: Use when working on reachability, private or public routes, DNS, ac
 - Public VPS: [Caddyfile](../../../vps/Caddyfile), [site definitions](../../../vps/sites/), [NAT](../../../vps/nftables.conf), [effective input/forward policy](../../../vps/nftables-firewall.conf), [VPS README](../../../vps/README.md). Public HTTP backends use `10.44.0.2`; Caddy forces h1/h2 (QUIC unreliable over DERP) and filters sensitive query/auth fields from logs. CrowdSec blacklist is active per recorded state.
 - Shared `gluetun`: [media Compose](../../../stacks/media/docker-compose.yml). qBittorrent, Prowlarr, FlareSolverr and slskd share its namespace and egress via the VPS. Admin ports `8701`, `9696`, `5030` publish on `172.17.0.1` for private Caddy, not via public DNAT. P2P DNAT is TCP/UDP `6881` and `50300` to `10.30.0.4`. Check Docker bridge subnet coverage against the [gluetun runbook](../../../RUNBOOK.md#lesson-2026-09-17-gluetun-outbound-subnets-must-cover-all-docker-bridges).
 
-`*.1x8.me` and apex `1x8.me` resolve publicly to chill-01's Tailscale IP `100.92.173.71`; there is no personal WireGuard hub and no Tailscale subnet route — clients need the tailnet directly. VPS `chill0` ↔ chill `wg0` carries public backends (`10.44.0.1` ↔ `10.44.0.2`, VPS UDP `51824`); VPS `wg0` ↔ gluetun is P2P exit (`10.30.0.1:51820` ↔ `10.30.0.4/32`). `10.30.0.5–7` are stale config, not live peers.
+`*.1x8.me` and apex `1x8.me` resolve publicly to chill-01's Tailscale IP `100.92.173.71`; clients need the tailnet directly. VPS `chill0` ↔ chill `wg0` carries public backends (`10.44.0.1` ↔ `10.44.0.2`, VPS UDP `51824`); VPS `wg0` ↔ gluetun is P2P exit (`10.30.0.1:51820` ↔ `10.30.0.4/32`).
 
 - LAN SSH on chill-01 and tailnet SSH both require keys; no root, password or keyboard-interactive SSH. Test both new sessions and Proxmox console access before closing a known-good shell.
 - Public `bot.malice.biz` reaches the Musicbot socket proxy; `musicbot.1x8.me` is private. `health.malice.biz` exposes aggregate status only; probe `/live` for reachability and `/monitoring` for the WAN heartbeat. No public admin shortcuts. UFW permits the VPS only host TCP 3330 on wg0. Docker forwarding is separate.
@@ -24,8 +24,7 @@ Use `make plan SCOPE=vps` before `make vps APPROVE=<sha>` for public changes.
 The VPS target checks Caddy imports and both nftables candidates, not bootstrap,
 SSH or tunnel settings. Review additions and removals against the generated
 probe inventory below. For private Caddy, the application rollout recreates
-Caddy to refresh the file mount. Remove retired hosts from the private
-Blackbox job too; unknown private names must return 404.
+Caddy to refresh the file mount. Unknown private names must return 404.
 
 Start from the root with `PUBLIC_CADDY_SITES_DIR=vps/sites PRIVATE_CADDYFILE=stacks/edge/Caddyfile host/public-check.sh --config-lint`. Preserve documented exceptions: Jellyfin LAN TV bind and observability loopback bindings. Public non-HTTP forwards are only qBittorrent/slskd P2P to gluetun via the VPS. Do not widen bindings or add ports as a troubleshooting shortcut. Keep the [root rules and fallback shell](../../../AGENTS.md#access-matrix); never touch `/etc/wireguard` contents or flush VPS nftables.
 

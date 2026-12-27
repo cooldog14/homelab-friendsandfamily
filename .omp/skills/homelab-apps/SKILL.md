@@ -7,11 +7,11 @@ description: Use when working on Filebrowser, Immich uploads, Stirling PDF, Suwa
 
 | Stack | Compose services and declared access |
 |---|---|
-| [apps](../../../stacks/apps/docker-compose.yml) | `filebrowser`: private `files.1x8.me`, `/mnt/data` as `/srv`, `/mnt/pool` as `/srv/pool`. Public `files.malice.biz` and `upload.malice.biz` plus `/mnt/data/family` were removed 2026-12-25. See [Filebrowser config](../../../stacks/apps/config/filebrowser/config.yaml). |
-| [photos](../../../stacks/photos/docker-compose.yml) | `immich-server`: `photos.malice.biz` and private `immich.1x8.me`; bind `/mnt/data/photos:/data` with `UPLOAD_LOCATION=/data`. `immich-db`, `immich-redis`: internal. `immich-machine-learning` was removed 2026-12-25 (no face/smart-search); the model cache is no longer monitored. |
-| [docs](../../../stacks/docs/docker-compose.yml) | `stirling-pdf`: private `stirling.1x8.me`; persists under `/mnt/data/apps/stirling`. Paperless (`paperless.malice.biz` and its db/redis/gotenberg/tika) was removed 2026-12-25. |
+| [apps](../../../stacks/apps/docker-compose.yml) | `filebrowser`: private `files.1x8.me`, `/mnt/data` as `/srv`, `/mnt/pool` as `/srv/pool`. See [Filebrowser config](../../../stacks/apps/config/filebrowser/config.yaml). |
+| [photos](../../../stacks/photos/docker-compose.yml) | `immich-server`: `photos.malice.biz` and private `immich.1x8.me`; bind `/mnt/data/photos:/data` with `UPLOAD_LOCATION=/data`. `immich-db`, `immich-redis`: internal. |
+| [docs](../../../stacks/docs/docker-compose.yml) | `stirling-pdf`: private `stirling.1x8.me`; persists under `/mnt/data/apps/stirling`. |
 | [media](../../../stacks/media/docker-compose.yml) | `suwayomi`: `mg.malice.biz` and private `suwayomi.1x8.me`; Tachidesk state in `/mnt/data/apps/suwayomi`. |
-| [personal](../../../stacks/personal/docker-compose.yml) | `vaultwarden`: private `v.1x8.me`; `freshrss`: private `r.1x8.me`; `syncthing`: host network, GUI `172.17.0.1:8384` behind private `s.1x8.me`, sync 22000, user 1000. Data under `/mnt/fast/personal/{state,media/sync}` (moved from debian-01 2026-12-25); SQLite dumps and path in chill `host/backup.sh`. |
+| [personal](../../../stacks/personal/docker-compose.yml) | `vaultwarden`: private `v.1x8.me`; `freshrss`: private `r.1x8.me`; `syncthing`: host network, GUI `172.17.0.1:8384` behind private `s.1x8.me`, sync 22000, user 1000. Data under `/mnt/fast/personal/{state,media/sync}`; SQLite dumps and path in chill `host/backup.sh`. |
 
 ## Before changing
 

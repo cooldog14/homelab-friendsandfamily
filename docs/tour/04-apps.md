@@ -6,7 +6,7 @@ State and `.env` files stay on the host and are never shipped from git.
 - `apps`: Filebrowser at private `files.1x8.me`; `/mnt/data` is mounted as
   `/srv`.
 - `photos`: Immich at `photos.malice.biz` and private `immich.1x8.me`; uploads
-  bind `/mnt/data/photos` at `/data`. Machine learning was removed.
+  bind `/mnt/data/photos` at `/data`.
 - `docs`: Stirling PDF at private `stirling.1x8.me`.
 - `media`: Jellyfin and the movie/TV pipeline (Jellyseerr, Radarr, Sonarr,
   Bazarr, Prowlarr, FlareSolverr, qBittorrent, AIOStreams), the music tools

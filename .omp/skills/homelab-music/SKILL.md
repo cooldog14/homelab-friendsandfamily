@@ -10,10 +10,8 @@ description: Use when working on music acquisition, tagging, review, dedupe, lib
 | Service | Role |
 |---|---|
 | `slskd` | Soulseek client. [Config](../../../stacks/media/config/slskd/slskd.yml) shares the music, movies and TV trees read-only (music inbox excluded); only `inbox/slskd` is writable. No personal trees are mounted. |
-| `codetta` | Music management, review and tagging. Mounts `/mnt/data/media/music` as `/music`. Replaces wrtag and the old import timer. |
-| `jellyfiesta` | Separate private Compose project on `media_default`. Self-contained v2 engine: local Jellyfin/inbox lookup, direct Deezer FLAC/MP3 acquisition and album download, and temporary YouTube fallback. No Octo-Fiesta or Subsonic dependency. |
-
-Navidrome is retired; its playlist backup is kept with the SQLite dumps and its state/public `nvdr.malice.biz` vhost were removed. Do not re-add it.
+| `codetta` | Music management, review and tagging. Mounts `/mnt/data/media/music` as `/music`. |
+| `jellyfiesta` | Separate private Compose project on `media_default`. Self-contained v2 engine: local Jellyfin/inbox lookup, direct Deezer FLAC/MP3 acquisition and album download, and temporary YouTube fallback. |
 
 Jellyfin music libraries:
 
@@ -26,7 +24,7 @@ slskd and Codetta are private. The user upload inbox is `/mnt/data/media/music/i
 
 ## Before changing
 
-- Restore Codetta's listening and MusicBrainz refresh SQLite dumps with the music files. Do not restart legacy wrtag hooks.
+- Restore Codetta's listening and MusicBrainz refresh SQLite dumps with the music files.
 - Never force-confirm or bulk-queue partial releases. See the [partial-album incident](../../../RUNBOOK.md#maintenance-2026-11-20-music-pipeline-stops-re-importing-partial-albums).
 
 ## JellyFiesta
@@ -53,7 +51,7 @@ Playing any JellyFiesta track with an album id schedules one background backfill
 album's missing tracks, including cached inbox tracks; playback resolves immediately.
 `JELLYFIESTA_ALBUM_DELAY` seconds (default 2) are waited before the job and between
 missing tracks. Local Jellyfin files never trigger downloads.
-The retired Octo-Fiesta downloads remain under `/mnt/data/media/music/inbox/octo-fiesta`
+Octo-Fiesta downloads live under `/mnt/data/media/music/inbox/octo-fiesta`
 as library content; JellyFiesta uses its own inbox directory.
 
 The private HTTP API exposes `GET /search/albums` for album search,

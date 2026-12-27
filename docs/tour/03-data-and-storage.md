@@ -8,8 +8,6 @@ current roles are recorded in the storage guide.
   `pve1-pool` to `/mnt/pool`. Holds movies, TV, downloads and the backed-up
   takeover tree. Guest `/mnt/data` is a bind of
   `/mnt/pool/takeover-primary/r1/mnt/data`, not its own disk.
-- `sdc` 2 TB: retired primary disk, online but unmounted. Do not mount it as a
-  live data source.
 - `sdf` 466 GB SSD: host `/mnt/fast/chill-01`, shared as `pve1-fast` to
   `/mnt/fast`. Holds cache, imports, scratch, dumps and personal app data.
   Host-only `/mnt/fast/proxmox` holds VM 100's disk.

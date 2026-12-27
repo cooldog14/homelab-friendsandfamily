@@ -18,7 +18,7 @@ links to the detailed reference when you need it.
 
 - [AGENTS.md](../AGENTS.md): safety rules, topology, access and scope routing.
 - [RUNBOOK.md](../RUNBOOK.md): current procedures and dated operational history.
-- [TODO.md](../TODO.md): open work, current follow-ups and archived notes.
+- [TODO.md](../TODO.md): open work and current follow-ups.
 - `.omp/skills/`: scoped operating guides, one per area.
 - [stacks/README.md](../stacks/README.md): deploying Compose stacks.
 - [vps/README.md](../vps/README.md): the public edge contract.

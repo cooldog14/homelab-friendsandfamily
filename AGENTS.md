@@ -49,22 +49,12 @@ Compose, Caddy and scripts remain authoritative when reconciling inventory.
   Runs the repo-managed stacks plus JellyFiesta and two external Musicbot services.
   IP LAN `192.168.1.200`,
   WG `10.44.0.2` (VPS tunnel), Tailscale `100.92.173.71`.
-- VM 103 `debian-01` (stopped 2026-12-25 after merging into chill-01; `onboot=0`,
-  snapshot `pre-merge-20261225` kept for the rollback week, then destroy).
-  VM 102 `alpine-01` +
-  LXC 200 `friend` destroyed 2026-09-30 (final vzdumps
-  `vzdump-qemu-102-2026_09_30*`, `vzdump-lxc-200-2026_09_30*` on
-  `/mnt/vault/dump`; weekly job now keep-last 6). LXC 204 `hermes-01` destroyed 2026-09-30
-  (persona/config saved to `/mnt/primary/users/francis/hermes`, final
-  `vzdump-lxc-204-2026_09_30*` 2.4G retained).
-- VM 100 `work-01` restored 2026-12-26 from its 2026-12-25 final vzdump and
-  repurposed as the Hermes agent VM (`2G RAM`, `onboot=1`, LAN `192.168.1.201`,
-  Tailscale `100.64.201.69`, HTTPS via `tailscale serve` to
-  `127.0.0.1:9120`). Gally, Docker and their data removed; ufw denies
-  ingress except LAN `:22`, `tailscale0` and UDP `41641`; SSH is key-only
-  (`AllowUsers work`, no root). `homelab_work01_ed25519` is authorized on
-  malice, VPS and chill-01. Weekly `weekly-vault` (`all 1`) covers it; the
-  2026-12-25 dump remains in `/mnt/vault/dump/`.
+- VM 100 `work-01`: the Hermes agent VM (`2G RAM`, `onboot=1`, LAN
+  `192.168.1.201`, Tailscale `100.64.201.69`, HTTPS via `tailscale serve` to
+  `127.0.0.1:9120`). ufw denies ingress except LAN `:22`, `tailscale0` and UDP
+  `41641`; SSH is key-only (`AllowUsers work`, no root).
+  `homelab_work01_ed25519` is authorized on malice, VPS and chill-01. Weekly
+  `weekly-vault` (`all 1`) covers it.
 - VPS `debian-13` (`194.58.47.21:4522`): public edge, Caddy TLS +
   nftables NAT. No apps. SSH is key-only (`PermitRootLogin
   prohibit-password`, `PasswordAuthentication no` via
@@ -84,9 +74,7 @@ Compose, Caddy and scripts remain authoritative when reconciling inventory.
 - WireGuard P2P exit: VPS `wg0` (`10.30.0.1:51820`) <-> gluetun on
   `chill-01` (`10.30.0.4/32`, its tun0). qBittorrent/slskd/prowlarr/
   flaresolverr egress via the VPS (verified public IP `194.58.47.21`);
-  inbound `6881`/`50300` DNAT to `10.30.0.4`. This is the only live peer
-  on VPS `wg0`; `10.30.0.5-7` are dead config. The malice peer
-  (`10.30.0.3` + `192.168.1.0/24`) was removed 2026-10-30.
+  inbound `6881`/`50300` DNAT to `10.30.0.4`.
 - Private app names resolve to chill's Tailscale IP `100.92.173.71` under
   `*.1x8.me`; edge Caddy binds only that address, so they need the tailnet.
   Public `*.malice.biz` stays on the VPS. Local SSH requires a key.
