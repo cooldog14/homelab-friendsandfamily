@@ -46,7 +46,7 @@ services:
       - -c
       - |
         set -e
-        mkdir -p "$HOME" "$HF_HOME" /state/feedback /state/trained
+        mkdir -p "$$HOME" "$$HF_HOME" /state/feedback /state/trained
         if [ ! -x /cache/jeffy-venv/bin/jeffy-serve ]; then
           python3 -m venv /cache/jeffy-venv
           /cache/jeffy-venv/bin/pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch
