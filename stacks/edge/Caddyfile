@@ -1,11 +1,11 @@
-# Private vhosts: personal WireGuard hub (10.10.0.1) primary domain *.1x8.me.
+# Private vhosts: tailnet-only domain *.1x8.me (Caddy binds chill's TS_IP).
 # Public *.malice.biz vhosts live on the VPS in vps/sites/*.caddy. Never
 # duplicate a public host in this file.
 #
-# 1x8.me wildcard DNS points at 10.10.0.1 (TTL 3600), reachable over the
-# personal WireGuard hub wg1 or the Tailscale subnet route 10.10.0.1/32.
-# The 1x8.me cert is renewed by host/homelab-lego-renew (lego, Infomaniak
-# DNS-01) and mounted read-only at /etc/caddy/lego.
+# 1x8.me wildcard DNS points at chill-01's Tailscale IP 100.92.173.71
+# (TTL 3600); clients need the tailnet. The 1x8.me cert is renewed by
+# host/homelab-lego-renew (lego, Infomaniak DNS-01) and mounted read-only
+# at /etc/caddy/lego.
 {
 	email admin@malice.biz
 	# Never listen on the bridges shared with upstream containers.
@@ -32,7 +32,7 @@
 	@codetta host codetta.1x8.me
 	@suwayomi host suwayomi.1x8.me
 	@suggestarr host suggestarr.1x8.me
-	# Private Jellyfin: WG/Tailscale clients stream direct instead of going
+	# Private Jellyfin: tailnet clients stream direct instead of going
 	# through the VPS hairpin (public Jellyfin keeps jellyfin.malice.biz).
 	@jellyfin host jellyfin.1x8.me
 	# Personal apps.

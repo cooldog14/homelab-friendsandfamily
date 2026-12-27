@@ -41,7 +41,7 @@ install -m 644 host/restore-immich.sh /usr/local/sbin/homelab-restore-immich
 systemd-tmpfiles --create /etc/tmpfiles.d/homelab-dashboard.conf
 install -m 755 host/homelab-music-dedupe /usr/local/bin/homelab-music-dedupe
 install -m 755 host/homelab-music-organize /usr/local/bin/homelab-music-organize
-install -m 755 host/homelab-ddns-update host/homelab-lego-renew host/homelab-bulk-import /usr/local/bin/
+install -m 755 host/homelab-lego-renew host/homelab-bulk-import /usr/local/bin/
 PUBLIC_SITES_SRC=public-sites
 [ -d "$PUBLIC_SITES_SRC" ] || PUBLIC_SITES_SRC=vps/sites
 targets=$(PUBLIC_CADDY_SITES_DIR="$PUBLIC_SITES_SRC" host/public-check.sh --targets)
@@ -102,13 +102,7 @@ ufw delete allow from 172.16.0.0/12 to any port 9090 proto tcp 2>/dev/null || tr
 ufw allow from 172.18.0.0/16 to any port 9090 proto tcp
 ufw allow in on wg0 from 10.44.0.1 to 10.44.0.2 port 3330 proto tcp
 ufw allow in on tailscale0
-# Personal WireGuard hub (wg1, 10.10.0.1/24): public UDP 51820; private app
-# ports only through the tunnel. Syncthing GUI is reached via the edge Caddy.
-ufw allow in on eth0 to any port 51820 proto udp
-for port in 80 443 22000; do
-  ufw allow in on wg1 to any port "$port" proto tcp
-done
-ufw allow in on wg1 to any port 22000 proto udp
+# Syncthing GUI is reached via the edge Caddy; sync 22000 rides tailscale0.
 ufw allow from 172.18.0.0/16 to any port 8384 proto tcp
 ufw --force enable
 # DOCKER-USER isolation is installed by homelab-firewall-neko.service below.
@@ -136,15 +130,6 @@ for timer in host/homelab-*.timer; do systemctl enable --now "${timer##*/}"; don
 systemctl restart homelab-firewall-neko.service
 # wg0 is the static VPS<->chill-01 tunnel. Keep /etc/wireguard/wg0.conf at
 # 0600, then: systemctl enable --now wg-quick@wg0
-# wg1 is the personal VPN hub (10.10.0.1/24) moved from debian-01; its config
-# and key live host-only in /etc/wireguard/wg1.* (never in git).
-# Edge Caddy publishes WG_IP=10.10.0.1, so Docker must wait for wg1 at boot.
-install -d -m 0755 /etc/systemd/system/docker.service.d
-cat > /etc/systemd/system/docker.service.d/10-wg1.conf <<'EOF'
-[Unit]
-Wants=wg-quick@wg1.service
-After=wg-quick@wg1.service
-EOF
 # tailscaled is installed and running but unauthenticated: join the tailnet once,
 # by hand, then it persists. `--accept-dns=false` keeps the host resolver alone
 # (same reason AdGuard went away). Read the IP back for stacks/edge/.env:

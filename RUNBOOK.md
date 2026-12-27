@@ -71,6 +71,23 @@ Do not test by deleting data.
   dashboard/metrics entries and `prepare-dirs` state dir; removed live
   container/state. Playlists remain in the existing SQLite backup dumps.
 
+## maintenance 2026-12-27: Tailscale-only private access; wg1 retired
+
+- Change: removed personal WireGuard hub `wg1`. Infomaniak `*` + `.` A for
+  `1x8.me` moved from `10.10.0.1` to chill's tailnet IP `100.92.173.71`;
+  `vpn` A/AAAA records and `homelab-ddns-update` timer/unit/script deleted
+  (80/443 UFW wg1 rules and 51820/udp eth0 rule too). Edge Caddy publishes
+  only `TS_IP`; `host/homelab-firewall-neko` drops non-`tailscale0` 80/443 and
+  returns obs-bridge blackbox probes for `100.92.173.71`; `homelab-metrics`
+  and alert rules keep only `wg0`; restore-test drops `wg1.conf`; bootstrap
+  drops wg1 UFW rules and the Docker `10-wg1.conf` drop-in.
+- Live: `wg-quick@wg1` disabled/stopped, `/etc/wireguard/wg1.*` moved to
+  `/root/wg1-retired-20261227/` (0600); Livebox 6 (SAH API) deleted UDP 51820
+  IPv4 forward `webui_wireguard` and IPv6 pinhole `webui_chill01`; Tailscale
+  subnet route `10.10.0.1/32` unadvertised (`tailscale set --advertise-routes=`).
+- Verify: `home.1x8.me` resolves to `100.92.173.71`, returns 200 over
+  tailscale0; private blackbox probes healthy; `homelab-public-check` exit 0.
+
 ## maintenance 2026-12-25: retired *.h.malice.biz private fallback (Tailscale route approved)
 
 - Change: Tailscale admin approved chill-01 subnet route `10.10.0.1/32`;

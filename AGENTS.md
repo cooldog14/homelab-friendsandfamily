@@ -44,7 +44,7 @@ Compose, Caddy and scripts remain authoritative when reconciling inventory.
   `hostpci0 00:02.0` Intel iGPU passthrough (UHD 630, vfio-pci).
   Runs the repo-managed stacks plus JellyFiesta and two external Musicbot services.
   IP LAN `192.168.1.200`,
-  WG `10.44.0.2` (VPS tunnel) + `10.10.0.1` (personal hub `wg1`), Tailscale `100.92.173.71`.
+  WG `10.44.0.2` (VPS tunnel), Tailscale `100.92.173.71`.
 - VM 103 `debian-01` (stopped 2026-12-25 after merging into chill-01; `onboot=0`,
   snapshot `pre-merge-20261225` kept for the rollback week, then destroy).
   VM 102 `alpine-01` +
@@ -83,11 +83,9 @@ Compose, Caddy and scripts remain authoritative when reconciling inventory.
   inbound `6881`/`50300` DNAT to `10.30.0.4`. This is the only live peer
   on VPS `wg0`; `10.30.0.5-7` are dead config. The malice peer
   (`10.30.0.3` + `192.168.1.0/24`) was removed 2026-10-30.
-- Personal WireGuard hub is `wg1` on `chill-01` (`10.10.0.1/24`,
-  `vpn.1x8.me:51820`; Livebox forwards UDP 51820 v4 + IPv6 pinhole to `.200`).
-  Private app names resolve to `10.10.0.1` under `*.1x8.me`, reachable over
-  WireGuard or the approved Tailscale subnet route `10.10.0.1/32`. Public
-  `*.malice.biz` stays on the VPS. Local SSH requires a key.
+- Private app names resolve to chill's Tailscale IP `100.92.173.71` under
+  `*.1x8.me`; edge Caddy binds only that address, so they need the tailnet.
+  Public `*.malice.biz` stays on the VPS. Local SSH requires a key.
 - LAN `192.168.1.0/24` (`vmbr0`): host `.2`, chill `.200` (outside the
   Livebox DHCP pool `.10-.150`). Chill SSH works from the workstation over the
   LAN (`ssh -i ~/.ssh/homelab-ansible-bootstrap deploy@192.168.1.200`) or via

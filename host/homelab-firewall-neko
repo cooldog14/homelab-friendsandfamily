@@ -6,6 +6,7 @@ set -eu
 
 MARKER=homelab-neko-block
 MALICE_TAILNET_IP=100.99.204.109
+CHILL_TAILNET_IP=100.92.173.71
 SAVED=/etc/iptables/rules.v4
 
 blocked_rules() {
@@ -24,10 +25,10 @@ ingress_rules() {
 obs_br=$(bridge_for observability_default)
 probe_rule=
 if [ -n "$obs_br" ]; then
-  # Private blackbox probes resolve 1x8.me to the WireGuard/Tailscale hub
-  # address 10.10.0.1 from the private metrics bridge.
+  # Private blackbox probes resolve *.1x8.me to chill's Tailscale address from
+  # the private metrics bridge.
   # The published health endpoint has its own separate bridge.
-  probe_rule="iifname \"$obs_br\" ip daddr 10.10.0.1 tcp dport { 80, 443 } return"
+  probe_rule="iifname \"$obs_br\" ip daddr $CHILL_TAILNET_IP tcp dport { 80, 443 } return"
 fi
 
 ingress_before=$(ingress_rules)
@@ -40,10 +41,10 @@ table inet homelab_ingress {
   chain prerouting {
     type filter hook prerouting priority mangle; policy accept;
     iifname "wg0" jump vps_backends
-    # tailscale0 and the personal WireGuard hub wg1 reach the private Caddy;
-    # every other interface (eth0, docker bridges) stays blocked.
-    iifname != { "tailscale0", "wg1" } tcp dport { 80, 443 } jump private_web
-    iifname != { "tailscale0", "wg1" } udp dport 443 jump private_web
+    # Only the tailnet reaches the private Caddy; every other interface
+    # (eth0, wg0, docker bridges) stays blocked.
+    iifname != "tailscale0" tcp dport { 80, 443 } jump private_web
+    iifname != "tailscale0" udp dport 443 jump private_web
   }
   chain vps_backends {
     # This is the app VM's tunnel; gluetun's P2P tunnel is a different netns.

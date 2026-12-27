@@ -192,8 +192,7 @@ groups:
           summary: "Dépôt restic vide: {{ $labels.repository }} sur {{ $labels.host }}"
           description: "Le dépôt ne contient aucun snapshot."
       - alert: WireGuardHandshakeStale
-        # Only the always-on VPS tunnel (wg0) pages. Personal peers on wg1 are
-        # often offline by design; wg1 health is checked by collection failure.
+        # Covers the always-on VPS tunnel (wg0).
         expr: time() - homelab_wireguard_latest_handshake_seconds{interface="wg0"} > 600
         for: 10m
         labels: {severity: warning}
@@ -359,14 +358,6 @@ groups:
           priority: "5"
           summary: "WireGuard runtime collection missing or failed"
           description: "chill-01 wg0 has no observed peers, a failed runtime query, or missing expected metrics."
-      - alert: WireGuardHubCollectionFailed
-        expr: homelab_wireguard_collect_success{host="chill-01",interface="wg1"} == 0 or homelab_wireguard_peer_count{host="chill-01",interface="wg1"} == 0 or absent(homelab_wireguard_collect_success{host="chill-01",interface="wg1"}) or absent(homelab_wireguard_peer_count{host="chill-01",interface="wg1"})
-        for: 10m
-        labels: {severity: warning}
-        annotations:
-          priority: "5"
-          summary: "Personal WireGuard hub collection missing or failed"
-          description: "chill-01 wg1 has no configured peers, a failed runtime query, or missing expected metrics."
       - alert: SystemdFailedUnits
         expr: homelab_systemd_failed_units > 0
         for: 5m

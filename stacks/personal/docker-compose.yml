@@ -1,5 +1,5 @@
 # Personal services moved from debian-01 (VM 103). Private-only: the edge
-# Caddy fronts them on the personal WireGuard hub (10.10.0.1) under *.1x8.me.
+# Caddy fronts them on the tailnet under *.1x8.me.
 services:
   vaultwarden:
     image: docker.io/vaultwarden/server:1.37.3@sha256:1587c45feaa479f1f5e8af3b00eded36bff77bcf1880cf8dbf0541706dd470e0
@@ -76,7 +76,7 @@ services:
     pids_limit: 500
     environment:
       # Edge Caddy reaches the GUI through the Docker host gateway. UFW limits
-      # 8384 to 172.18.0.0/16; sync 22000 stays on wg1/tailscale0/LAN rules.
+      # 8384 to 172.18.0.0/16; sync 22000 stays on tailscale0/LAN rules.
       STGUIADDRESS: 172.17.0.1:8384
     healthcheck:
       # The image default probes 127.0.0.1:8384, which the gateway bind excludes.

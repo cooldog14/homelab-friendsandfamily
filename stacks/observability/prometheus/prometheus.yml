@@ -46,7 +46,7 @@ scrape_configs:
     params: {module: [http_2xx]}
     static_configs:
       - targets:
-          # Primary private names over the personal WireGuard hub (10.10.0.1).
+          # Primary private names over the tailnet (chill-01 100.92.173.71).
           - https://bazarr.1x8.me
           - https://cockpit.1x8.me
           - https://codetta.1x8.me/api/health

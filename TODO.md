@@ -1,5 +1,13 @@
 # todo
 
+## Tailscale-only private access (2026-12-27)
+
+DONE 2026-12-27: retired personal WireGuard hub `wg1`; `*.1x8.me` and apex now
+point at chill Tailscale `100.92.173.71`, edge Caddy binds `TS_IP` only;
+removed ddns timer/records, wg1 firewall/probe/metrics/alerts, Livebox UDP
+51820 forward+pinhole, Tailscale subnet route, wg1 config/UFW/docker drop-in.
+`wg0` VPS tunnels unchanged.
+
 ## Audit follow-ups (2026-12-25; full-repo audit)
 
 DONE 2026-12-25: findings 1-18 fixed and verified with `make check`.
