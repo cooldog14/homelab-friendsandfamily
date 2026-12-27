@@ -28,7 +28,7 @@ services:
       DOMAIN: "https://v.${DOMAIN:?set DOMAIN in /opt/stacks/personal/.env}"
       ADMIN_TOKEN: ${VAULTWARDEN_ADMIN_TOKEN:?set VAULTWARDEN_ADMIN_TOKEN in /opt/stacks/personal/.env}
     volumes:
-      - /mnt/fast/personal/state/vaultwarden:/data
+      - /mnt/data/apps/vaultwarden:/data
 
   freshrss:
     image: docker.io/freshrss/freshrss:1.30.0@sha256:258b8edfc8a76a61f60d2d6a14d8f8d12495d78abf38646a2137612dfa264a21
@@ -60,7 +60,7 @@ services:
       retries: 3
       start_period: 60s
     volumes:
-      - /mnt/fast/personal/state/freshrss:/var/www/FreshRSS/data
+      - /mnt/data/apps/freshrss:/var/www/FreshRSS/data
 
   syncthing:
     image: docker.io/syncthing/syncthing:2.1.5@sha256:397aa00b92b48d65540ea3ae3cbf271b87bdccbe07a0b7bd7d2debc3a7b29138
@@ -85,8 +85,8 @@ services:
       timeout: 10s
       retries: 3
     volumes:
-      - /mnt/fast/personal/state/syncthing:/var/syncthing/config
-      - /mnt/fast/personal/media/sync:/srv/media/sync
+      - /mnt/data/apps/syncthing/config:/var/syncthing/config
+      - /mnt/data/apps/syncthing/sync:/srv/media/sync
 
 networks:
   homelab-edge:

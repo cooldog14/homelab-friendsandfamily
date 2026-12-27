@@ -14,7 +14,7 @@ State and `.env` files stay on the host and are never shipped from git.
   private `suwayomi.1x8.me`. P2P apps share gluetun's network and egress via the
   VPS.
 - `personal`: Vaultwarden at `v.1x8.me`, FreshRSS at `r.1x8.me`, Syncthing at
-  `s.1x8.me`. Data is under `/mnt/fast/personal`.
+  `s.1x8.me`. Data is under `/mnt/data/apps/`.
 - `edge`: private Caddy serving `*.1x8.me` on `chill-01`'s Tailscale address
   only.
 - `observability`: Home with its `/ops` page, Prometheus, Alertmanager,

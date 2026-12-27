@@ -164,8 +164,8 @@ if [ "$JELLYFIN_PAUSED" = 1 ]; then
 fi
 sql_backup /opt/stacks/observability/state/gotify/gotify.db "$DUMP_DIR/gotify.db"
 # Personal stack (moved from debian-01): consistent SQLite dumps.
-sql_backup /mnt/fast/personal/state/vaultwarden/db.sqlite3 "$DUMP_DIR/vaultwarden.db"
-for db in /mnt/fast/personal/state/freshrss/users/*/db.sqlite; do
+sql_backup /mnt/data/apps/vaultwarden/db.sqlite3 "$DUMP_DIR/vaultwarden.db"
+for db in /mnt/data/apps/freshrss/users/*/db.sqlite; do
   [ -f "$db" ] || continue
   user=$(basename "$(dirname "$db")")
   sql_backup "$db" "$DUMP_DIR/freshrss-$user.db"

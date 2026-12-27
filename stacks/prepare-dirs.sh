@@ -17,4 +17,8 @@ for path in apps/state/filebrowser-quantum \
   /mnt/data/media/music/inbox/slskd/complete /mnt/data/media/music/inbox/slskd/incomplete; do
   [ -d "$path" ] || install -d -o 1000 -g 1000 "$path"
 done
+install -d -m 0700 -o root -g root /mnt/data/apps/vaultwarden
+install -d -m 0775 -o root -g 33 /mnt/data/apps/freshrss
+install -d -m 0755 -o 1000 -g 1000 /mnt/data/apps/syncthing \
+  /mnt/data/apps/syncthing/config /mnt/data/apps/syncthing/sync
 install -d -m 0700 /mnt/fast/dumps
