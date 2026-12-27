@@ -21,6 +21,17 @@ Recent maintenance entries come first; current procedures and policy are linked
 above, and older dated history follows. Dated entries are evidence, not current
 instructions.
 
+## maintenance 2026-12-27: public 1x8.me landing page
+
+- Change: apex `1x8.me` is now served by public VPS Caddy
+  (`vps/sites/1x8.caddy`) proxying `10.44.0.2:8100`, with HTTP-to-HTTPS
+  redirect and public headers. Removed the apex block from private edge Caddy;
+  `*.1x8.me` names stay tailnet-only. Infomaniak apex A record moved from
+  `100.92.173.71` to `194.58.47.21` (TTL 3600).
+- Verify: `https://1x8.me` returned 200 with the landing page and HTTP returned
+  308 to HTTPS; `https://home.1x8.me` still returned 200 over the tailnet; VPS
+  deploy and application release verified public routes and probes.
+
 ## maintenance 2026-12-27: static VM right-sizing to clear HypervisorMemoryLow
 
 - Change: reduced static RAM on both running guests and disabled ballooning:

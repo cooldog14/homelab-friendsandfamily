@@ -6,8 +6,12 @@ the [documentation tour](docs/README.md) explains the lab.
 
 ## Tailscale-only private access (2026-12-27)
 
-DONE 2026-12-27: retired personal WireGuard hub `wg1`; `*.1x8.me` and apex now
-point at chill Tailscale `100.92.173.71`, edge Caddy binds `TS_IP` only;
+DONE 2026-12-27: apex `1x8.me` landing page is public through the VPS
+(`vps/sites/1x8.caddy` -> `10.44.0.2:8100`); `*.1x8.me` subdomains remain
+tailnet-only.
+
+DONE 2026-12-27: retired personal WireGuard hub `wg1`; `*.1x8.me` now
+points at chill Tailscale `100.92.173.71`, edge Caddy binds `TS_IP` only;
 removed ddns timer/records, wg1 firewall/probe/metrics/alerts, Livebox UDP
 51820 forward+pinhole, Tailscale subnet route, wg1 config/UFW/docker drop-in.
 `wg0` VPS tunnels unchanged.
