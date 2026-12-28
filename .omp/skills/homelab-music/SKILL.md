@@ -69,14 +69,17 @@ source is `chill-01:/opt/jellyfiesta/repo.git`; deploy branch
 The root-owned `/opt/jellyfiesta/.env` supplies the dedicated `JellyFiesta` Jellyfin API key,
 `DEEZER_ARL`, `MEDIA_NETWORK=media_default`, `MUSIC_ROOT=/mnt/data/media/music`,
 `INBOX_HOST=/mnt/data/media/music/inbox/jellyfiesta`, `STATE_HOST=/mnt/fast/jellyfiesta/state`,
-`YOUTUBE_CACHE_HOST=/mnt/fast/jellyfiesta/youtube` and `DEEZER_QUALITY=FLAC`.
+`YOUTUBE_CACHE_HOST=/mnt/fast/jellyfiesta/youtube`, `DEEZER_QUALITY=FLAC` and optionally
+`QOBUZ_USER_AUTH_TOKEN`, `QOBUZ_USER_ID`, `QOBUZ_QUALITY` (plus `QOBUZ_APP_ID` and
+`QOBUZ_APP_SECRET` for non-web-app tokens).
 Never publish companion ports. Keep `/mnt/fast/jellyfiesta/youtube` and its
 [cache expiry](../../../stacks/media/config/jellyfiesta/jellyfiesta.conf) under `/etc/tmpfiles.d/`.
 
 The v2 engine resolves owned files first through Jellyfin and its inbox catalog, streams
-the local file with the right audio MIME type and Range 206, acquires missing Deezer
-tracks directly as FLAC using Deezer's `BF_CBC_STRIPE` Blowfish decryption,
-and falls back to temporary YouTube only when no provider matches. Album acquisition
+the local file with the right audio MIME type and Range 206, acquires missing tracks
+from Qobuz (when configured, before Deezer) or directly from Deezer as FLAC using
+`BF_CBC_STRIPE` Blowfish decryption, and falls back to temporary YouTube only when
+no provider matches. Album acquisition
 writes `{artist}/{album}/{track} - {title}.flac` under
 `/mnt/data/media/music/inbox/jellyfiesta`, skips cached or owned tracks, and tags files.
 Playing any JellyFiesta track with an album id schedules one background backfill of the
@@ -95,7 +98,8 @@ to `http://jellyfiesta:8077` with `CODETTA_JELLYFIESTA=on` and
 `/mnt/data/media/music/inbox/jellyfiesta` there. Keep Codetta's existing
 `/inbox` bind and set `CODETTA_INBOX_DIR=/inbox` for its `@inbox` folder.
 
-Check `/health` for `provider: filesystem+deezer` and `local_library_configured: true`;
+Check `/health` for the configured provider list (for example `provider: filesystem+qobuz+deezer`)
+and `local_library_configured: true`;
 verify a known owned track streams byte-identically to disk, album acquisition produces
 FLAC files, and a second album request skips them without downloading.
 Redeploy with the media and JellyFiesta env files and `compose.v2.yaml` plus the overlay.
