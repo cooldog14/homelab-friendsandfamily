@@ -3,16 +3,16 @@
 Compose files live in `stacks/` and deploy to `/opt/stacks` on `chill-01`.
 State and `.env` files stay on the host and are never shipped from git.
 
-- `apps`: Filebrowser at private `files.1x8.me`; `/mnt/data` is mounted as
+- `apps`: Filebrowser at private `fi.1x8.me`; `/mnt/data` is mounted as
   `/srv`, with pool downloads and movies/TV mounted under it.
-- `photos`: Immich at `photos.malice.biz` and private `immich.1x8.me`; uploads
+- `photos`: Immich at `photos.malice.biz` and private `im.1x8.me`; uploads
   bind `/mnt/data/photos` at `/data`.
-- `docs`: Stirling PDF at private `stirling.1x8.me`.
+- `docs`: Stirling PDF at private `pdf.1x8.me`.
 - `media`: Jellyfin and the movie/TV pipeline (Jellyseerr, Radarr, Sonarr,
   Bazarr, Prowlarr, FlareSolverr, qBittorrent, AIOStreams), the music tools
-  (slskd, Codetta, AudioMuse at private `audiomuse.1x8.me`, Jellyfin libraries)
+  (slskd, Codetta, AudioMuse at private `am.1x8.me`, Jellyfin libraries)
   and Suwayomi at `mg.malice.biz` and
-  private `suwayomi.1x8.me`. P2P apps share gluetun's network and egress via the
+  private `sw.1x8.me`. P2P apps share gluetun's network and egress via the
   VPS.
 - `personal`: Vaultwarden at `v.1x8.me`, FreshRSS at `r.1x8.me`, Syncthing at
   `s.1x8.me`. Data is under `/mnt/data/apps/`.

@@ -261,7 +261,7 @@ def verify():
         dry = compose(LIVE, stack, '--dry-run', 'up', '-d', '--no-build', '--pull', 'never', combined=True)
         require(not actions(dry, stack), f'{stack}: Compose still reports pending changes')
     for url in ('http://127.0.0.1:9091/-/ready', 'http://127.0.0.1:9093/-/ready',
-                'https://home.1x8.me/', 'https://photos.malice.biz/api/server/ping'):
+                'https://hm.1x8.me/', 'https://photos.malice.biz/api/server/ping'):
         run('curl', '-fsS', '--max-time', '8', '--retry', '4', '--retry-connrefused', url, label=url)
     ready = run('docker', 'exec', 'media-flaresolverr-1', 'curl', '-fsS', '--retry', '5', '--retry-connrefused',
                 '--max-time', '5', 'http://127.0.0.1:8191/', label='FlareSolverr readiness')

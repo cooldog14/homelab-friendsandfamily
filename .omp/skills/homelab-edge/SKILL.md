@@ -12,7 +12,7 @@ description: Use when working on reachability, private or public routes, DNS, ac
 `*.1x8.me` resolves publicly to chill-01's Tailscale IP `100.92.173.71`; clients need the tailnet directly. Apex `1x8.me` is a public VPS landing page (`vps/sites/1x8.caddy`) backed by `10.44.0.2:8100`. VPS `chill0` ↔ chill `wg0` carries public backends (`10.44.0.1` ↔ `10.44.0.2`, VPS UDP `51824`); VPS `wg0` ↔ gluetun is P2P exit (`10.30.0.1:51820` ↔ `10.30.0.4/32`).
 
 - LAN SSH on chill-01 and tailnet SSH both require keys; no root, password or keyboard-interactive SSH. Test both new sessions and Proxmox console access before closing a known-good shell.
-- Public `bot.malice.biz` reaches the Musicbot socket proxy; `musicbot.1x8.me` is private. `health.malice.biz` exposes aggregate status only; probe `/live` for reachability and `/monitoring` for the WAN heartbeat. No public admin shortcuts. UFW permits the VPS only host TCP 3330 on wg0. Docker forwarding is separate.
+- Public `bot.malice.biz` reaches the Musicbot socket proxy; `mb.1x8.me` is private. `health.malice.biz` exposes aggregate status only; probe `/live` for reachability and `/monitoring` for the WAN heartbeat. No public admin shortcuts. UFW permits the VPS only host TCP 3330 on wg0. Docker forwarding is separate.
 - AIOStreams publishes `127.0.0.1:8300` for an admin SSH tunnel only. No Caddy route, LAN or VPS binding.
 
 Cockpit's [origin allowlist](../../../host/cockpit.conf) must match its private HTTPS hostname. An HTTP 200 on the login page does not verify the authenticated WebSocket.

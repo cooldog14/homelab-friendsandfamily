@@ -21,7 +21,7 @@ Jellyfin music libraries:
 - `Music: Messy` (`/mnt/data/media/music/messy/Recovered archive` only). `messy/dumpsterfire` is not a library path so scans skip its corrupt files, but its previously indexed items stay visible in Jellyfin until manually cleaned.
 - MusicBrainz metadata fetching is disabled on music libraries to avoid scan timeouts; TheAudioDB stays enabled for art. Local tags and `cover.*` files are primary; clean album folders have local cover files backfilled from Jellyfin art.
 
-slskd and Codetta are private. The user upload inbox is `/mnt/data/media/music/inbox/user`, reachable through the private Filebrowser at `files.1x8.me` ([apps](../homelab-apps/SKILL.md)). Load [edge](../homelab-edge/SKILL.md) for Gluetun or exposure changes.
+slskd and Codetta are private. The user upload inbox is `/mnt/data/media/music/inbox/user`, reachable through the private Filebrowser at `fi.1x8.me` ([apps](../homelab-apps/SKILL.md)). Load [edge](../homelab-edge/SKILL.md) for Gluetun or exposure changes.
 
 ## Before changing
 

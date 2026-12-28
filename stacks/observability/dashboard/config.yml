@@ -16,43 +16,43 @@ stack_categories: {apps: apps, comms: comms, docs: docs, edge: edge,
                   media: media, observability: observability,
                   personal: apps, photos: photos, musicbot: comms}
 services:
-  apps/filebrowser: {label: Files, private_host: files}
-  apps/notes: {label: Notes, private_host: notes}
+  apps/filebrowser: {label: Files, private_host: fi}
+  apps/notes: {label: Notes, private_host: nt}
   apps/stt: {internal: true, note: "stt.1x8.me · Parakeet Ultra speech-to-text"}
   musicbot/lavalink: {internal: true}
-  musicbot/lavamusic: {label: Musicbot, private_host: musicbot, public_host: bot}
+  musicbot/lavamusic: {label: Musicbot, private_host: mb, public_host: bot}
 
-  docs/stirling-pdf: {label: "Stirling PDF", private_host: stirling}
+  docs/stirling-pdf: {label: "Stirling PDF", private_host: pdf}
   media/aiostreams: {internal: true, note: "SSH tunnel · 127.0.0.1:8300"}
   observability/pipeline-health: {label: Pipeline health, public_host: health}
-  media/jellyfin: {label: Jellyfin, private_host: jellyfin, public_host: jellyfin,
+  media/jellyfin: {label: Jellyfin, private_host: jf, public_host: jellyfin,
                    local: "http://192.168.1.200:8096"}
   media/gluetun: {internal: true}
-  media/qbittorrent: {label: qBittorrent, private_host: qbittorrent}
-  media/prowlarr: {label: Prowlarr, private_host: prowlarr}
+  media/qbittorrent: {label: qBittorrent, private_host: qb}
+  media/prowlarr: {label: Prowlarr, private_host: pr}
   media/flaresolverr: {internal: true}
-  media/radarr: {label: Radarr, private_host: radarr}
-  media/sonarr: {label: Sonarr, private_host: sonarr}
-  media/bazarr: {label: Bazarr, private_host: bazarr}
+  media/radarr: {label: Radarr, private_host: rd}
+  media/sonarr: {label: Sonarr, private_host: sn}
+  media/bazarr: {label: Bazarr, private_host: bz}
   media/jellyseerr: {label: Requests, public_host: requests}
-  media/suggestarr: {label: SuggestArr, private_host: suggestarr}
-  media/codetta: {label: Codetta, private_host: codetta}
-  media/audiomuse-flask: {label: AudioMuse, private_host: audiomuse}
+  media/suggestarr: {label: SuggestArr, private_host: sg}
+  media/codetta: {label: Codetta, private_host: cd}
+  media/audiomuse-flask: {label: AudioMuse, private_host: am}
   media/audiomuse-postgres: {internal: true}
   media/audiomuse-worker: {internal: true}
-  media/suwayomi: {label: Suwayomi, private_host: suwayomi, public_host: mg}
-  media/slskd: {label: slskd, private_host: slskd}
-  photos/immich-server: {label: Immich, private_host: immich, public_host: photos}
+  media/suwayomi: {label: Suwayomi, private_host: sw, public_host: mg}
+  media/slskd: {label: slskd, private_host: sl}
+  photos/immich-server: {label: Immich, private_host: im, public_host: photos}
   photos/immich-db: {internal: true}
   photos/immich-redis: {internal: true}
-  observability/gotify: {label: Gotify, private_host: gotify}
+  observability/gotify: {label: Gotify, private_host: go}
   observability/prometheus: {internal: true, note: "loopback 127.0.0.1:9091"}
   observability/alertmanager: {internal: true}
   observability/alertmanager-gotify-bridge: {internal: true}
   observability/node-exporter: {internal: true}
   observability/cadvisor: {internal: true}
   observability/blackbox-exporter: {internal: true}
-  observability/dashboard: {label: Home, private_host: home}
+  observability/dashboard: {label: Home, private_host: hm}
   personal/vaultwarden: {label: Vaultwarden, private_host: v}
   personal/freshrss: {label: FreshRSS, private_host: r}
   personal/syncthing: {label: Syncthing, private_host: s}

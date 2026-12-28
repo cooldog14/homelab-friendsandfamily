@@ -1,6 +1,6 @@
 # 8. Monitoring
 
-Use [Home](https://home.1x8.me) on Tailscale to launch services. Its `/ops`
+Use [Home](https://hm.1x8.me) on Tailscale to launch services. Its `/ops`
 page shows service status, resource usage, alerts and logs. The dashboard
 reads sanitized inventory produced by the host collector, not application
 directories or the Docker socket.

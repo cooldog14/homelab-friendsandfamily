@@ -14,33 +14,33 @@
 
 (private_routes) {
 	# Exact host matchers avoid map's bad unknown-host fallback; keep the 404 last.
-	@files host files.1x8.me
-	@stirling host stirling.1x8.me
-	@gotify host gotify.1x8.me
-	@cockpit host cockpit.1x8.me
+	@files host fi.1x8.me
+	@stirling host pdf.1x8.me
+	@gotify host go.1x8.me
+	@cockpit host ck.1x8.me
 	# Admin dashboard: live container/host state for the whole homelab.
-	@dashboard host home.1x8.me
+	@dashboard host hm.1x8.me
 	# Private Immich: uploads from own devices avoid hairpinning through the VPS.
-	@immich host immich.1x8.me
-	@qbittorrent host qbittorrent.1x8.me
-	@prowlarr host prowlarr.1x8.me
-	@radarr host radarr.1x8.me
-	@sonarr host sonarr.1x8.me
-	@bazarr host bazarr.1x8.me
-	@slskd host slskd.1x8.me
-	@musicbot host musicbot.1x8.me
-	@codetta host codetta.1x8.me
+	@immich host im.1x8.me
+	@qbittorrent host qb.1x8.me
+	@prowlarr host pr.1x8.me
+	@radarr host rd.1x8.me
+	@sonarr host sn.1x8.me
+	@bazarr host bz.1x8.me
+	@slskd host sl.1x8.me
+	@musicbot host mb.1x8.me
+	@codetta host cd.1x8.me
 	# AudioMuse-AI music analysis UI and API, tailnet only (Jellyfin talks to
 	# the container name directly on the media network, never through Caddy).
-	@audiomuse host audiomuse.1x8.me
-	@suwayomi host suwayomi.1x8.me
-	@suggestarr host suggestarr.1x8.me
+	@audiomuse host am.1x8.me
+	@suwayomi host sw.1x8.me
+	@suggestarr host sg.1x8.me
 	# Parakeet Ultra speech-to-text (OpenAI-compatible) for tailnet callers.
 	@stt host stt.1x8.me
-	@notes host notes.1x8.me
+	@notes host nt.1x8.me
 	# Private Jellyfin: tailnet clients stream direct instead of going
 	# through the VPS hairpin (public Jellyfin keeps jellyfin.malice.biz).
-	@jellyfin host jellyfin.1x8.me
+	@jellyfin host jf.1x8.me
 	# Personal apps.
 	@vaultwarden host v.1x8.me
 	@freshrss host r.1x8.me

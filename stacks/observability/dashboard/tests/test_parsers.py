@@ -194,7 +194,7 @@ class CaddyTests(unittest.TestCase):
         self.assertGreaterEqual(len(private), 20)
         private_hosts = [route["host"] for route in private]
         self.assertNotIn("home.h.malice.biz", private_hosts)
-        self.assertIn("home.1x8.me", private_hosts)
+        self.assertIn("hm.1x8.me", private_hosts)
         self.assertIn("v.1x8.me", private_hosts)
 
 
@@ -704,7 +704,7 @@ class AlertTests(unittest.TestCase):
         self.assertEqual({row["status"] for row in network["routes"]}, {"unknown"})
 
     def test_codetta_health_probe_maps_to_route_and_service(self) -> None:
-        host = "codetta.1x8.me"
+        host = "cd.1x8.me"
         routes = {"private": [{"host": host, "upstream": "codetta:8111"}]}
         infra = {"http_probes": [
             {"instance": f"https://{host}/api/health", "success": False, "code": 503}
