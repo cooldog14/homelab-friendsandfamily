@@ -144,9 +144,7 @@ async function toggleRecord() {
 }
 $('body').addEventListener('input', () => {
   if (!current) return;
-  current.body = $('body').value;
   $('status').textContent = 'Saving…';
-  renderList();
   clearTimeout(timer); timer = setTimeout(flush, 500);
 });
 $('search').addEventListener('input', renderList);
