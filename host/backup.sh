@@ -163,6 +163,8 @@ if [ "$JELLYFIN_PAUSED" = 1 ]; then
   fi
 fi
 sql_backup /opt/stacks/observability/state/gotify/gotify.db "$DUMP_DIR/gotify.db"
+# Notes app (standalone repo at /opt/notes): user data on the /mnt/data bind.
+sql_backup /mnt/data/apps/notes/notes.db "$DUMP_DIR/notes.db"
 # Personal stack (moved from debian-01): consistent SQLite dumps.
 sql_backup /mnt/data/apps/vaultwarden/db.sqlite3 "$DUMP_DIR/vaultwarden.db"
 for db in /mnt/data/apps/freshrss/users/*/db.sqlite; do

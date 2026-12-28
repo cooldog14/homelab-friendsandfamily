@@ -21,5 +21,6 @@ install -d -m 0700 -o root -g root /mnt/data/apps/vaultwarden
 install -d -m 0775 -o root -g 33 /mnt/data/apps/freshrss
 install -d -m 0755 -o 1000 -g 1000 /mnt/data/apps/syncthing \
   /mnt/data/apps/syncthing/sync
+install -d -m 0700 -o 1000 -g 1000 /mnt/data/apps/notes
 install -d -m 0700 -o 1000 -g 1000 /mnt/data/apps/syncthing/config
 install -d -m 0700 /mnt/fast/dumps
