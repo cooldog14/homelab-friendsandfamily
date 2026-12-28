@@ -33,6 +33,10 @@ complete snapshot.
 
 - Proxmox `weekly-vault` backs up VM disks Sundays 03:30 Paris, zstd, **keep-last 6 per guest**. Budget space for the next run before pruning; no manual deletion. No dedicated data backups for Musicbot by owner decision; see [recovery policy](../../../RUNBOOK.md#recovery-policy). A whole-VM archive is not coverage for virtiofs data.
 
+## Storage convention
+
+Keep user-facing app data on the pool bind under `/mnt/data/apps/<app>` (directory mode 0700 and the container's UID/GID for private data), stack/service state under `/opt/stacks/<stack>/state`, and caches/scratch under `/mnt/fast`. Create new app directories in `stacks/prepare-dirs.sh` with matching ownership/mode. Every persistent SQLite database gets a `sql_backup` line in `host/backup.sh` writing `$DUMP_DIR/<name>.db`; restore from those dumps, never the live WAL files. Markdown notes keep `# Title` as the first line.
+
 ## Before changing
 
 Use `findmnt -T /mnt/data` on chill-01 and `findmnt -T /mnt/pool` plus `df -h` on the affected host/guest. Confirm source, bind and capacity; an existing directory or similar file counts do not prove a mount. Reconcile any mismatch before a disk operation. See [migration guardrails](../../../RUNBOOK.md#storage-migration-guardrails) and [virtiofs space recovery](../../../RUNBOOK.md#lesson-2026-09-21-host-side-deletes-on-virtiofs-shares-dont-free-space).
