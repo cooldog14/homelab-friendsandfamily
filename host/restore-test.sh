@@ -19,10 +19,12 @@ if len(rows)!=1 or "backup-partial" in rows[0]["tags"]: sys.exit("expected one c
 print(rows[0]["id"])')
   restic --no-lock --no-cache restore "$snapshot" --target "$dest" \
     --include /mnt/fast/dumps/immich.sql \
+    --include /mnt/fast/dumps/audiomuse.sql \
     --include /mnt/fast/dumps/gotify.db \
     --include /etc/homelab.env \
     --include /opt/vps-backup/Caddyfile --include /opt/vps-backup/nftables.conf >/dev/null
   grep -q 'PostgreSQL database dump complete' "$dest/mnt/fast/dumps/immich.sql"
+  grep -q 'PostgreSQL database dump complete' "$dest/mnt/fast/dumps/audiomuse.sql"
   file=$dest/mnt/fast/dumps/gotify.db
   test -s "$file"
   test "$(sqlite3 -readonly "$file" 'PRAGMA integrity_check;')" = ok

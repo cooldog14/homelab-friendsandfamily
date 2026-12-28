@@ -435,6 +435,104 @@ services:
       retries: 3
     restart: unless-stopped
 
+  # Sonic analysis and similarity for Jellyfin music (AudioMuse-AI 3.9.0).
+  # CPU only: the published -nvidia image needs CUDA 13 (driver >= 580), the
+  # GTX 1080 host driver is 550 and stays with Jellyfin NVENC. No published
+  # ports: Jellyfin reaches http://audiomuse-flask:8000 on the media network
+  # and private Caddy reaches the `audiomuse` alias for audomuse.1x8.me.
+  audiomuse-postgres:
+    image: postgres:15.20-alpine
+    security_opt:
+      - no-new-privileges:true
+    # initdb chowns the cluster and drops to postgres.
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - SETUID
+      - SETGID
+    mem_limit: 1g
+    environment:
+      TZ: Europe/Paris
+      POSTGRES_USER: audiomuse
+      POSTGRES_PASSWORD: ${AUDIOMUSE_POSTGRES_PASSWORD:?set AUDIOMUSE_POSTGRES_PASSWORD in media .env}
+      POSTGRES_DB: audiomusedb
+    volumes:
+      - ./state/audiomuse/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  audiomuse-flask:
+    image: ghcr.io/neptunehub/audiomuse-ai:3.9.0
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - DAC_OVERRIDE
+      - CHOWN
+    mem_limit: 1g
+    mem_reservation: 384m
+    environment:
+      TZ: Europe/Paris
+      SERVICE_TYPE: flask
+      POSTGRES_USER: audiomuse
+      POSTGRES_PASSWORD: ${AUDIOMUSE_POSTGRES_PASSWORD:?set AUDIOMUSE_POSTGRES_PASSWORD in media .env}
+      POSTGRES_DB: audiomusedb
+      POSTGRES_HOST: audiomuse-postgres
+      POSTGRES_PORT: "5432"
+      TEMP_DIR: /app/temp_audio
+    volumes:
+      - ./state/audiomuse/plugins-flask:/app/plugin/installed
+      - /mnt/fast/audiomuse-cache/temp-flask:/app/temp_audio
+    depends_on:
+      - audiomuse-postgres
+    networks:
+      default:
+      homelab-edge:
+        aliases: [audiomuse]
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      start_period: 60s
+      retries: 5
+    restart: unless-stopped
+
+  audiomuse-worker:
+    image: ghcr.io/neptunehub/audiomuse-ai:3.9.0
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - DAC_OVERRIDE
+      - CHOWN
+    mem_limit: 8g
+    mem_reservation: 1536m
+    # Keep two of the six vCPUs for Jellyfin playback and transcodes.
+    cpus: 4.0
+    environment:
+      TZ: Europe/Paris
+      SERVICE_TYPE: worker
+      POSTGRES_USER: audiomuse
+      POSTGRES_PASSWORD: ${AUDIOMUSE_POSTGRES_PASSWORD:?set AUDIOMUSE_POSTGRES_PASSWORD in media .env}
+      POSTGRES_DB: audiomusedb
+      POSTGRES_HOST: audiomuse-postgres
+      POSTGRES_PORT: "5432"
+      TEMP_DIR: /app/temp_audio
+    volumes:
+      - ./state/audiomuse/plugins-worker:/app/plugin/installed
+      - /mnt/fast/audiomuse-cache/temp-worker:/app/temp_audio
+    depends_on:
+      - audiomuse-postgres
+    restart: unless-stopped
+
   suwayomi:
     image: ghcr.io/suwayomi/suwayomi-server:v2.4.2422-preview
     security_opt:

@@ -148,6 +148,7 @@ class HomeTests(unittest.TestCase):
         all_links = [link for group in groups for link in group["links"]]
         by_label = {link["label"]: link["url"] for link in all_links}
         self.assertEqual(by_label["Jellyfin"], "https://jellyfin.1x8.me")
+        self.assertEqual(by_label["AudioMuse"], "https://audiomuse.1x8.me")
         self.assertEqual(by_label["Requests"], "https://requests.malice.biz")
         self.assertEqual(by_label["Files"], "https://files.1x8.me")
         self.assertEqual(by_label["Notes"], "https://notes.1x8.me")
@@ -168,6 +169,7 @@ class HomeTests(unittest.TestCase):
         self.assertEqual(
             [link["label"] for link in groups[0]["links"]],
             [
+                "AudioMuse",
                 "Bazarr",
                 "Codetta",
                 "Jellyfin",

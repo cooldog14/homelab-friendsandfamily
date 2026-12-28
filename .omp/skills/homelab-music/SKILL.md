@@ -5,12 +5,13 @@ description: Use when working on music acquisition, tagging, review, dedupe, lib
 
 ## Scope and inventory
 
-[Media Compose](../../../stacks/media/docker-compose.yml) manages slskd and Codetta. [JellyFiesta](#jellyfiesta) deploys separately.
+[Media Compose](../../../stacks/media/docker-compose.yml) manages slskd, Codetta and AudioMuse-AI. [JellyFiesta](#jellyfiesta) deploys separately.
 
 | Service | Role |
 |---|---|
 | `slskd` | Soulseek client. [Config](../../../stacks/media/config/slskd/slskd.yml) shares the music, movies and TV trees read-only (music inbox excluded); only `inbox/slskd` is writable. No personal trees are mounted. |
 | `codetta` | Music management, review and tagging. Mounts `/mnt/data/media/music` as `/music`. |
+| `audiomuse-postgres`, `audiomuse-flask`, `audiomuse-worker` | AudioMuse-AI 3.9.0 sonic analysis for Jellyfin music. Private `audiomuse.1x8.me`; no published ports (Jellyfin uses `http://audiomuse-flask:8000` on the media network). PostgreSQL state in `state/audiomuse/postgres`, plugin caches in `state/audiomuse/plugins-*`, temp audio in `/mnt/fast/audiomuse-cache/`. |
 | `jellyfiesta` | Separate private Compose project on `media_default`. Self-contained v2 engine: local Jellyfin/inbox lookup, direct Deezer FLAC/MP3 acquisition and album download, and temporary YouTube fallback. |
 
 Jellyfin music libraries:
@@ -26,6 +27,29 @@ slskd and Codetta are private. The user upload inbox is `/mnt/data/media/music/i
 
 - Restore Codetta's listening and MusicBrainz refresh SQLite dumps with the music files.
 - Never force-confirm or bulk-queue partial releases. See the [partial-album incident](../../../RUNBOOK.md#maintenance-2026-11-20-music-pipeline-stops-re-importing-partial-albums).
+
+## AudioMuse-AI
+
+AudioMuse-AI provides sonic similarity for Jellyfin music (Instant Mix, similar-songs
+playlists, clustering, mood/text search, Finamp Radio mode). It is CPU-only on chill-01:
+the published `-nvidia` image needs CUDA 13 (driver >= 580), the GTX 1080 host driver is
+550 and stays with Jellyfin NVENC. The worker is capped at 8 GiB / 4 CPUs so two vCPUs
+remain for playback transcodes.
+
+- The Jellyfin plugin lives at `state/jellyfin-config/plugins/AudioMuse_12.2.0.0/`
+  (release `audiomuse-ai_12.2.0.0.zip`, targetAbi `12.0.0.0`, compatible with 12.4).
+  Its configuration endpoint is `http://audiomuse-flask:8000`.
+- In AudioMuse's Setup Wizard add the Jellyfin server with the internal URL
+  `http://jellyfin:8096`, a dedicated API key, and set the **library filter** to
+  `Music: Clean` so Bandcamp/Messy are never analyzed. The first analysis covers ~8.6k
+  tracks and runs in the background; later runs are incremental (Jellyfin schedules the
+  AudioMuse AI analysis/clustering tasks).
+- Volume/password: `AUDIOMUSE_POSTGRES_PASSWORD` in media `.env` (never git). Postgres
+  live data is excluded from restic; restore from the nightly `audiomuse.sql` dump.
+- Verify `https://audiomuse.1x8.me/api/health` returns 200 through the blackbox probe,
+  the plugin appears active in Jellyfin, and clustered/Instant Mix results return songs
+  from `Music: Clean` only. Watch `docker stats` for worker memory and `/mnt/fast`
+  free space during the first pass.
 
 ## JellyFiesta
 

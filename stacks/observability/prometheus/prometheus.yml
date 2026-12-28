@@ -48,6 +48,7 @@ scrape_configs:
       - targets:
           # Primary private names over the tailnet (chill-01 100.92.173.71).
           - https://bazarr.1x8.me
+          - https://audiomuse.1x8.me/api/health
           - https://cockpit.1x8.me
           - https://codetta.1x8.me/api/health
           - https://files.1x8.me

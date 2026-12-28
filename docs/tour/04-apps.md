@@ -10,7 +10,8 @@ State and `.env` files stay on the host and are never shipped from git.
 - `docs`: Stirling PDF at private `stirling.1x8.me`.
 - `media`: Jellyfin and the movie/TV pipeline (Jellyseerr, Radarr, Sonarr,
   Bazarr, Prowlarr, FlareSolverr, qBittorrent, AIOStreams), the music tools
-  (slskd, Codetta, Jellyfin libraries) and Suwayomi at `mg.malice.biz` and
+  (slskd, Codetta, AudioMuse at private `audiomuse.1x8.me`, Jellyfin libraries)
+  and Suwayomi at `mg.malice.biz` and
   private `suwayomi.1x8.me`. P2P apps share gluetun's network and egress via the
   VPS.
 - `personal`: Vaultwarden at `v.1x8.me`, FreshRSS at `r.1x8.me`, Syncthing at

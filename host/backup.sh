@@ -78,6 +78,7 @@ pg_dump_container() {
   log "postgres dump ok: $out"
 }
 pg_dump_container photos-immich-db-1 "$DUMP_DIR/immich.sql" || true
+pg_dump_container media-audiomuse-postgres-1 "$DUMP_DIR/audiomuse.sql" || true
 # SQLite hot-backup: raw restic copies of live sqlite files can be corrupt.
 # Every dump is written aside, integrity-checked, then swapped only on success.
 # A failure alerts and continues; the previous good dump remains untouched.
@@ -263,6 +264,7 @@ backup_repository() {
     --exclude /mnt/data/media/tv \
     --exclude /opt/stacks/photos/state/immich/db \
     --exclude /opt/stacks/photos/state/immich/model-cache \
+    --exclude /opt/stacks/media/state/audiomuse/postgres \
     --exclude /opt/stacks/observability/state/prometheus --json > "$backup_result"; then
     snapshot=$(python3 - "$backup_result" <<'PY'
 import json
