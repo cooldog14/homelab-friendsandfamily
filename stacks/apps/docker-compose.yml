@@ -79,6 +79,36 @@ services:
       homelab-edge:
         aliases: [stt]
 
+  # HTML5 notes + SQLite + browser recording proxied to the STT service.
+  notes:
+    image: python:3.12-slim-bookworm
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: unless-stopped
+    user: "1000:1000"
+    working_dir: /app
+    command: ["python3", "/app/server.py"]
+    environment:
+      NOTES_DB: /state/notes.db
+      STT_URL: http://stt:8400/v1/audio/transcriptions
+      STT_API_KEY: ${STT_API_KEY:?set STT_API_KEY}
+      TZ: Europe/Paris
+    volumes:
+      - ./state/notes:/state
+      - ./config/notes:/app:ro
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8500/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    networks:
+      default:
+      homelab-edge:
+        aliases: [notes]
+
 networks:
   homelab-edge:
     external: true

@@ -17,6 +17,7 @@ stack_categories: {apps: apps, comms: comms, docs: docs, edge: edge,
                   personal: apps, photos: photos, musicbot: comms}
 services:
   apps/filebrowser: {label: Files, private_host: files}
+  apps/notes: {label: Notes, private_host: notes}
   apps/stt: {internal: true, note: "stt.1x8.me · Parakeet Ultra speech-to-text"}
   musicbot/lavalink: {internal: true}
   musicbot/lavamusic: {label: Musicbot, private_host: musicbot, public_host: bot}

@@ -4,7 +4,7 @@ set -eu
 for mount in /mnt/data /mnt/fast /mnt/pool; do mountpoint -q "$mount"; done
 [ /mnt/data -ef /mnt/pool/takeover-primary/r1/mnt/data ] || exit 1
 cd /opt/stacks
-for path in apps/state/filebrowser-quantum \
+for path in apps/state/filebrowser-quantum apps/state/notes \
   media/state media/state/gluetun media/state/jellyfin-config \
   media/state/qbittorrent media/state/prowlarr media/state/radarr media/state/sonarr \
   media/state/bazarr media/state/jellyseerr media/state/suggestarr \

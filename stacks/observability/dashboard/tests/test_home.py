@@ -150,6 +150,7 @@ class HomeTests(unittest.TestCase):
         self.assertEqual(by_label["Jellyfin"], "https://jellyfin.1x8.me")
         self.assertEqual(by_label["Requests"], "https://requests.malice.biz")
         self.assertEqual(by_label["Files"], "https://files.1x8.me")
+        self.assertEqual(by_label["Notes"], "https://notes.1x8.me")
         self.assertEqual(by_label["Vaultwarden"], "https://v.1x8.me")
         self.assertEqual(by_label["FreshRSS"], "https://r.1x8.me")
         self.assertEqual(by_label["Syncthing"], "https://s.1x8.me")
@@ -187,7 +188,7 @@ class HomeTests(unittest.TestCase):
         )
         self.assertEqual(
             [link["label"] for link in groups[3]["links"]],
-            ["Files", "FreshRSS", "Syncthing", "Vaultwarden"],
+            ["Files", "FreshRSS", "Notes", "Syncthing", "Vaultwarden"],
         )
 
     def test_home_endpoints_do_not_need_monitoring_snapshot(self):

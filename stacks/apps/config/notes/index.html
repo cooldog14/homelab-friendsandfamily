@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notes</title>
+<style>
+  :root { color-scheme: light dark; --bg:#f6f6f4; --panel:#fff; --line:#dcdcd8; --fg:#1d1d1b; --muted:#6d6d68; --accent:#2f6fed; --rec:#d33; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#171717; --panel:#222; --line:#3a3a3a; --fg:#eee; --muted:#999; --accent:#7aa2ff; } }
+  * { box-sizing:border-box; }
+  body { margin:0; height:100dvh; display:grid; grid-template-columns:280px 1fr; font:15px/1.5 system-ui,sans-serif; background:var(--bg); color:var(--fg); }
+  aside { border-right:1px solid var(--line); background:var(--panel); display:flex; flex-direction:column; min-height:0; }
+  aside header { display:flex; gap:8px; padding:10px; border-bottom:1px solid var(--line); }
+  input, button, textarea { font:inherit; color:inherit; }
+  #search { flex:1; min-width:0; padding:7px 9px; border:1px solid var(--line); border-radius:7px; background:var(--bg); }
+  button { padding:7px 11px; border:1px solid var(--line); border-radius:7px; background:var(--panel); cursor:pointer; }
+  button:hover { border-color:var(--accent); }
+  button:disabled { opacity:.5; cursor:default; }
+  #list { list-style:none; margin:0; padding:0; overflow:auto; flex:1; }
+  #list li { padding:10px 12px; border-bottom:1px solid var(--line); cursor:pointer; }
+  #list li:hover { background:var(--bg); }
+  #list li.active { background:color-mix(in srgb, var(--accent) 14%, transparent); }
+  .title { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .meta { color:var(--muted); font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  main { display:flex; flex-direction:column; min-width:0; min-height:0; }
+  .bar { display:flex; align-items:center; gap:8px; padding:10px 14px; border-bottom:1px solid var(--line); background:var(--panel); }
+  #status { color:var(--muted); font-size:13px; margin-right:auto; }
+  #rec.recording { background:var(--rec); border-color:var(--rec); color:#fff; }
+  #err { color:var(--rec); font-size:13px; }
+  #body { flex:1; width:100%; border:0; outline:0; resize:none; padding:18px; background:var(--bg); color:var(--fg); font:16px/1.6 system-ui,sans-serif; }
+  @media (max-width:700px) { body { grid-template-columns:1fr; grid-template-rows:180px 1fr; } aside { border-right:0; border-bottom:1px solid var(--line); } }
+</style>
+</head>
+<body>
+<aside>
+  <header>
+    <input id="search" placeholder="Search notes">
+    <button id="new" title="New note">+</button>
+  </header>
+  <ul id="list"></ul>
+</aside>
+<main>
+  <div class="bar">
+    <span id="status">Ready</span>
+    <span id="err"></span>
+    <button id="del" title="Delete note">Delete</button>
+    <button id="rec" title="Record and transcribe">Record</button>
+  </div>
+  <textarea id="body" placeholder="Write a note, or press Record and speak…"></textarea>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let notes = [], current = null, timer = null, recorder = null, chunks = [], tray = null;
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, opts);
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || res.statusText);
+  return res.json();
+}
+function titleOf(n) {
+  const line = (n.body || '').split('\n').find(l => l.trim());
+  return line ? line.trim().slice(0, 70) : 'Untitled';
+}
+function preview(n) {
+  return (n.body || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+}
+function renderList() {
+  const q = $('search').value.trim().toLowerCase();
+  const list = $('list'); list.textContent = '';
+  for (const n of notes) {
+    if (q && !(n.body || '').toLowerCase().includes(q)) continue;
+    const li = document.createElement('li');
+    if (n.id === current?.id) li.className = 'active';
+    const t = document.createElement('div'); t.className = 'title'; t.textContent = titleOf(n);
+    const m = document.createElement('div'); m.className = 'meta'; m.textContent = preview(n) || n.updated_at;
+    li.append(t, m);
+    li.onclick = () => selectNote(n.id);
+    list.append(li);
+  }
+}
+async function selectNote(id) {
+  await flush();
+  current = notes.find(n => n.id === id) || null;
+  $('body').value = current ? current.body : '';
+  $('status').textContent = current ? 'Saved' : 'Ready';
+  renderList();
+}
+async function flush() {
+  clearTimeout(timer); timer = null;
+  if (!current) return;
+  const body = $('body').value;
+  if (body === current.body) return;
+  current.body = body;
+  try {
+    const saved = await api(`/api/notes/${current.id}`, { method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify({body}) });
+    current.updated_at = saved.updated_at;
+    $('status').textContent = 'Saved';
+    renderList();
+  } catch (e) { $('err').textContent = e.message; $('status').textContent = 'Save failed'; }
+}
+async function newNote() {
+  await flush();
+  const n = await api('/api/notes', { method:'POST', headers:{'Content-Type':'application/json'}, body:'{}' });
+  notes.unshift(n);
+  await selectNote(n.id);
+  $('body').focus();
+}
+async function deleteNote() {
+  if (!current || !confirm('Delete this note?')) return;
+  const id = current.id;
+  await api(`/api/notes/${id}`, { method:'DELETE' });
+  notes = notes.filter(n => n.id !== id);
+  if (notes.length) await selectNote(notes[0].id);
+  else { current = null; $('body').value = ''; $('status').textContent = 'Ready'; renderList(); }
+}
+async function toggleRecord() {
+  $('err').textContent = '';
+  if (recorder && recorder.state !== 'inactive') { recorder.stop(); return; }
+  if (!current) await newNote();
+  try {
+    tray = await navigator.mediaDevices.getUserMedia({ audio:true });
+  } catch (e) { $('err').textContent = 'Microphone: ' + e.message; return; }
+  chunks = [];
+  recorder = new MediaRecorder(tray);
+  recorder.ondataavailable = ev => { if (ev.data.size) chunks.push(ev.data); };
+  recorder.onstop = async () => {
+    $('rec').classList.remove('recording'); $('rec').textContent = 'Record'; $('rec').disabled = true;
+    tray.getTracks().forEach(t => t.stop()); tray = null;
+    $('status').textContent = 'Transcribing…';
+    try {
+      const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
+      const res = await fetch('/api/transcribe', { method:'POST', headers:{'Content-Type': blob.type}, body: blob });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || res.statusText);
+      const ta = $('body'); const text = (data.text || '').trim();
+      ta.value += (ta.value && !ta.value.endsWith('\n') ? '\n' : '') + text + '\n';
+      ta.dispatchEvent(new Event('input'));
+      $('status').textContent = text ? 'Saved' : 'No speech detected';
+    } catch (e) { $('err').textContent = e.message; $('status').textContent = 'Transcription failed'; }
+    $('rec').disabled = false; await flush();
+  };
+  recorder.start();
+  $('rec').classList.add('recording'); $('rec').textContent = 'Stop'; $('status').textContent = 'Recording…';
+}
+$('body').addEventListener('input', () => {
+  if (!current) return;
+  current.body = $('body').value;
+  $('status').textContent = 'Saving…';
+  renderList();
+  clearTimeout(timer); timer = setTimeout(flush, 500);
+});
+$('search').addEventListener('input', renderList);
+$('new').onclick = newNote;
+$('del').onclick = deleteNote;
+$('rec').onclick = toggleRecord;
+(async () => {
+  try {
+    notes = await api('/api/notes');
+    if (notes.length) await selectNote(notes[0].id);
+    else await newNote();
+  } catch (e) { $('err').textContent = e.message; }
+})();
+</script>
+</body>
+</html>
