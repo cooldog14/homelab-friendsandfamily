@@ -36,14 +36,22 @@ the published `-nvidia` image needs CUDA 13 (driver >= 580), the GTX 1080 host d
 550 and stays with Jellyfin NVENC. The worker is capped at 8 GiB / 4 CPUs so two vCPUs
 remain for playback transcodes.
 
-- The Jellyfin plugin lives at `state/jellyfin-config/plugins/AudioMuse_12.2.0.0/`
+- The Jellyfin plugin lives at `state/jellyfin-config/plugins/AudioMuseAI_12.2.0.0/`
   (release `audiomuse-ai_12.2.0.0.zip`, targetAbi `12.0.0.0`, compatible with 12.4).
-  Its configuration endpoint is `http://audiomuse-flask:8000`.
+  Its configuration endpoint is `http://audiomuse-flask:8000` with an API token.
+  Restart Jellyfin after changing the plugin configuration: scheduled-task instances
+  construct their HTTP client with the BackendUrl they saw at instantiation (the
+  default `http://192.168.3.14:8000` hangs the analysis task otherwise).
 - In AudioMuse's Setup Wizard add the Jellyfin server with the internal URL
   `http://jellyfin:8096`, a dedicated API key, and set the **library filter** to
   `Music: Clean` so Bandcamp/Messy are never analyzed. The first analysis covers ~8.6k
-  tracks and runs in the background; later runs are incremental (Jellyfin schedules the
-  AudioMuse AI analysis/clustering tasks).
+  tracks (726 clean albums) and runs in the background; later runs are incremental
+  (Jellyfin schedules the AudioMuse AI analysis/clustering tasks). AudioMuse UI login
+  (`admin`) and the API token are in `state/audiomuse/credentials.json` (0600).
+- Also installed for Jellyfin 12.4: Playback Reporting 19.0.0.0 and LrcLib Lyrics
+  5.0.0.0. `Music: Clean` uses AudioMuse AI as similar-items provider (+ ListenBrainz
+  for artists) and LrcLib Lyrics as lyric fetcher; lyrics stay in Jellyfin metadata
+  because the music bind is read-only (`SaveLyricsWithMedia` false).
 - Volume/password: `AUDIOMUSE_POSTGRES_PASSWORD` in media `.env` (never git). Postgres
   live data is excluded from restic; restore from the nightly `audiomuse.sql` dump.
 - Verify `https://audiomuse.1x8.me/api/health` returns 200 through the blackbox probe,
