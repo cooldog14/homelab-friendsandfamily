@@ -1,4 +1,4 @@
-"""Minimal notes + speech-to-text server (stdlib HTTP + SQLite)."""
+"""Minimal offline-first notes + speech-to-text server (stdlib HTTP + SQLite)."""
 import json
 import os
 import re
@@ -15,6 +15,15 @@ STT_URL = os.environ.get("STT_URL", "http://stt:8400/v1/audio/transcriptions")
 STT_API_KEY = os.environ.get("STT_API_KEY", "")
 APP_DIR = Path(__file__).resolve().parent
 PORT = int(os.environ.get("PORT", "8500"))
+ID_RE = re.compile(r"[A-Za-z0-9_-]{8,64}")
+STATIC = {
+    "/": ("index.html", "text/html; charset=utf-8"),
+    "/index.html": ("index.html", "text/html; charset=utf-8"),
+    "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"),
+    "/sw.js": ("sw.js", "application/javascript; charset=utf-8"),
+    "/icon-192.png": ("icon-192.png", "image/png"),
+    "/icon-512.png": ("icon-512.png", "image/png"),
+}
 
 
 def db():
@@ -26,14 +35,31 @@ def db():
 def init_db():
     with db() as con:
         con.execute("PRAGMA journal_mode=WAL")
+        exists = con.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='notes'"
+        ).fetchone()
+        id_type = ""
+        if exists:
+            for col in con.execute("PRAGMA table_info(notes)"):
+                if col[1] == "id":
+                    id_type = (col[2] or "").upper()
+        legacy = bool(exists) and id_type != "TEXT"
+        if legacy:
+            con.execute("ALTER TABLE notes RENAME TO notes_legacy")
         con.execute(
             """CREATE TABLE IF NOT EXISTS notes (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                id TEXT PRIMARY KEY,
                 body TEXT NOT NULL DEFAULT '',
                 created_at TEXT NOT NULL DEFAULT (datetime('now')),
                 updated_at TEXT NOT NULL DEFAULT (datetime('now'))
             )"""
         )
+        if legacy:
+            con.execute(
+                """INSERT INTO notes(id, body, created_at, updated_at)
+                   SELECT CAST(id AS TEXT), body, created_at, updated_at FROM notes_legacy"""
+            )
+            con.execute("DROP TABLE notes_legacy")
 
 
 def transcribe(audio: bytes, content_type: str) -> dict:
@@ -65,17 +91,20 @@ def transcribe(audio: bytes, content_type: str) -> dict:
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "Notes/1.0"
+    server_version = "Notes/1.1"
 
     def log_message(self, fmt, *args):
         print(f"{self.address_string()} {fmt % args}", flush=True)
 
     def _json(self, code: int, obj) -> None:
         data = json.dumps(obj).encode()
+        self._send(code, data, "application/json", "no-store")
+
+    def _send(self, code: int, data: bytes, ctype: str, cache: str) -> None:
         self.send_response(code)
-        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(data)))
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Cache-Control", cache)
         self.end_headers()
         self.wfile.write(data)
 
@@ -86,8 +115,21 @@ class Handler(BaseHTTPRequestHandler):
         return self.rfile.read(n)
 
     def _note_id(self):
-        m = re.fullmatch(r"/api/notes/(\d+)", urlparse(self.path).path)
-        return int(m.group(1)) if m else None
+        m = re.fullmatch(r"/api/notes/([A-Za-z0-9_-]{8,64})", urlparse(self.path).path)
+        return m.group(1) if m else None
+
+    def _get_note(self, con, nid):
+        row = con.execute("SELECT * FROM notes WHERE id = ?", (nid,)).fetchone()
+        return dict(row) if row else None
+
+    def _upsert(self, con, nid, body):
+        con.execute(
+            """INSERT INTO notes(id, body) VALUES (?, ?)
+               ON CONFLICT(id) DO UPDATE SET body = excluded.body,
+               updated_at = datetime('now')""",
+            (nid, str(body)),
+        )
+        return self._get_note(con, nid)
 
     def do_GET(self):
         path = urlparse(self.path).path
@@ -105,34 +147,26 @@ class Handler(BaseHTTPRequestHandler):
         nid = self._note_id()
         if nid is not None:
             with db() as con:
-                row = con.execute(
-                    "SELECT * FROM notes WHERE id = ?", (nid,)
-                ).fetchone()
-            return self._json(200, dict(row)) if row else self._json(404, {"error": "not found"})
-        if path in ("/", "/index.html"):
-            data = (APP_DIR / "index.html").read_bytes()
-            self.send_response(200)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
-            self.send_header("Content-Length", str(len(data)))
-            self.send_header("Cache-Control", "no-store")
-            self.end_headers()
-            self.wfile.write(data)
-            return
+                row = self._get_note(con, nid)
+            return self._json(200, row) if row else self._json(404, {"error": "not found"})
+        if path in STATIC:
+            name, ctype = STATIC[path]
+            data = (APP_DIR / name).read_bytes()
+            cache = "no-store" if name in ("index.html", "sw.js", "manifest.webmanifest") else "public, max-age=86400"
+            return self._send(200, data, ctype, cache)
         return self._json(404, {"error": "not found"})
 
     def do_POST(self):
         path = urlparse(self.path).path
         try:
             if path == "/api/notes":
-                body = json.loads(self._read() or b"{}").get("body", "")
+                payload = json.loads(self._read() or b"{}")
+                nid = payload.get("id") or uuid.uuid4().hex
+                if not ID_RE.fullmatch(nid):
+                    return self._json(400, {"error": "invalid id"})
                 with db() as con:
-                    cur = con.execute(
-                        "INSERT INTO notes(body) VALUES (?)", (str(body),)
-                    )
-                    row = con.execute(
-                        "SELECT * FROM notes WHERE id = ?", (cur.lastrowid,)
-                    ).fetchone()
-                return self._json(201, dict(row))
+                    row = self._upsert(con, nid, payload.get("body", ""))
+                return self._json(201, row)
             if path == "/api/transcribe":
                 audio = self._read(100 * 1024 * 1024)
                 if not audio:
@@ -157,29 +191,20 @@ class Handler(BaseHTTPRequestHandler):
         if nid is None:
             return self._json(404, {"error": "not found"})
         try:
-            body = str(json.loads(self._read() or b"{}").get("body", ""))
+            payload = json.loads(self._read() or b"{}")
+            body = str(payload.get("body", ""))
         except (ValueError, json.JSONDecodeError, AttributeError):
             return self._json(400, {"error": "invalid JSON"})
         with db() as con:
-            cur = con.execute(
-                "UPDATE notes SET body = ?, updated_at = datetime('now') WHERE id = ?",
-                (body, nid),
-            )
-            row = (
-                con.execute("SELECT * FROM notes WHERE id = ?", (nid,)).fetchone()
-                if cur.rowcount
-                else None
-            )
-        return self._json(200, dict(row)) if row else self._json(404, {"error": "not found"})
+            row = self._upsert(con, nid, body)
+        return self._json(200, row)
 
     def do_DELETE(self):
         nid = self._note_id()
         if nid is None:
             return self._json(404, {"error": "not found"})
         with db() as con:
-            cur = con.execute("DELETE FROM notes WHERE id = ?", (nid,))
-        if not cur.rowcount:
-            return self._json(404, {"error": "not found"})
+            con.execute("DELETE FROM notes WHERE id = ?", (nid,))
         return self._json(200, {"deleted": nid})
 
 
