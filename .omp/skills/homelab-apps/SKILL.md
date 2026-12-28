@@ -15,6 +15,7 @@ description: Use when working on Filebrowser, Immich uploads, Stirling PDF, Suwa
 
 ## Before changing
 
+- Follow [storage hard rules](../homelab-storage/SKILL.md#hard-rule-data-placement): user app data only under `/mnt/data/apps/<app>/`, never `/opt/<app>/state`; add SQLite dumps in `host/backup.sh`.
 - Check the server's actual `/data` mount is a bind, not an anonymous volume. Stop uploads on mismatch. Preserve both trees until a restored original matches the DB and file hash; `/api/server/ping` alone proves neither.
 - Suwayomi requires `/opt/stacks/media/suwayomi-auth-password` to be a nonempty regular file readable by UID 1000 (mode 0600), never a Docker-created directory. Verify anonymous `/api/v1/settings/about` returns 401 after recreation. Never print the password.
 

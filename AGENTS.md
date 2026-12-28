@@ -9,8 +9,10 @@ git is source of truth, never print/commit secrets, use Tailscale for
 admin access except key-only local LAN SSH and console recovery.
 WireGuard is VPS<->chill-01 only, never touch
 `/etc/wireguard` contents, never flush VPS nftables, no `0.0.0.0`
-binds unless documented. Transient work lives in `TODO.md`,
-incidents in `RUNBOOK.md`.
+binds unless documented. Persistent app data belongs under
+`/mnt/data/apps/<app>/`, never on VM root (`/opt`); follow the
+[storage hard rules](.omp/skills/homelab-storage/SKILL.md#hard-rule-data-placement).
+Transient work lives in `TODO.md`, incidents in `RUNBOOK.md`.
 
 ## Choose a scope
 

@@ -33,9 +33,17 @@ complete snapshot.
 
 - Proxmox `weekly-vault` backs up VM disks Sundays 03:30 Paris, zstd, **keep-last 6 per guest**. Budget space for the next run before pruning; no manual deletion. No dedicated data backups for Musicbot by owner decision; see [recovery policy](../../../RUNBOOK.md#recovery-policy). A whole-VM archive is not coverage for virtiofs data.
 
-## Storage convention
+## Hard rule: data placement
 
-Keep user-facing app data on the pool bind under `/mnt/data/apps/<app>` (directory mode 0700 and the container's UID/GID for private data), stack/service state under `/opt/stacks/<stack>/state`, and caches/scratch under `/mnt/fast`. Create new app directories in `stacks/prepare-dirs.sh` with matching ownership/mode. Every persistent SQLite database gets a `sql_backup` line in `host/backup.sh` writing `$DUMP_DIR/<name>.db`; restore from those dumps, never the live WAL files. Markdown notes keep `# Title` as the first line.
+Never store persistent app data in the wrong path. Before adding, splitting or moving any app:
+
+- **User/durable app data** goes only under `/mnt/data/apps/<app>/` on the pool bind. Private directories are mode `0700` with the container's UID/GID; create them in `stacks/prepare-dirs.sh`.
+- **Stack/service state** goes under `/opt/stacks/<stack>/state/`. Standalone app repos may keep code and host-only `.env` under `/opt/<app>/`, but **never user data there** — `/opt/notes/state` was the 2026-12-28 mistake; moved to `/mnt/data/apps/notes`. `/opt` is VM root disk.
+- **Caches/scratch** go under `/mnt/fast/<app>-cache`, not `/mnt/data`.
+- **Compose mounts:** use absolute `/mnt/data/apps/<app>:/...`; never `./state` for user data.
+- **SQLite:** every persistent DB needs a `sql_backup` line in `host/backup.sh` writing `$DUMP_DIR/<name>.db`; restore from dumps, never live WAL files. After any change verify `.backup` + `PRAGMA quick_check`.
+- **Markdown notes:** `# Title` is the first line.
+- **Before starting:** check `findmnt -T /mnt/data`, `stat` owner/mode, and update `prepare-dirs.sh`, `host/backup.sh`, and the owning skill in the same change.
 
 ## Before changing
 
