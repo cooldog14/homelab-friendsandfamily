@@ -21,6 +21,31 @@ Recent maintenance entries come first; current procedures and policy are linked
 above, and older dated history follows. Dated entries are evidence, not current
 instructions.
 
+## maintenance 2026-12-29: backup completion, STT limits and dashboard cleanup
+
+- Change: `host/homelab-backup.service` timeout raised 4h → 12h. The 500 GB
+  local disk (~457 GiB usable) is smaller than a full snapshot (~509 GiB raw);
+  `host/backup.sh` skips completed slskd staging
+  (`/mnt/data/media/music/inbox/slskd/complete`) only in the local repository.
+  Cloud keeps full coverage. `host/restore-test.sh` now selects the newest
+  complete snapshot per host instead of assuming exactly one exists.
+- Change: STT has an ASGI `bodylimit` middleware rejecting oversized
+  Content-Length and chunked uploads with 413 before multipart buffering, and
+  `mem_limit: 6g`; covered by `host/tests/test_bodylimit.py`.
+- Change: dashboard inventory explicitly maps live `notes/notes` and
+  `jellyfiesta/jellyfiesta` (30 services / 30 containers) and aligns
+  `stack_categories`; removed retired Jellyseerr port 5055 from
+  `host/homelab-firewall-neko`; marked Syncthing sync tailnet-only in docs;
+  removed dead JellyFiesta `compose.override.yaml`; fixed stale alert comment;
+  `prepare-dirs.sh` creates the octo-fiesta inbox too.
+- Verify: `make check` green; cloud snapshot `d36863f4` and local snapshot
+  `4d595954` pass `make restore-test` (new dumps, Immich SQL, VPS Caddy,
+  nftables, WireGuard and CrowdSec config); `/var/lib/homelab-backup.last-ok`
+  updated 2026-12-29T19:45:42Z; live `/ops` shows 30/30 services with Notes and
+  JellyFiesta healthy; STT content-length and chunked uploads return 413,
+  unauthenticated `/v1/models` 401, authenticated transcription 200; firewall
+  5055 removed; local disk 421G/458G used (38G free).
+
 ## maintenance 2026-12-29: Jellyfin infrastructure review remediation
 
 - Change: `host/backup.sh` now dumps AIOStreams `db.sqlite` and
@@ -33,8 +58,9 @@ instructions.
   `homelab-gelato-import.service` requires `/mnt/pool` mounted. Removed retired
   Jellyseerr and AudioMuse Jellyfin API keys and tightened
   `state/jellyfin-config` to owner-only permissions.
-- Pending: the next complete backup snapshot must contain `aiostreams.db` and
-  `jellyfin-introskipper.db`; run `make restore-test` after it lands.
+- Verified 2026-12-29: complete snapshots `d36863f4` (cloud) and `4d595954`
+  (local) contain `aiostreams.db` and `jellyfin-introskipper.db` and pass
+  `make restore-test`.
 
 ## maintenance 2026-12-29: backup coverage, malice deploy path, CrowdSec provisioning
 

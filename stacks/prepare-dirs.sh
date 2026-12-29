@@ -14,6 +14,7 @@ for path in apps/state/filebrowser-quantum \
   /mnt/data/apps/stirling/pipeline /mnt/data/apps/suwayomi /mnt/data/media/music/inbox \
   /mnt/data/media/music/inbox/user \
   /mnt/data/media/music/inbox/jellyfiesta \
+  /mnt/data/media/music/inbox/octo-fiesta \
   /mnt/data/media/music/inbox/slskd/complete /mnt/data/media/music/inbox/slskd/incomplete; do
   [ -d "$path" ] || install -d -o 1000 -g 1000 "$path"
 done

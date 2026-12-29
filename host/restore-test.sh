@@ -12,11 +12,12 @@ for repo in cloud local; do
   if [ "$repo" = local ]; then export RESTIC_REPOSITORY=/mnt/backup/restic; fi
   dest=$scratch/$repo
   # Pin the complete generation across all steps. Never fall back to partials.
-  snapshot=$(restic --no-lock --no-cache snapshots --tag backup-complete --host "$(hostname)" --group-by host --latest 1 --json | python3 -c '
+  snapshot=$(restic --no-lock --no-cache snapshots --tag backup-complete --host "$(hostname)" --group-by host --json | python3 -c '
 import json,sys
 rows=[snap for group in json.load(sys.stdin) for snap in group["snapshots"]]
-if len(rows)!=1 or "backup-partial" in rows[0]["tags"]: sys.exit("expected one complete backup")
-print(rows[0]["id"])')
+rows=[snap for snap in rows if "backup-partial" not in snap.get("tags",[])]
+if not rows: sys.exit("no complete backup")
+print(max(rows, key=lambda snap: snap["time"])["id"])')
   restic --no-lock --no-cache restore "$snapshot" --target "$dest" \
     --include /mnt/fast/dumps/immich.sql \
     --include /mnt/fast/dumps/gotify.db \

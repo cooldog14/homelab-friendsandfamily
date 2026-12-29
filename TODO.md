@@ -18,15 +18,19 @@ DONE 2026-12-29: code fixes deployed to `origin/main` (`c2acf0d` plus the backup
 - #13 backup coverage: `host/backup.sh` now dumps Jellyfin `playback_reporting.db` (and `library.db` only if non-empty) while paused, dumps Codetta `library-added.sqlite3`, archives Stirling config under a brief pause, and excludes those live DBs/config from restic. `host/restore-test.sh` validates the new dumps, archive and VPS CrowdSec files. Live quick_check and VPS pull verified; the next successful backup run must produce a complete snapshot containing them.
 - #15 CrowdSec: `vps/bootstrap.sh` now installs CrowdSec + `crowdsec-firewall-bouncer-nftables` from packagecloud, installs `vps/crowdsec/` config (keeping the API key in the 0600 `.local`), enables the caddy/base-http/http-cve collections and restarts both services. `host/backup.sh` pulls `/etc/crowdsec` into `/opt/vps-backup/crowdsec` (live pull verified); `host/restore-test.sh` checks it. Live config hashes match repo and `crowdsec -t` / bouncer `-t` pass; bootstrap was not re-run on the already-provisioned VPS.
 
+DONE 2026-12-29 (follow-up): commits `cd6230b`/`18aa60d` plus `b7ed5df`:
+- #1/#13 backup: 4h timeout killed the Dec 29 run; timeout is now 12h. Local disk is 457 GiB but the full snapshot is ~509 GiB raw, so local restic skips completed slskd staging (`/mnt/data/media/music/inbox/slskd/complete`); cloud stays full. Cloud `d36863f4` and local `4d595954` are complete and passed `make restore-test` including new dumps and CrowdSec/VPS config; `last-ok` updated 19:45Z. Local disk has 38G free; `sda` still needs physical pull.
+- #9 dashboard `/ops` explicitly maps external `notes/notes` and `jellyfiesta/jellyfiesta`; live 30 services/30 containers, catalogue keys aligned.
+- #10 `prepare-dirs.sh` now includes codetta/aiostreams/jellyfiesta/octo-fiesta bind sources.
+- #11 STT rejects oversized Content-Length and chunked uploads with 413 before multipart buffering (`bodylimit.py`) and has `mem_limit: 6g`; live tested 413/401/200.
+- #12 Syncthing docs corrected to tailnet-only (no LAN rule).
+- #16 retired Jellyseerr `5055` removed from `vps_backends` live and repo.
+- #17 dead JellyFiesta override removed repo+live, music/apps skills updated, stale alert comment fixed.
+
 REMAINING from 2026-12-29 audit:
-- #1 **local backup disk replaced 2026-12-29:** wiped the 500GB WD `sdc` (old Windows install had no recoverable personal data/crypto keys; Edge profile saved logins/cookies were the only recoverable item), formatted ext4 label `backup` UUID `01883021-f907-42e4-839a-4ae2d28b271b`, commented failing `sda` in `fstab`, mounted it at `/mnt/backup` (458G free), and initialized a fresh local restic repo. Added `sdc` to `smartd`. Old local restic history was not migrated (cloud has history); `sda` still needs physical pull. First full local backup and a successful cloud/local run remain to verify; investigate the 2026-12-29 cloud run timeout.
 - #7 image publish (blocked on `write:packages` as above); keep `ghcr.io/gavndev/codetta:0.17.0` for rollback until verified.
-- #9 Dashboard `/ops` omits live external `notes/notes` and `jellyfiesta/jellyfiesta` (28 services shown vs 30 containers); `config.yml` maps `apps/notes` to a nonexistent Compose service. Parse external manifests or add explicit external service mapping and align catalogue keys.
-- #10 `stacks/prepare-dirs.sh` omits bind sources required by Compose on a fresh host (`media/state/codetta/config`, `media/state/aiostreams/data`, `/mnt/data/media/music/inbox/jellyfiesta`, `octo-fiesta`); add them or make preflight list missing bind sources.
-- #11 STT server buffers the full upload before `MAX_BYTES` (`stacks/apps/config/stt/server.py:114-117`) and the Compose service has no `mem_limit`; enforce streaming/content-length before buffering and add a memory limit.
-- #12 Syncthing LAN sync is not allowed: UFW has no 22000/21027 LAN rule although `stacks/personal/docker-compose.yml:79` says LAN rules; either add scoped LAN rules or correct the comment/docs to tailnet-only.
-- #16 Retired Jellyseerr port `5055` remains in `host/homelab-firewall-neko`'s `vps_backends` allowlist; remove it.
-- #17 Dead/redundant `stacks/media/config/jellyfiesta/compose.override.yaml` is deployed under `/opt/stacks/media/config/jellyfiesta` but live JellyFiesta uses only `compose.v2.yaml`; update skill/docs/remove duplicate, and fix the stale `host/alert-path-check.sh` comment in `prometheus/rules/homelab.yml`.
+- #1 `sda` physical pull still pending; local backup disk is tight (38G free after first snapshot) and omits completed slskd staging until the disk is replaced or the inbox is imported.
+- #3 stale state directories under `/opt/stacks/*/state` (removed services) still await review before deletion.
 
 ## Tailscale-only private access (2026-12-27)
 
