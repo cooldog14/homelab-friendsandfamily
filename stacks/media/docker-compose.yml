@@ -46,6 +46,7 @@ services:
       - /mnt/fast/jellyfin-cache:/cache
       - /mnt/data/media/music:/data/media/music:ro
       - /mnt/pool/downloads/gelato:/downloads/gelato
+      - /mnt/fast/gelato-streaming:/tmp/gelato
       - /mnt/pool/media/movies:/pool/movies:ro
       - /mnt/pool/media/tv:/pool/tv:ro
     restart: unless-stopped
@@ -164,6 +165,12 @@ services:
         read_only: true
         bind:
           create_host_path: false
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -o /dev/null --max-time 3 http://127.0.0.1:4567/"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
     restart: unless-stopped
 
   slskd:

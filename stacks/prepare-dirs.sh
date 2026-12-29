@@ -6,7 +6,7 @@ for mount in /mnt/data /mnt/fast /mnt/pool; do mountpoint -q "$mount"; done
 cd /opt/stacks
 for path in apps/state/filebrowser-quantum \
   media/state media/state/gluetun media/state/jellyfin-config \
-  media/state/slskd /mnt/fast/jellyfin-cache /mnt/fast/stt-cache /mnt/fast/scratch /mnt/fast/imports \
+  media/state/slskd /mnt/fast/jellyfin-cache /mnt/fast/stt-cache /mnt/fast/gelato-streaming /mnt/fast/scratch /mnt/fast/imports \
   /mnt/data/photos \
   /mnt/data/apps/stirling /mnt/data/apps/stirling/tessdata \
   /mnt/data/apps/stirling/config /mnt/data/apps/stirling/logs /mnt/data/apps/stirling/customFiles \
