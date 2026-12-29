@@ -26,19 +26,26 @@ class MaxBodySize:
             except ValueError:
                 pass
         received = 0
+        rejected = False
         response_started = False
 
         async def limited_receive():
-            nonlocal received
+            nonlocal received, rejected
             message = await receive()
             if message["type"] == "http.request":
                 received += len(message.get("body", b""))
                 if received > self.limit:
+                    # FastAPI converts form-parse exceptions into HTTP 400, so
+                    # send 413 now and hide that later response in send_wrapper.
+                    rejected = True
+                    await self._reject(send)
                     raise UploadTooLarge
             return message
 
         async def send_wrapper(message):
             nonlocal response_started
+            if rejected:
+                return
             if message["type"] == "http.response.start":
                 response_started = True
             await send(message)
@@ -46,8 +53,11 @@ class MaxBodySize:
         try:
             await self.app(scope, limited_receive, send_wrapper)
         except UploadTooLarge:
+            if rejected:
+                return
             if response_started:
                 raise
+            rejected = True
             await self._reject(send)
 
     @staticmethod

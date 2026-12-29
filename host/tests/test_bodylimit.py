@@ -10,19 +10,27 @@ from bodylimit import MaxBodySize  # noqa: E402
 
 
 class Echo:
-    def __init__(self) -> None:
+    def __init__(self, catch=False) -> None:
         self.called = False
+        self.catch = catch
 
     async def __call__(self, scope, receive, send) -> None:
         self.called = True
-        body = b""
-        while True:
-            message = await receive()
-            if message["type"] != "http.request":
-                break
-            body += message.get("body", b"")
-            if not message.get("more_body"):
-                break
+        try:
+            body = b""
+            while True:
+                message = await receive()
+                if message["type"] != "http.request":
+                    break
+                body += message.get("body", b"")
+                if not message.get("more_body"):
+                    break
+        except Exception:
+            if not self.catch:
+                raise
+            await send({"type": "http.response.start", "status": 400, "headers": []})
+            await send({"type": "http.response.body", "body": b"parse error"})
+            return
         await send({"type": "http.response.start", "status": 200, "headers": []})
         await send({"type": "http.response.body", "body": body})
 
@@ -55,6 +63,11 @@ class BodyLimitTests(unittest.TestCase):
         app = Echo()
         sent = run(MaxBodySize(app, 4), [], [b"abc", b"de"])
         self.assertEqual(sent[0]["status"], 413)
+
+    def test_413_survives_form_parser_exception_conversion(self):
+        app = Echo(catch=True)
+        sent = run(MaxBodySize(app, 4), [], [b"abc", b"de"])
+        self.assertEqual([item["status"] for item in sent if item["type"] == "http.response.start"], [413])
 
     def test_body_at_limit_passes(self):
         app = Echo()
