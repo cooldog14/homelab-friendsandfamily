@@ -5,7 +5,17 @@ set -eu
 cd "$(dirname "$0")"
 
 apt-get update
-apt-get install -y caddy nftables unattended-upgrades wireguard
+apt-get install -y ca-certificates curl gnupg caddy nftables unattended-upgrades wireguard
+
+# CrowdSec edge protection from the official packagecloud repository.
+install -d -m 0755 /etc/apt/keyrings
+curl -fsSL https://packagecloud.io/crowdsec/crowdsec/gpgkey \
+  | gpg --dearmor --yes -o /etc/apt/keyrings/crowdsec_crowdsec-archive-keyring.gpg
+printf '%s\n' \
+  'deb [signed-by=/etc/apt/keyrings/crowdsec_crowdsec-archive-keyring.gpg] https://packagecloud.io/crowdsec/crowdsec/any/ any main' \
+  > /etc/apt/sources.list.d/crowdsec_crowdsec.list
+apt-get update
+apt-get install -y crowdsec crowdsec-firewall-bouncer-nftables
 # Public edge SSH is key-only: 4522 is internet-exposed, and a password there
 # is a brute-force target. The drop-in sorts before sshd_config, and OpenSSH
 # uses the first value it reads, so it wins over `PermitRootLogin yes` there.
@@ -66,4 +76,41 @@ nft -f /etc/nftables.d/homelab_firewall.conf
 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 systemctl enable --now caddy
 systemctl reload caddy
+
+# CrowdSec config is git-owned; the bouncer API key stays in the 0600 .local.
+install -m 644 crowdsec/acquis.yaml /etc/crowdsec/acquis.yaml
+install -m 644 crowdsec/config.yaml.local /etc/crowdsec/config.yaml.local
+bouncer_dir=/etc/crowdsec/bouncers
+mkdir -p "$bouncer_dir"
+bouncer_local="$bouncer_dir/crowdsec-firewall-bouncer.yaml.local"
+# Preserve a key generated into the main yaml by the package on an older install.
+if [ ! -f "$bouncer_local" ] && [ -f "$bouncer_dir/crowdsec-firewall-bouncer.yaml" ]; then
+  api_key=$(sed -n 's/^api_key:[[:space:]]*//p' "$bouncer_dir/crowdsec-firewall-bouncer.yaml" | head -n 1)
+  # shellcheck disable=SC2016 # literal placeholder from the package template
+  if [ -n "$api_key" ] && [ "$api_key" != '${API_KEY}' ]; then
+    (umask 077; printf 'mode: nftables\napi_key: %s\n' "$api_key" > "$bouncer_local")
+  fi
+  unset api_key
+fi
+install -m 644 crowdsec/bouncers/crowdsec-firewall-bouncer.yaml "$bouncer_dir/crowdsec-firewall-bouncer.yaml"
+chmod 600 "$bouncer_local" 2>/dev/null || true
+systemctl enable --now crowdsec >/dev/null
+# cscli needs the agent running when creating the bouncer key on a fresh host.
+if [ ! -s "$bouncer_local" ] || ! grep -q '^api_key:.' "$bouncer_local"; then
+  api_key=$(cscli bouncers add "FirewallBouncer-$(hostname)" -o raw)
+  (umask 077; printf 'mode: nftables\napi_key: %s\n' "$api_key" > "$bouncer_local")
+  chmod 600 "$bouncer_local"
+  unset api_key
+fi
+cscli hub update
+for collection in crowdsecurity/caddy crowdsecurity/base-http-scenarios crowdsecurity/http-cve; do
+  if ! cscli collections inspect "$collection" >/dev/null 2>&1; then
+    cscli collections install "$collection"
+  fi
+done
+crowdsec -c /etc/crowdsec/config.yaml -t -error
+crowdsec-firewall-bouncer -c "$bouncer_dir/crowdsec-firewall-bouncer.yaml" -t
+systemctl enable crowdsec crowdsec-firewall-bouncer
+systemctl restart crowdsec
+systemctl restart crowdsec-firewall-bouncer
 echo "public vhosts live in /etc/caddy/sites; private/admin access uses Tailscale"

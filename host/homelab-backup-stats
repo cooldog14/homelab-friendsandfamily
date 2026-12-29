@@ -21,7 +21,8 @@ OUTPUT = "homelab-backup-stats.prom"
 # Which env file describes THIS host's repository. On malice both
 # /etc/homelab.env and /etc/restic/malice.env exist, and the old "first file
 # wins" rule sampled chill's repos under host="malice". The malice unit sets
-# BACKUP_STATS_ENV_FILE explicitly (see the malice_monitoring Ansible role).
+# BACKUP_STATS_ENV_FILE explicitly (see deploy/malice.sh and
+# host/malice-backup-stats-env.conf).
 ENV_CANDIDATES = ("/etc/homelab.env", "/etc/restic/malice.env")
 ENV_FILE_OVERRIDE = "BACKUP_STATS_ENV_FILE"
 SKIP_LOCAL = os.environ.get("BACKUP_STATS_SKIP_LOCAL", "") == "1"

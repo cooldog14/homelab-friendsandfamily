@@ -7,10 +7,12 @@ downloads, movies, TV and raw music staging are excluded by design.
 Nightly `homelab-backup` writes local and offsite restic snapshots of `/opt`,
 `/mnt/fast/dumps`, `/mnt/fast/personal`, `/mnt/data`, `/etc` and `/root/.ssh`.
 It dumps or consistently copies databases before the snapshot, including
-Immich SQL, live SQLite dumps and the Filebrowser bbolt file. The retention
-script keeps three complete and three partial generations and protects
-`restore-verified` snapshots. `homelab-backup-watchdog` alerts at 48 hours and
-the weekly restic check reads 5% of the data.
+Immich SQL, live SQLite dumps (Jellyfin, Codetta, Gotify, Notes, Vaultwarden,
+FreshRSS), the Filebrowser bbolt file and a paused Stirling config archive.
+The VPS pull includes Caddy, nftables, WireGuard and CrowdSec configuration.
+The retention script keeps three complete and three partial generations and
+protects `restore-verified` snapshots. `homelab-backup-watchdog` alerts at 48
+hours and the weekly restic check reads 5% of the data.
 
 `malice-restic-backup` runs nightly at 04:45 to Hetzner S3 for the hypervisor
 (`/etc`, `/etc/pve`, `/root`, `/usr/local/sbin`) with a weekly check. Bucket

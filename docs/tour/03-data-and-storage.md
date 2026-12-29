@@ -13,8 +13,8 @@ current roles are recorded in the storage guide.
   Host-only `/mnt/fast/proxmox` holds VM 100's disk.
 - `sdb` 466 GB: host `/mnt/vault`. Holds Proxmox VM dumps only (not shared into
   guests). Proxmox `data` requires it mounted.
-- `sda` 1 TB: host `/mnt/backup`, shared as `pve1-backup` to `/mnt/backup`.
-  Local restic repository.
+- `sdc` 500 GB: host `/mnt/backup`, shared as `pve1-backup` to `/mnt/backup`.
+  Local restic repository. Replaced the failing `sda` 1 TB on 2026-12-29.
 - `sde` SSD: Proxmox and `local-lvm`, where VM disks live.
 
 Keep bulk data off `chill-01`'s root disk; it holds Docker images and

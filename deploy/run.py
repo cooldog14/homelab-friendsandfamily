@@ -8,6 +8,9 @@ import sys
 
 PAYLOAD = {'apps': ('deploy/apps.py', 'stacks', 'host/public-check.sh', 'vps/sites'),
            'host': ('deploy/host.sh', 'host', 'stacks/observability/dashboard/parsers.py', 'host/homelab-dashboard.conf'),
+           'malice': ('deploy/malice.sh', 'host/homelab-metrics', 'host/homelab-backup-stats',
+                      'host/smartd-notify', 'host/malice-backup-stats-env.conf',
+                      'host/malice-smartd-config'),
            'vps': ('deploy/vps.sh', 'vps/Caddyfile', 'vps/sites',
                    'vps/nftables.conf', 'vps/nftables-firewall.conf')}
 
@@ -22,7 +25,7 @@ def main(action, scope=None):
     scope = scope or os.getenv('SCOPE') or 'apps'
     unit = os.getenv('UNIT', '')
     if scope not in PAYLOAD or action not in ('plan', 'apply', 'rollback', 'verify'):
-        sys.exit('Choose SCOPE=apps, host or vps and plan, apply or rollback')
+        sys.exit('Choose SCOPE=apps, host, malice or vps and plan, apply or rollback')
     if action == 'verify' and scope != 'apps':
         sys.exit('Only application releases have a verification marker')
     if unit and (scope != 'host' or not re.fullmatch(r'[a-z0-9@-]+', unit)):
@@ -49,7 +52,12 @@ def main(action, scope=None):
         command.append(approval.split(':')[1])
         if os.getenv('PROVISION'):
             command = ['env', f'PROVISION={os.environ["PROVISION"]}', *command]
-    ssh = shlex.split(os.environ['VPS_SSH']) if scope == 'vps' else ['ssh', os.environ['HOST']]
+    if scope == 'vps':
+        ssh = shlex.split(os.environ['VPS_SSH'])
+    elif scope == 'malice':
+        ssh = shlex.split(os.environ.get('MALICE_SSH', 'ssh malice'))
+    else:
+        ssh = ['ssh', os.environ['HOST']]
     data = sp.check_output(['git', 'archive', '--format=tar', sha, '--', script, *paths])
     # No user-writable staging directory between extraction and privileged use.
     stage = '''set -eu
@@ -60,7 +68,7 @@ cd "$tmp"
 tar --no-same-owner -xpf -
 umask 022
 ''' + shlex.join(command)
-    remote = ('' if scope == 'vps' else 'sudo -n ') + 'sh -c ' + shlex.quote(stage)
+    remote = ('' if scope in ('vps', 'malice') else 'sudo -n ') + 'sh -c ' + shlex.quote(stage)
     sp.run([ssh[0], '-oBatchMode=yes', '-oStrictHostKeyChecking=yes', '-oUpdateHostKeys=no',
             *ssh[1:], remote], input=data, check=True)
 

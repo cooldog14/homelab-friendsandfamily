@@ -53,7 +53,7 @@ alert() {
     logger -p user.err "homelab alert delivery failed: $1"
 }
 
-# VPS pull (Caddy, nftables, WireGuard identity) so restic carries it to cloud.
+# VPS pull (Caddy, nftables, WireGuard identity, CrowdSec config) so restic carries it to cloud.
 # Fail-open: a dark VPS must not kill the home backup. Data never lands in git.
 # Pull into a temp dir and swap only on full success: deleting the old
 # WireGuard copy first left no rollback identity if the scp then failed.
@@ -69,15 +69,17 @@ if $VPS_SSH "sudo cat /etc/caddy/Caddyfile" > "$VPS_TMP/Caddyfile" 2>/dev/null \
   "root@194.58.47.21:/etc/wireguard" \
   "root@194.58.47.21:/etc/caddy/sites" \
   "root@194.58.47.21:/etc/nftables.d" \
+  "root@194.58.47.21:/etc/crowdsec" \
   "$VPS_TMP/" 2>/dev/null; then
-  chmod 700 "$VPS_BAK" "$VPS_TMP" "$VPS_TMP/wireguard" "$VPS_TMP/sites" "$VPS_TMP/nftables.d" 2>/dev/null
+  chmod 700 "$VPS_BAK" "$VPS_TMP" "$VPS_TMP/wireguard" "$VPS_TMP/sites" "$VPS_TMP/nftables.d" "$VPS_TMP/crowdsec" "$VPS_TMP/crowdsec/bouncers" 2>/dev/null
   chmod 600 "$VPS_TMP/Caddyfile" "$VPS_TMP/nftables.conf" 2>/dev/null
-  chmod 600 "$VPS_TMP/wireguard/"* "$VPS_TMP/sites/"* "$VPS_TMP/nftables.d/"* 2>/dev/null || true
-  rm -rf "$VPS_BAK/wireguard" "$VPS_BAK/sites" "$VPS_BAK/nftables.d"
+  chmod 600 "$VPS_TMP/wireguard/"* "$VPS_TMP/sites/"* "$VPS_TMP/nftables.d/"* "$VPS_TMP/crowdsec/"*.yaml "$VPS_TMP/crowdsec/bouncers/"*.yaml 2>/dev/null || true
+  rm -rf "$VPS_BAK/wireguard" "$VPS_BAK/sites" "$VPS_BAK/nftables.d" "$VPS_BAK/crowdsec"
   mv "$VPS_TMP/Caddyfile" "$VPS_TMP/nftables.conf" "$VPS_BAK"/
   mv "$VPS_TMP/wireguard" "$VPS_BAK/wireguard"
   mv "$VPS_TMP/sites" "$VPS_BAK/sites"
   mv "$VPS_TMP/nftables.d" "$VPS_BAK/nftables.d"
+  mv "$VPS_TMP/crowdsec" "$VPS_BAK/crowdsec"
   rmdir "$VPS_TMP"
   log "vps pull ok"
 else
@@ -133,6 +135,7 @@ QUIESCE_FAILED=
 SUWAYOMI_PAUSED=
 FB_PAUSED=
 JELLYFIN_PAUSED=
+STIRLING_PAUSED=
 cleanup_live_state() {
   if [ "$FB_PAUSED" != "" ]; then
     docker unpause "$FB_PAUSED" >/dev/null 2>&1 || {
@@ -152,6 +155,12 @@ cleanup_live_state() {
       alert "media-jellyfin-1 remains paused on $(hostname)"
     }
   fi
+  if [ "$STIRLING_PAUSED" = 1 ]; then
+    docker unpause docs-stirling-pdf-1 >/dev/null 2>&1 || {
+      log "FAILED to unpause docs-stirling-pdf-1"
+      alert "docs-stirling-pdf-1 remains paused on $(hostname)"
+    }
+  fi
 }
 trap cleanup_live_state EXIT
 # NOTE: filebrowser's bbolt files are not SQLite; their raw restic copies are
@@ -162,11 +171,15 @@ sql_backup /opt/stacks/media/state/slskd/data/transfers.db "$DUMP_DIR/slskd-tran
 sql_backup /opt/stacks/media/state/slskd/data/events.db "$DUMP_DIR/slskd-events.db"
 sql_backup /opt/stacks/media/state/slskd/data/messaging.db "$DUMP_DIR/slskd-messaging.db"
 sql_backup /opt/stacks/media/state/slskd/data/search.db "$DUMP_DIR/slskd-search.db"
-# Codetta v0.17.0 keeps user listening state and MusicBrainz fingerprints in
-# /config. Its library index is disposable and rebuilt from the music files.
+# Codetta keeps user listening state, verified/added albums and MusicBrainz
+# fingerprints in /config. Its library index is disposable and rebuilt from
+# the music files, so it is excluded rather than dumped.
 sql_backup /opt/stacks/media/state/codetta/config/listening.sqlite3 "$DUMP_DIR/codetta-listening.sqlite3"
 sql_backup /opt/stacks/media/state/codetta/config/musicbrainz-refresh.sqlite3 "$DUMP_DIR/codetta-musicbrainz-refresh.sqlite3"
-# Jellyfin writes continuously; pause it only for the SQLite dump.
+sql_backup /opt/stacks/media/state/codetta/config/library-added.sqlite3 "$DUMP_DIR/codetta-library-added.sqlite3"
+# Jellyfin writes continuously; pause it only for the SQLite dumps.
+# jellyfin.db is authoritative; playback_reporting.db holds watch history.
+# library.db is a zero-byte legacy artifact here, dumped only if non-empty.
 if docker inspect -f '{{.State.Running}}' media-jellyfin-1 2>/dev/null | grep -qx true; then
   if docker pause media-jellyfin-1 >/dev/null 2>&1; then
     JELLYFIN_PAUSED=1
@@ -175,6 +188,10 @@ if docker inspect -f '{{.State.Running}}' media-jellyfin-1 2>/dev/null | grep -q
   fi
 fi
 sql_backup /opt/stacks/media/state/jellyfin-config/data/jellyfin.db "$DUMP_DIR/jellyfin.db"
+sql_backup /opt/stacks/media/state/jellyfin-config/data/playback_reporting.db "$DUMP_DIR/jellyfin-playback-reporting.db"
+if [ -s /opt/stacks/media/state/jellyfin-config/data/library.db ]; then
+  sql_backup /opt/stacks/media/state/jellyfin-config/data/library.db "$DUMP_DIR/jellyfin-library.db"
+fi
 if [ "$JELLYFIN_PAUSED" = 1 ]; then
   JELLYFIN_PAUSED=
   if docker unpause media-jellyfin-1 >/dev/null 2>&1; then
@@ -257,6 +274,35 @@ if [ "$SUWAYOMI_PAUSED" = 1 ]; then
   fi
 fi
 
+# Stirling's H2 database lives in config; pause only long enough for one
+# atomic config archive (the versioned DB filename changes across upgrades).
+if docker inspect -f '{{.State.Running}}' docs-stirling-pdf-1 2>/dev/null | grep -qx true; then
+  if docker pause docs-stirling-pdf-1 >/dev/null 2>&1; then
+    STIRLING_PAUSED=1
+  else
+    QUIESCE_FAILED="${QUIESCE_FAILED}${QUIESCE_FAILED:+, }stirling-pause"
+  fi
+fi
+stirling_tar="$DUMP_DIR/stirling-config.tar"
+if tar -C /mnt/data/apps/stirling -cf "$stirling_tar.new" config; then
+  chmod 600 "$stirling_tar.new"
+  mv -T -- "$stirling_tar.new" "$stirling_tar"
+  log "stirling archive ok"
+else
+  rm -f "$stirling_tar.new"
+  QUIESCE_FAILED="${QUIESCE_FAILED}${QUIESCE_FAILED:+, }stirling-archive"
+  log "stirling archive FAILED (previous archive retained if present)"
+fi
+if [ "$STIRLING_PAUSED" = 1 ]; then
+  STIRLING_PAUSED=
+  if docker unpause docs-stirling-pdf-1 >/dev/null 2>&1; then
+    log "stirling resumed"
+  else
+    QUIESCE_FAILED="${QUIESCE_FAILED}${QUIESCE_FAILED:+, }stirling-resume"
+    log "stirling unpause FAILED"
+  fi
+fi
+
 if [ -n "$QUIESCE_FAILED" ]; then
   log "live-state quiesce incomplete: $QUIESCE_FAILED (backup continuing; final status decides the alert)"
 fi
@@ -279,6 +325,15 @@ backup_repository() {
     --exclude '/opt/stacks/media/state/codetta/config/musicbrainz-refresh.sqlite3-*' \
     --exclude /opt/stacks/media/state/codetta/config/library-index.sqlite3 \
     --exclude '/opt/stacks/media/state/codetta/config/library-index.sqlite3-*' \
+    --exclude /opt/stacks/media/state/codetta/config/library-added.sqlite3 \
+    --exclude '/opt/stacks/media/state/codetta/config/library-added.sqlite3-*' \
+    --exclude /opt/stacks/media/state/jellyfin-config/data/jellyfin.db \
+    --exclude '/opt/stacks/media/state/jellyfin-config/data/jellyfin.db-*' \
+    --exclude /opt/stacks/media/state/jellyfin-config/data/library.db \
+    --exclude '/opt/stacks/media/state/jellyfin-config/data/library.db-*' \
+    --exclude /opt/stacks/media/state/jellyfin-config/data/playback_reporting.db \
+    --exclude '/opt/stacks/media/state/jellyfin-config/data/playback_reporting.db-*' \
+    --exclude /mnt/data/apps/stirling/config \
     --exclude /mnt/data/apps/suwayomi \
     --exclude /mnt/data/media/music/inbox/slskd/incomplete \
     --exclude /mnt/data/media/movies \

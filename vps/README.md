@@ -9,6 +9,10 @@ P2P ports to gluetun on `chill-01` over WireGuard, and no apps run here.
 - `/etc/caddy/sites/*.caddy` from `vps/sites/*.caddy`
 - `/etc/nftables.d/homelab_nat.conf` from `vps/nftables.conf`
 - `/etc/nftables.d/homelab_firewall.conf` from `vps/nftables-firewall.conf`
+- `/etc/crowdsec/acquis.yaml`, `/etc/crowdsec/config.yaml.local` and
+  `/etc/crowdsec/bouncers/crowdsec-firewall-bouncer.yaml` from `vps/crowdsec/`
+  (installed by `vps/bootstrap.sh`; the bouncer API key stays in the 0600
+  `.local` file and is never committed)
 
 `vps/nftables.conf` owns only the `ip homelab_nat` NAT table.
 `vps/nftables-firewall.conf` is the authoritative input/forward policy: it
@@ -35,6 +39,14 @@ is retained but no longer consumed.
 `/etc/nftables.conf` on the box also carries provider/local rules and the
 CrowdSec runtime sets. Never flush the ruleset; validate static files with
 `nft -c -f` before shipping.
+
+`vps/bootstrap.sh` installs CrowdSec and `crowdsec-firewall-bouncer-nftables`
+from the official packagecloud repository, installs the config above, enables
+the `caddy`, `base-http-scenarios` and `http-cve` collections, and keeps the
+bouncer registered with `nftables_hooks` on the `input` and `forward` hooks.
+`host/backup.sh` pulls `/etc/crowdsec` into `/opt/vps-backup/crowdsec` and
+`host/restore-test.sh` checks the restored config. Live `table ip crowdsec` /
+`ip6 crowdsec6` sets are bouncer-managed runtime state, not static config.
 
 Anything else needs a matching Git change and runbook note before it becomes
 permanent.

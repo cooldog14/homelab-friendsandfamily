@@ -1,5 +1,6 @@
 #!/bin/sh
-# Render on malice. Only monitor the five active disks, never retired primary.
+# Render on malice. Monitor the active disks; sda is the failing retired backup
+# drive until it is physically pulled.
 set -eu
 schedule() {
   day=$1
@@ -17,4 +18,5 @@ schedule 1 WDC_WD10TPVT-00U4RT1
 schedule 2 ST500DM009-2F110A
 schedule 3 ST4000DM004-2U9104
 schedule 4 PNY_CS900_500GB_SSD
+schedule 5 WDC_WD5000LPCX-24VHAT0
 schedule 6 Samsung_SSD_850_EVO_250GB

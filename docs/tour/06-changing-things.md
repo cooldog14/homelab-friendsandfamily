@@ -18,9 +18,14 @@ from that preview:
 - `make plan SCOPE=host` previews one host unit family. Apply with
   `make host UNIT=<unit-family> APPROVE=<sha>`. It installs units and timers
   without starting jobs.
+- `make plan SCOPE=malice` previews the malice scripts, SMART helper and
+  backup-stats override; it renders and validates `/etc/smartd.conf`. Apply
+  with `make malice APPROVE=<sha>`; it reloads `smartmontools` only when the
+  SMART schedule changed.
 - `make plan SCOPE=vps` previews the public edge. Apply with
   `make vps APPROVE=<sha>`. It validates Caddy and both nftables candidate
-  files before installing anything.
+  files before installing anything. CrowdSec is bootstrap-provisioned from
+  `vps/crowdsec/`, not managed by `make vps`.
 
 Host changes require a single unit family. Bootstrap scripts are for
 provisioning, not routine updates. There is no automatic orphan removal or
