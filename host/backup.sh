@@ -177,9 +177,10 @@ sql_backup /opt/stacks/media/state/slskd/data/search.db "$DUMP_DIR/slskd-search.
 sql_backup /opt/stacks/media/state/codetta/config/listening.sqlite3 "$DUMP_DIR/codetta-listening.sqlite3"
 sql_backup /opt/stacks/media/state/codetta/config/musicbrainz-refresh.sqlite3 "$DUMP_DIR/codetta-musicbrainz-refresh.sqlite3"
 sql_backup /opt/stacks/media/state/codetta/config/library-added.sqlite3 "$DUMP_DIR/codetta-library-added.sqlite3"
+sql_backup /opt/stacks/media/state/aiostreams/data/db.sqlite "$DUMP_DIR/aiostreams.db"
 # Jellyfin writes continuously; pause it only for the SQLite dumps.
 # jellyfin.db is authoritative; playback_reporting.db holds watch history.
-# library.db is a zero-byte legacy artifact here, dumped only if non-empty.
+# introskipper.db holds skip segments; library.db is a zero-byte legacy artifact.
 if docker inspect -f '{{.State.Running}}' media-jellyfin-1 2>/dev/null | grep -qx true; then
   if docker pause media-jellyfin-1 >/dev/null 2>&1; then
     JELLYFIN_PAUSED=1
@@ -189,6 +190,7 @@ if docker inspect -f '{{.State.Running}}' media-jellyfin-1 2>/dev/null | grep -q
 fi
 sql_backup /opt/stacks/media/state/jellyfin-config/data/jellyfin.db "$DUMP_DIR/jellyfin.db"
 sql_backup /opt/stacks/media/state/jellyfin-config/data/playback_reporting.db "$DUMP_DIR/jellyfin-playback-reporting.db"
+sql_backup /opt/stacks/media/state/jellyfin-config/data/introskipper/introskipper-v2.db "$DUMP_DIR/jellyfin-introskipper.db"
 if [ -s /opt/stacks/media/state/jellyfin-config/data/library.db ]; then
   sql_backup /opt/stacks/media/state/jellyfin-config/data/library.db "$DUMP_DIR/jellyfin-library.db"
 fi
@@ -327,12 +329,20 @@ backup_repository() {
     --exclude '/opt/stacks/media/state/codetta/config/library-index.sqlite3-*' \
     --exclude /opt/stacks/media/state/codetta/config/library-added.sqlite3 \
     --exclude '/opt/stacks/media/state/codetta/config/library-added.sqlite3-*' \
+    --exclude /opt/stacks/media/state/aiostreams/data/db.sqlite \
+    --exclude '/opt/stacks/media/state/aiostreams/data/db.sqlite-*' \
     --exclude /opt/stacks/media/state/jellyfin-config/data/jellyfin.db \
     --exclude '/opt/stacks/media/state/jellyfin-config/data/jellyfin.db-*' \
     --exclude /opt/stacks/media/state/jellyfin-config/data/library.db \
     --exclude '/opt/stacks/media/state/jellyfin-config/data/library.db-*' \
     --exclude /opt/stacks/media/state/jellyfin-config/data/playback_reporting.db \
     --exclude '/opt/stacks/media/state/jellyfin-config/data/playback_reporting.db-*' \
+    --exclude /opt/stacks/media/state/jellyfin-config/data/introskipper/introskipper-v2.db \
+    --exclude '/opt/stacks/media/state/jellyfin-config/data/introskipper/introskipper-v2.db-*' \
+    --exclude /opt/stacks/media/state/jellyfin-config/data/introskipper/introskipper-cache.db \
+    --exclude '/opt/stacks/media/state/jellyfin-config/data/introskipper/introskipper-cache.db-*' \
+    --exclude /opt/stacks/media/state/jellyfin-config/data/Palco/cache.db \
+    --exclude '/opt/stacks/media/state/jellyfin-config/data/Palco/cache.db-*' \
     --exclude /mnt/data/apps/stirling/config \
     --exclude /mnt/data/apps/suwayomi \
     --exclude /mnt/data/media/music/inbox/slskd/incomplete \

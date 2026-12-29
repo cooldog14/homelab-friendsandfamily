@@ -21,6 +21,8 @@ print(rows[0]["id"])')
     --include /mnt/fast/dumps/immich.sql \
     --include /mnt/fast/dumps/gotify.db \
     --include /mnt/fast/dumps/jellyfin-playback-reporting.db \
+    --include /mnt/fast/dumps/jellyfin-introskipper.db \
+    --include /mnt/fast/dumps/aiostreams.db \
     --include /mnt/fast/dumps/codetta-library-added.sqlite3 \
     --include /mnt/fast/dumps/stirling-config.tar \
     --include /etc/homelab.env \
@@ -28,7 +30,7 @@ print(rows[0]["id"])')
     --include /opt/vps-backup/sites --include /opt/vps-backup/nftables.d \
     --include /opt/vps-backup/crowdsec >/dev/null
   grep -q 'PostgreSQL database dump complete' "$dest/mnt/fast/dumps/immich.sql"
-  for db in gotify.db jellyfin-playback-reporting.db codetta-library-added.sqlite3; do
+  for db in gotify.db jellyfin-playback-reporting.db jellyfin-introskipper.db aiostreams.db codetta-library-added.sqlite3; do
     file=$dest/mnt/fast/dumps/$db
     test -s "$file"
     test "$(sqlite3 -readonly "$file" 'PRAGMA integrity_check;')" = ok

@@ -21,6 +21,21 @@ Recent maintenance entries come first; current procedures and policy are linked
 above, and older dated history follows. Dated entries are evidence, not current
 instructions.
 
+## maintenance 2026-12-29: Jellyfin infrastructure review remediation
+
+- Change: `host/backup.sh` now dumps AIOStreams `db.sqlite` and
+  Jellyfin IntroSkipper `introskipper-v2.db`, and excludes their live files
+  plus disposable IntroSkipper/Palco cache DBs from restic;
+  `host/restore-test.sh` validates the two new dumps. `stacks/media`
+  AIOStreams drops all capabilities, Jellyfin waits for the healthy AIOStreams
+  container, and `prepare-dirs.sh` creates the missing AIOStreams/Codetta/
+  JellyFiesta bind sources (AIOStreams state root-only 0700).
+  `homelab-gelato-import.service` requires `/mnt/pool` mounted. Removed retired
+  Jellyseerr and AudioMuse Jellyfin API keys and tightened
+  `state/jellyfin-config` to owner-only permissions.
+- Pending: the next complete backup snapshot must contain `aiostreams.db` and
+  `jellyfin-introskipper.db`; run `make restore-test` after it lands.
+
 ## maintenance 2026-12-29: backup coverage, malice deploy path, CrowdSec provisioning
 
 - Change: `host/backup.sh` dumps Jellyfin `playback_reporting.db` (and

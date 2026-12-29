@@ -65,6 +65,7 @@ hits after the Gelato response, so a broad Web search can return more than the
 
 ## Before changing
 
+- Persistent SQLite coverage is owned by `host/backup.sh`: `jellyfin.db`, `playback_reporting.db`, `introskipper/introskipper-v2.db`, and AIOStreams `db.sqlite` are dumped, with live files and disposable plugin caches excluded from restic. Add any new persistent plugin SQLite there and to `host/restore-test.sh`.
 - Before starting AIOStreams on a new host, create `state/aiostreams/instance.env` with mode `0600` and a locally generated `SECRET_KEY` (32 random bytes, hex encoded). Never put the key, provider credentials or the configured manifest URL in Git. Forward localhost with `ssh -N -L 8300:127.0.0.1:8300 chill-01`, open `http://localhost:8300/stremio/configure`, and copy the saved manifest URL into Gelato with `http://aiostreams:3000` in place of `http://localhost:8300`. Keep AIOStreams playback proxying off so Gelato gets upstream media URLs directly.
 
  - Preserve the read-only library, fast-disk cache and device mapping. Check the actual transcode method and render device; a configured device mapping alone does not prove hardware transcoding. See the [disk-full/cache recovery](../../../RUNBOOK.md#incident-2026-09-20-jellyfin-disk-full-then-green-glitch).
