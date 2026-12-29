@@ -24,7 +24,12 @@
 				replace s REDACTED
 				replace api_key REDACTED
 				replace ApiKey REDACTED
+				replace apiKey REDACTED
 				replace token REDACTED
+				replace Secret REDACTED
+				replace secret REDACTED
+				replace pass REDACTED
+				replace password REDACTED
 			}
 			request>headers>X-Emby-Authorization delete
 			request>headers>X-Emby-Token delete
@@ -50,7 +55,12 @@
 				replace s REDACTED
 				replace api_key REDACTED
 				replace ApiKey REDACTED
+				replace apiKey REDACTED
 				replace token REDACTED
+				replace Secret REDACTED
+				replace secret REDACTED
+				replace pass REDACTED
+				replace password REDACTED
 			}
 			request>headers>X-Emby-Authorization delete
 			request>headers>X-Emby-Token delete

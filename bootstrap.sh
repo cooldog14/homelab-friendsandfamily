@@ -106,8 +106,8 @@ ufw allow in on tailscale0
 ufw allow from 172.18.0.0/16 to any port 8384 proto tcp
 ufw --force enable
 # DOCKER-USER isolation is installed by homelab-firewall-neko.service below.
-# The unit re-runs after Docker and its interface wildcards survive bridge
-# recreation; the legacy per-bridge loop is gone.
+# The timer refreshes it every 30s so new Compose bridges are covered without
+# a boot or Docker restart; destination blocks use br-+ wildcards.
 # LAN-only media playback (e.g. Jellyfin 8096 bound to the LAN IP in compose,
 # never 0.0.0.0). Scoped to the home subnet; nothing internet-facing changes.
 ufw allow in on eth0 from 192.168.1.0/24 to any port 8096 2>/dev/null || true

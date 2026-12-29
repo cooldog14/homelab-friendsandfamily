@@ -138,6 +138,7 @@ wireguard_metrics() {
   job_metrics homelab-metrics.timer homelab-metrics.service metrics
   job_metrics homelab-restic-check.timer homelab-restic-check.service restic-check
   job_metrics homelab-backup-stats.timer homelab-backup-stats.service backup-stats
+  job_metrics homelab-firewall-neko.timer homelab-firewall-neko.service firewall-neko
   job_metrics malice-restic-backup.timer malice-restic-backup.service malice-backup
   job_metrics malice-restic-check.timer malice-restic-check.service malice-restic-check
   job_metrics homelab-alert-check.timer homelab-alert-check.service alert-check

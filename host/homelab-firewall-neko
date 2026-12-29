@@ -77,12 +77,8 @@ report_change() {
 }
 
 edge_br=$(bridge_for edge_default)
-if [ -z "$edge_br" ]; then
-  # A fresh host has no Compose bridges until the first application deploy.
-  report_change "" ""
-  exit 0
-fi
-
+# A fresh host may have no Compose bridges yet; the wildcard rules below still
+# apply to bridges created later, so never exit without installing them.
 before=$(blocked_rules)
 
 while iptables -S DOCKER-USER 2>/dev/null | grep -q "$MARKER"; do
@@ -91,22 +87,25 @@ while iptables -S DOCKER-USER 2>/dev/null | grep -q "$MARKER"; do
   iptables -w 10 $rule 2>/dev/null || break
 done
 
-# Every br-* EXCEPT edge's. comms_default is ephemeral (not pinned), so match by
-# interface wildcard instead of a fixed subnet.
+# Wildcard destination blocks apply to every current and future br-* bridge.
+# Local/container traffic is filtered before Docker can DNAT published ports.
+for dst in 10.44.0.2 172.17.0.1 192.168.1.0/24 100.64.0.0/10; do
+  iptables -w 10 -I DOCKER-USER -i br-+ -d "$dst" -m comment --comment "$MARKER" -j DROP
+done
+# The pinned edge subnet is exempt even while its bridge is being recreated;
+# it is not tied to the bridge interface name.
+iptables -w 10 -I DOCKER-USER -s 172.18.0.0/16 -m comment --comment "$MARKER-allow-edge" -j RETURN
+# Replies to connections that were already allowed must not be blocked.
+iptables -w 10 -I DOCKER-USER -m conntrack --ctstate RELATED,ESTABLISHED \
+  -m comment --comment "$MARKER-allow-established" -j RETURN
+
+# Post-DNAT cross-bridge: DNAT rewrites dst before filter, so the wildcard
+# destination rules above miss published-port traffic. Refresh per-bridge
+# rules from the timer so newly created Compose bridges are covered too.
 for path in /sys/class/net/br-*; do
   [ -e "$path" ] || continue
   br=${path##*/}
   [ "$br" = "$edge_br" ] && continue
-  # Pre-DNAT host IPs: blocks direct host services (Cockpit :9090 via
-  # 172.17.0.1, LAN, tailnet).
-  for dst in 10.44.0.2 172.17.0.1 192.168.1.0/24 100.64.0.0/10; do
-    iptables -w 10 -I DOCKER-USER -i "$br" -d "$dst" -m comment --comment "$MARKER" -j DROP
-  done
-  # Post-DNAT cross-bridge: DNAT rewrites dst before filter, so the rules above
-  # miss published-port traffic. Block container->other-bridge instead. Safe:
-  # every cross-service reference is same-stack DNS (gotenberg/tika/redis)
-  # or edge->published-port, and edge is exempt.
-  # (Proven 2026-11-03: pre-DNAT-only left :5030 open.)
   for other_path in /sys/class/net/br-*; do
     [ -e "$other_path" ] || continue
     other=${other_path##*/}
@@ -134,8 +133,8 @@ if [ -n "$media_br" ]; then
 fi
 
 # Persist the rules for emergency inspection. Boot persistence is provided by
-# homelab-firewall-neko.service, which re-runs after Docker and recreates bridge
-# names; nothing restores this file automatically.
+# homelab-firewall-neko.timer, which re-runs after Docker and creates bridge
+# rules for new Compose networks; nothing restores this file automatically.
 mkdir -p /etc/iptables
 iptables-save > "$SAVED" 2>/dev/null || true
 
@@ -151,13 +150,22 @@ for path in /sys/class/net/br-*; do
   [ "$br" = "$edge_br" ] && continue
   isolated="$isolated $br"
 done
+for dst in 10.44.0.2 172.17.0.1 192.168.1.0/24 100.64.0.0/10; do
+  iptables -w 10 -C DOCKER-USER -i br-+ -d "$dst" -m comment --comment "$MARKER" -j DROP || {
+    echo "wildcard isolation rule missing -> $dst" >&2
+    exit 1
+  }
+done
+iptables -w 10 -C DOCKER-USER -s 172.18.0.0/16 -m comment --comment "$MARKER-allow-edge" -j RETURN || {
+  echo "edge subnet exemption missing" >&2
+  exit 1
+}
+iptables -w 10 -C DOCKER-USER -m conntrack --ctstate RELATED,ESTABLISHED \
+  -m comment --comment "$MARKER-allow-established" -j RETURN || {
+  echo "established connection exemption missing" >&2
+  exit 1
+}
 for br in $isolated; do
-  for dst in 10.44.0.2 172.17.0.1 192.168.1.0/24 100.64.0.0/10; do
-    iptables -w 10 -C DOCKER-USER -i "$br" -d "$dst" -m comment --comment "$MARKER" -j DROP || {
-      echo "isolation rule missing for $br -> $dst" >&2
-      exit 1
-    }
-  done
   for other in $isolated; do
     [ "$other" = "$br" ] && continue
     iptables -w 10 -C DOCKER-USER -i "$br" -o "$other" -m comment --comment "$MARKER" -j DROP || {

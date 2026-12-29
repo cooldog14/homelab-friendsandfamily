@@ -1,6 +1,7 @@
 [Unit]
 Description=Restic backup
-After=docker.service
+Wants=network-online.target
+After=docker.service network-online.target
 # Cloud backup must still run if the local restic disk is missing; backup.sh
 # checks /mnt/backup only after the offsite snapshot has completed.
 RequiresMountsFor=/mnt/data /mnt/fast

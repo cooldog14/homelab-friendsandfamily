@@ -45,12 +45,19 @@ chmod 700 "$VPS_TMP"
 VPS_PULL_FAILED=
 if $VPS_SSH "sudo cat /etc/caddy/Caddyfile" > "$VPS_TMP/Caddyfile" 2>/dev/null \
 && $VPS_SSH "sudo cat /etc/nftables.conf" > "$VPS_TMP/nftables.conf" 2>/dev/null \
-&& scp -i /root/.ssh/vps-backup -P 4522 -o BatchMode=yes -o ConnectTimeout=15 -r "root@194.58.47.21:/etc/wireguard" "$VPS_TMP/wireguard" 2>/dev/null; then
-  chmod 700 "$VPS_BAK" "$VPS_TMP"; chmod 600 "$VPS_TMP/Caddyfile" "$VPS_TMP/nftables.conf" 2>/dev/null
-  chmod 700 "$VPS_TMP/wireguard" 2>/dev/null; chmod 600 "$VPS_TMP/wireguard/"* 2>/dev/null
-  rm -rf "$VPS_BAK/wireguard"
+&& scp -i /root/.ssh/vps-backup -P 4522 -o BatchMode=yes -o ConnectTimeout=15 -r \
+  "root@194.58.47.21:/etc/wireguard" \
+  "root@194.58.47.21:/etc/caddy/sites" \
+  "root@194.58.47.21:/etc/nftables.d" \
+  "$VPS_TMP/" 2>/dev/null; then
+  chmod 700 "$VPS_BAK" "$VPS_TMP" "$VPS_TMP/wireguard" "$VPS_TMP/sites" "$VPS_TMP/nftables.d" 2>/dev/null
+  chmod 600 "$VPS_TMP/Caddyfile" "$VPS_TMP/nftables.conf" 2>/dev/null
+  chmod 600 "$VPS_TMP/wireguard/"* "$VPS_TMP/sites/"* "$VPS_TMP/nftables.d/"* 2>/dev/null || true
+  rm -rf "$VPS_BAK/wireguard" "$VPS_BAK/sites" "$VPS_BAK/nftables.d"
   mv "$VPS_TMP/Caddyfile" "$VPS_TMP/nftables.conf" "$VPS_BAK"/
   mv "$VPS_TMP/wireguard" "$VPS_BAK/wireguard"
+  mv "$VPS_TMP/sites" "$VPS_BAK/sites"
+  mv "$VPS_TMP/nftables.d" "$VPS_BAK/nftables.d"
   rmdir "$VPS_TMP"
   log "vps pull ok"
 else
@@ -238,6 +245,13 @@ fi
 # Never create a snapshot tagged complete; promote only after clean reads.
 repository_failed=
 run_partial="${PG_FAILED}${SQLITE_FAILED}${QUIESCE_FAILED}${VPS_PULL_FAILED}"
+repo_writable() {
+  dir=$1
+  [ -d "$dir" ] || return 1
+  probe="$dir/.homelab-write-test.$$"
+  if : > "$probe" 2>/dev/null; then rm -f "$probe"; return 0; fi
+  return 1
+}
 backup_repository() {
   read_failed=0
   # A reboot during a run leaves restic locks behind; unlock drops stale locks only.
@@ -320,6 +334,9 @@ fi
 # Never mkdir past this point unguarded: a repo on the root disk would fill it.
 if ! mountpoint -q /mnt/backup; then
   log "local restic mount missing: /mnt/backup"
+  repository_failed="${repository_failed}${repository_failed:+, }local"
+elif ! repo_writable /mnt/backup/restic; then
+  log "local restic repository is not writable: /mnt/backup/restic"
   repository_failed="${repository_failed}${repository_failed:+, }local"
 elif ! (export RESTIC_REPOSITORY=/mnt/backup/restic; backup_repository); then
   repository_failed="${repository_failed}${repository_failed:+, }local"
