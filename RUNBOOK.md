@@ -21,6 +21,39 @@ Recent maintenance entries come first; current procedures and policy are linked
 above, and older dated history follows. Dated entries are evidence, not current
 instructions.
 
+## maintenance 2026-12-29: backup coverage, malice deploy path, CrowdSec provisioning
+
+- Change: `host/backup.sh` dumps Jellyfin `playback_reporting.db` (and
+  `library.db` only if non-empty) while Jellyfin is paused, dumps Codetta
+  `library-added.sqlite3`, archives Stirling `config/` under a brief pause,
+  and excludes those live files from restic; `host/restore-test.sh` validates
+  the new dumps/archive. The VPS pull now includes `/etc/crowdsec` →
+  `/opt/vps-backup/crowdsec`.
+- Change: added `host/smartd-notify`, `host/malice-backup-stats-env.conf`,
+  `deploy/malice.sh` and `make plan SCOPE=malice` / `make malice APPROVE=<sha>`
+  (installs metrics/backup-stats scripts + override, renders and validates
+  `/etc/smartd.conf`, reloads `smartmontools` only when changed). Removed the
+  stale Ansible reference from `host/homelab-backup-stats`.
+- Change: PVE Gotify endpoint server changed from retired
+  `https://gotify.h.malice.biz` to `https://go.1x8.me`;
+  `pvesh create /cluster/notifications/targets/gotify/test` returned success.
+- Change: `vps/bootstrap.sh` provisions CrowdSec 1.8 +
+  `crowdsec-firewall-bouncer-nftables` from packagecloud, installs
+  `vps/crowdsec/{acquis.yaml,config.yaml.local,bouncers/crowdsec-firewall-bouncer.yaml}`,
+  keeps the bouncer API key in the 0600 `.local`, ensures the caddy,
+  base-http-scenarios and http-cve collections, and restarts both services.
+  Live already had this config (hashes match repo); bootstrap was not re-run
+  on the live VPS.
+- Verify: `make check` passed; host deploys for `homelab-backup` and
+  `homelab-backup-stats` and the malice deploy applied (plans now report no
+  changes; live hashes match repo); live SQLite `quick_check` on the new dumps,
+  Stirling archive listing and the CrowdSec VPS pull passed; `crowdsec -t` and
+  bouncer `-t` pass with both services active; `smartmontools` reloaded with
+  the six-disk schedule including `sdc`.
+- Pending: the next successful nightly backup must produce a complete snapshot
+  containing the new dumps/archive/CrowdSec files (the local backup run started
+  before this rollout used the previous script).
+
 ## maintenance 2026-12-27: public 1x8.me landing page
 
 - Change: apex `1x8.me` is now served by public VPS Caddy
