@@ -88,7 +88,7 @@ else
   log "vps pull FAILED (continuing backup without it)"
   # Fail-open for data, fail-loud for awareness: a config drift during a VPS outage
   # would otherwise vanish silently. Never fail the backup over this.
-  alert "vps pull FAILED on $(hostname) (backup continuing without VPS config)"
+  alert "extraction VPS ÉCHOUÉE sur $(hostname) (sauvegarde poursuivie sans la config VPS)"
 fi
 
 PG_FAILED=
@@ -140,25 +140,25 @@ cleanup_live_state() {
   if [ "$FB_PAUSED" != "" ]; then
     docker unpause "$FB_PAUSED" >/dev/null 2>&1 || {
       log "FAILED to unpause $FB_PAUSED"
-      alert "$FB_PAUSED remains paused on $(hostname)"
+      alert "$FB_PAUSED reste en pause sur $(hostname)"
     }
   fi
   if [ "$SUWAYOMI_PAUSED" = 1 ]; then
     docker unpause media-suwayomi-1 >/dev/null 2>&1 || {
       log "FAILED to unpause media-suwayomi-1"
-      alert "media-suwayomi-1 remains paused on $(hostname)"
+      alert "media-suwayomi-1 reste en pause sur $(hostname)"
     }
   fi
   if [ "$JELLYFIN_PAUSED" = 1 ]; then
     docker unpause media-jellyfin-1 >/dev/null 2>&1 || {
       log "FAILED to unpause media-jellyfin-1"
-      alert "media-jellyfin-1 remains paused on $(hostname)"
+      alert "media-jellyfin-1 reste en pause sur $(hostname)"
     }
   fi
   if [ "$STIRLING_PAUSED" = 1 ]; then
     docker unpause docs-stirling-pdf-1 >/dev/null 2>&1 || {
       log "FAILED to unpause docs-stirling-pdf-1"
-      alert "docs-stirling-pdf-1 remains paused on $(hostname)"
+      alert "docs-stirling-pdf-1 reste en pause sur $(hostname)"
     }
   fi
 }

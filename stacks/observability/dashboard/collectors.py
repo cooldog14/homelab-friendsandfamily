@@ -123,7 +123,7 @@ class Store:
         with self._lock:
             # Previous data is deliberately kept: a stale panel with an error
             # banner beats an empty panel.
-            self._error = message or "refresh failed"
+            self._error = message or "actualisation échouée"
 
 
 class Refresher(threading.Thread):
@@ -288,12 +288,20 @@ class Collectors:
                 table[tuple(metric.get(key) for key in keys)] = row["value"]
             return table
 
-        timer = index("homelab_job_timer_active", ("host", "task"))
-        last_run = index("homelab_job_last_run_timestamp_seconds", ("host", "task"))
-        next_run = index("homelab_job_next_run_timestamp_seconds", ("host", "task"))
-        exit_code = index("homelab_job_last_exit_code", ("host", "task"))
-        failed = index("homelab_job_failed", ("host", "task"))
-        missed = index("homelab_job_missed", ("host", "task"))
+        jobs_by_metric: dict[str, dict[tuple, float]] = {}
+        for row in prom.query(
+            '{__name__=~"homelab_job_(timer_active|last_run_timestamp_seconds|'
+            'next_run_timestamp_seconds|last_exit_code|failed|missed)",host="chill-01"}'
+        ):
+            metric = row["metric"]
+            key = (metric.get("__name__"), metric.get("host"), metric.get("task"))
+            jobs_by_metric.setdefault(key[0], {})[key[1:]] = row["value"]
+        timer = jobs_by_metric.get("homelab_job_timer_active", {})
+        last_run = jobs_by_metric.get("homelab_job_last_run_timestamp_seconds", {})
+        next_run = jobs_by_metric.get("homelab_job_next_run_timestamp_seconds", {})
+        exit_code = jobs_by_metric.get("homelab_job_last_exit_code", {})
+        failed = jobs_by_metric.get("homelab_job_failed", {})
+        missed = jobs_by_metric.get("homelab_job_missed", {})
 
         tasks = sorted(set(timer) | set(last_run) | set(next_run) | set(failed) | set(missed))
         jobs = [
@@ -324,34 +332,27 @@ class Collectors:
             for row in prom.query("homelab_wireguard_latest_handshake_seconds")
         ]
 
-        durations = {
-            row["metric"].get("instance"): row["value"]
-            for row in prom.query(
-                'probe_duration_seconds{job=~"blackbox-http|blackbox-private"}'
+        probe_map: dict[tuple, dict] = {}
+        for row in prom.query(
+            '{__name__=~"probe_success|probe_duration_seconds|'
+            'probe_http_status_code|probe_ssl_earliest_cert_expiry",'
+            'job=~"blackbox-http|blackbox-private"}'
+        ):
+            metric = row["metric"]
+            key = (metric.get("job"), metric.get("instance"))
+            probe = probe_map.setdefault(
+                key, {"job": metric.get("job"), "instance": metric.get("instance")}
             )
-        }
-        expiries = {
-            row["metric"].get("instance"): row["value"]
-            for row in prom.query(
-                'probe_ssl_earliest_cert_expiry{job=~"blackbox-http|blackbox-private"}'
-            )
-        }
-        codes = {
-            row["metric"].get("instance"): int(row["value"])
-            for row in prom.query(
-                'probe_http_status_code{job=~"blackbox-http|blackbox-private"}'
-            )
-        }
-        http_probes = [
-            {
-                "instance": row["metric"].get("instance"),
-                "success": row["value"] == 1.0,
-                "duration": durations.get(row["metric"].get("instance")),
-                "code": codes.get(row["metric"].get("instance")),
-                "expires_ts": expiries.get(row["metric"].get("instance")),
-            }
-            for row in prom.query('probe_success{job=~"blackbox-http|blackbox-private"}')
-        ]
+            name = metric.get("__name__")
+            if name == "probe_success":
+                probe["success"] = row["value"] == 1.0
+            elif name == "probe_duration_seconds":
+                probe["duration"] = row["value"]
+            elif name == "probe_http_status_code":
+                probe["code"] = int(row["value"])
+            elif name == "probe_ssl_earliest_cert_expiry":
+                probe["expires_ts"] = row["value"]
+        http_probes = [probe for probe in probe_map.values() if "success" in probe]
 
         repo_keys = ("host", "repository")
         repo_success = index("homelab_backup_stats_success", repo_keys)
@@ -421,58 +422,58 @@ class Collectors:
             with path.open("rb") as source:
                 body = source.read(CONTAINER_FEED_MAX_BYTES + 1)
         except OSError as exc:
-            raise clients.ClientError(f"cannot read host container feed: {exc.strerror}") from exc
+            raise clients.ClientError(f"lecture du flux de conteneurs impossible : {exc.strerror}") from exc
         if len(body) > CONTAINER_FEED_MAX_BYTES:
-            raise clients.ClientError("host container feed exceeds size limit")
+            raise clients.ClientError("flux de conteneurs trop volumineux")
         try:
             feed = json.loads(body)
         except (ValueError, RecursionError) as exc:
-            raise clients.ClientError("invalid host container feed JSON") from exc
+            raise clients.ClientError("JSON du flux de conteneurs invalide") from exc
         if not isinstance(feed, dict) or type(feed.get("version")) is not int or feed["version"] != 1:
-            raise clients.ClientError("unsupported host container feed")
+            raise clients.ClientError("flux de conteneurs non pris en charge")
         stamp = feed.get("collected_at")
         now = time.time()
         if type(stamp) not in (int, float) or not now - CONTAINER_FEED_MAX_AGE <= stamp <= now:
-            raise clients.ClientError("host container feed timestamp is stale or invalid")
+            raise clients.ClientError("horodatage du flux de conteneurs périmé ou invalide")
         rows = feed.get("containers")
         logs = feed.get("logs")
         if not isinstance(rows, list) or not isinstance(logs, dict):
-            raise clients.ClientError("invalid host container feed payload")
+            raise clients.ClientError("contenu du flux de conteneurs invalide")
         # Root-only source, parsed in memory and stripped of configured keys.
         try:
             raw_logs = logs_path.read_bytes()
             if len(raw_logs) > CONTAINER_FEED_MAX_BYTES:
-                raise clients.ClientError("host log feed exceeds size limit")
+                raise clients.ClientError("flux de journaux trop volumineux")
             other = json.loads(raw_logs)
             if other.get("collected_at") != stamp or not isinstance(other.get("logs"), dict):
-                raise ValueError("mismatched log feed")
+                raise ValueError("flux de journaux incohérent")
             logs = other["logs"]
         except (OSError, ValueError, AttributeError) as exc:
-            raise clients.ClientError("cannot read host container feed") from exc
+            raise clients.ClientError("lecture du flux de journaux impossible") from exc
         by_key = {}
         for row in rows:
             if not isinstance(row, dict) or not all(
                 isinstance(row.get(field), str) and row[field]
                 for field in ("name", "stack", "service", "state")
             ):
-                raise clients.ClientError("invalid row in host container feed")
+                raise clients.ClientError("ligne invalide dans le flux de conteneurs")
             if (
                 row.get("health") not in (None, "healthy", "unhealthy", "starting")
                 or type(row.get("created")) is not int
                 or not isinstance(row.get("image_id"), str)
             ):
-                raise clients.ClientError("invalid status in host container feed")
+                raise clients.ClientError("état invalide dans le flux de conteneurs")
             by_key.setdefault(f"{row['stack']}/{row['service']}", row)
 
         secrets = self.settings.secrets
         events = []
         for key, encoded in logs.items():
             if key not in by_key or not isinstance(encoded, str):
-                raise clients.ClientError("invalid log tail in host container feed")
+                raise clients.ClientError("extrait de journal invalide dans le flux de conteneurs")
             try:
                 raw = base64.b64decode(encoded, validate=True)
             except ValueError as exc:
-                raise clients.ClientError("invalid log encoding in host container feed") from exc
+                raise clients.ClientError("encodage de journal invalide dans le flux de conteneurs") from exc
             events.extend(parsers.parse_docker_logs(raw, by_key[key]["service"], secrets))
         self.logs.add(events)
         return {"containers": rows, "by_key": by_key}
@@ -483,7 +484,7 @@ class Collectors:
         path = Path(self.settings.container_feed).with_name("inventory.json")
         data = json.loads(path.read_bytes())
         if not time.time() - 120 <= data["collected_at"] <= time.time():
-            raise clients.ClientError("host inventory is stale")
+            raise clients.ClientError("inventaire de l'hôte périmé")
         return data[section]
 
     def _fetch_routes(self) -> dict:
@@ -497,16 +498,16 @@ class Collectors:
             return {"jellyfin": {"configured": False, "error": None}}
         entry: dict = {"configured": True, "error": None}
         errors: list[str] = []
-        for key, call in (
-            ("session_payload", jellyfin.sessions),
-            ("info_payload", jellyfin.system_info),
-            ("recent_payload", jellyfin.recent),
-            ("playback_metrics", jellyfin.playback_metrics),
+        for key, label, call in (
+            ("session_payload", "sessions", jellyfin.sessions),
+            ("info_payload", "infos", jellyfin.system_info),
+            ("recent_payload", "récents", jellyfin.recent),
+            ("playback_metrics", "lecture", jellyfin.playback_metrics),
         ):
             try:
                 entry[key] = call()
             except clients.ClientError as exc:
-                errors.append(f"{key.split('_')[0]}: {exc}")
+                errors.append(f"{label}: {exc}")
         if errors:
             entry["error"] = "; ".join(errors)
         return {"jellyfin": entry}

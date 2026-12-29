@@ -122,23 +122,23 @@ class ContainerFeedTests(unittest.TestCase):
         self.assertIn('homelab_app_healthy{app="caddy"} 1', self.collector.render_metrics(NOW))
 
         with patch("time.time", return_value=NOW + 46):
-            with self.assertRaisesRegex(clients.ClientError, "timestamp is stale") as error:
+            with self.assertRaisesRegex(clients.ClientError, "horodatage du flux de conteneurs périmé") as error:
                 self.collector._fetch_containers()
         self.collector.containers.set_error(str(error.exception))
         stale = snapshot.build_snapshot(self.collector, self.config, self.settings, NOW + 46)
         self.assertEqual({row["state"] for row in stale["services"]}, {"unknown"})
-        self.assertIn("Host container feed unavailable", {alert["title"] for alert in stale["alerts"]})
+        self.assertIn("Flux de conteneurs indisponible", {alert["title"] for alert in stale["alerts"]})
         self.assertIn('homelab_app_healthy{app="caddy"} 0', self.collector.render_metrics(NOW + 46))
 
     def test_unavailable_or_malformed_feed_fails_without_inventing_a_list(self):
-        with self.assertRaisesRegex(clients.ClientError, "cannot read host container feed"):
+        with self.assertRaisesRegex(clients.ClientError, "lecture du flux de conteneurs impossible"):
             self.collector._fetch_containers()
         self.path.with_name("logs.json").write_text(json.dumps({"version": 1, "collected_at": 1770000000, "logs": {}}))
         for document, reason in (
-            (b"{", "invalid host container feed JSON"),
-            (b'{"version":0}', "unsupported host container feed"),
-            (b'{"version":1,"collected_at":1770000001}', "timestamp is stale or invalid"),
-            (b'{"version":1,"collected_at":1770000000,"containers":[{}],"logs":{}}', "invalid row"),
+            (b"{", "JSON du flux de conteneurs invalide"),
+            (b'{"version":0}', "flux de conteneurs non pris en charge"),
+            (b'{"version":1,"collected_at":1770000001}', "horodatage du flux de conteneurs périmé ou invalide"),
+            (b'{"version":1,"collected_at":1770000000,"containers":[{}],"logs":{}}', "ligne invalide"),
         ):
             with self.subTest(document=document):
                 self.path.write_bytes(document)
@@ -186,7 +186,7 @@ class ContainerFeedTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             host.inventory(parsers, root, bot, root / "missing.json")
         with patch("time.time", return_value=NOW + 121):
-            with self.assertRaisesRegex(clients.ClientError, "stale"):
+            with self.assertRaisesRegex(clients.ClientError, "inventaire de l'hôte périmé"):
                 self.collector._fetch_inventory()
 
     def test_compose_uses_read_only_feed_without_engine_access(self):

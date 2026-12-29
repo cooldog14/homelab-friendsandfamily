@@ -116,13 +116,27 @@ class DashboardConfig:
     def category_order(self) -> dict[str, dict]:
         return {str(row.get("id")): row for row in self.categories}
 
-    def private_url(self, service_id: str) -> str | None:
+    def private_hostname(self, service_id: str) -> str | None:
         host = self.meta(service_id).get("private_host")
-        return f"https://{host}.{self.private_domain}" if host else None
+        if not host:
+            return None
+        host = str(host)
+        return host if "." in host else f"{host}.{self.private_domain}"
+
+    def public_hostname(self, service_id: str) -> str | None:
+        host = self.meta(service_id).get("public_host")
+        if not host:
+            return None
+        host = str(host)
+        return host if "." in host else f"{host}.{self.public_domain}"
+
+    def private_url(self, service_id: str) -> str | None:
+        host = self.private_hostname(service_id)
+        return f"https://{host}" if host else None
 
     def public_url(self, service_id: str) -> str | None:
-        host = self.meta(service_id).get("public_host")
-        return f"https://{host}.{self.public_domain}" if host else None
+        host = self.public_hostname(service_id)
+        return f"https://{host}" if host else None
 
     def local_url(self, service_id: str) -> str | None:
         url = self.meta(service_id).get("local")

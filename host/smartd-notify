@@ -14,7 +14,7 @@ if [ -n "${SMARTD_DEVICE:-}" ]; then
 fi
 
 curl -fsS --max-time 10 -X POST \
-  -F "title=SMART warning on $(hostname)" \
+  -F "title=Alerte SMART sur $(hostname)" \
   -F "message=${msg}" \
   -F "priority=8" \
   "$ALERT_URL" >/dev/null || {

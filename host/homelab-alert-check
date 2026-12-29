@@ -26,8 +26,8 @@ esac
 # Priority 1 keeps the daily proof quiet in the Gotify UI.
 code=$(printf 'url = %s\n' "$ALERT_URL" | curl -sS --config - -o /dev/null -w '%{http_code}' --max-time 15 \
   -X POST \
-  -F "title=homelab alert path self-test" \
-  -F "message=Daily delivery proof from $(hostname); no action needed." \
+  -F "title=autotest de la chaîne d'alerte homelab" \
+  -F "message=Preuve de livraison quotidienne depuis $(hostname) ; aucune action requise." \
   -F "priority=1" || true)
 
 if [ "$code" != 200 ]; then

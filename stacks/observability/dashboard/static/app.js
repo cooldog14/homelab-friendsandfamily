@@ -118,13 +118,13 @@
 
   function fmtAge(seconds) {
     if (!num(seconds)) return '—';
-    return fmtDuration(seconds) + ' ago';
+    return 'il y a ' + fmtDuration(seconds);
   }
 
   function fmtIn(seconds) {
     if (!num(seconds)) return '—';
-    if (seconds < 0) return 'overdue ' + fmtDuration(-seconds);
-    return 'in ' + fmtDuration(seconds);
+    if (seconds < 0) return 'en retard de ' + fmtDuration(-seconds);
+    return 'dans ' + fmtDuration(seconds);
   }
 
   const pad2 = (n) => String(n).padStart(2, '0');
@@ -151,7 +151,6 @@
 
   function stateClass(item) {
     if (!item) return 'state-unknown';
-    if (item.internal) return 'state-unknown';
     if (BAD_STATES.has(item.state)) return 'state-alert';
     if (item.state === 'paused') return 'state-warn';
     if (item.health === 'unhealthy') return 'state-alert';
@@ -188,26 +187,28 @@
   }
 
   function stateWord(item) {
-    if (!item) return 'unknown';
-    if (item.state === 'paused') return 'paused';
-    if (BAD_STATES.has(item.state)) return item.state;
+    if (!item) return 'inconnu';
+    if (item.state === 'paused') return 'en pause';
+    if (BAD_STATES.has(item.state)) return {
+      exited: 'arrêté', dead: 'mort', restarting: 'redémarrage', created: 'créé',
+    }[item.state] || item.state;
     if (item.state === 'absent') return 'absent';
-    if (item.health === 'unhealthy') return 'unhealthy';
+    if (item.health === 'unhealthy') return 'en échec';
     const status = (item.probe || {}).status;
-    if (status === 'ok') return 'up';
-    if (status === 'fail') return 'down';
-    if (status === 'unverified') return 'unverified';
-    if (status === 'internal') return 'internal';
-    return 'unknown';
+    if (status === 'ok') return 'en ligne';
+    if (status === 'fail') return 'hors ligne';
+    if (status === 'unverified') return 'non vérifié';
+    if (status === 'internal') return 'interne';
+    return 'inconnu';
   }
 
   /* Why it is down, when Docker can tell us: exit code, OOM, restart count. */
   function detailText(item) {
     const detail = (item || {}).detail || {};
     const bits = [];
-    if (num(detail.exit_code) && item.state !== 'running') bits.push('exit ' + detail.exit_code);
+    if (num(detail.exit_code) && item.state !== 'running') bits.push('code ' + detail.exit_code);
     if (detail.oom_killed) bits.push('oom');
-    if (num(detail.restart_count) && detail.restart_count > 0) bits.push(detail.restart_count + ' restarts');
+    if (num(detail.restart_count) && detail.restart_count > 0) bits.push(detail.restart_count + ' redémarrages');
     return bits.join(' · ');
   }
 
@@ -252,12 +253,12 @@
       chip.className = 'status-chip state-ok';
     } else {
       const parts = [];
-      if (summary.alert) parts.push(summary.alert + (summary.alert === 1 ? ' alert' : ' alerts'));
-      if (summary.warn) parts.push(summary.warn + ' warn');
+      if (summary.alert) parts.push(summary.alert + (summary.alert === 1 ? ' alerte' : ' alertes'));
+      if (summary.warn) parts.push(summary.warn + ' avert.');
       chip.textContent = parts.join(' · ');
       chip.className = 'status-chip ' + (summary.alert ? 'state-alert' : 'state-warn');
     }
-    chip.setAttribute('aria-label', 'open the problem list: ' + (summary.total || 0) + ' open');
+    chip.setAttribute('aria-label', 'ouvrir la liste des problèmes : ' + (summary.total || 0) + ' en cours');
   }
 
   /* First moment this client saw the alert: the strip has no history behind it. */
@@ -274,16 +275,16 @@
     /* Derived alerts have no server-side start time: say what we know
        (how long this page has seen it) instead of implying a birth moment. */
     const meta = alert.source === 'prometheus'
-      ? ['prometheus', alert.state || 'firing', elapsed ? 'active ' + elapsed : null]
-      : ['dashboard check', elapsed ? 'seen ' + elapsed : null];
+      ? ['prometheus', alert.state === 'pending' ? 'en attente' : 'en cours', elapsed ? 'active depuis ' + elapsed : null]
+      : ['contrôle dashboard', elapsed ? 'vue depuis ' + elapsed : null];
     const metaText = meta.filter(Boolean).join(' · ');
     const href = '#' + String(alert.href || 'alerts').replace(/^#/, '');
     return h('div', { class: 'alert alert-' + (alert.severity === 'alert' ? 'alert' : 'warn') },
-      h('div', { class: 'title', text: alert.title || 'alert' }),
+      h('div', { class: 'title', text: alert.title || 'alerte' }),
       h('div', { class: 'detail', text: alert.detail || '' }),
       h('div', { class: 'alert-meta' },
         h('span', { text: metaText }),
-        h('a', { href: href, text: 'jump to section' }))
+        h('a', { href: href, text: 'aller à la section' }))
     );
   }
 
@@ -305,17 +306,17 @@
       ' · prometheus ' + prometheus.length;
 
     if (!derived.length && !prometheus.length) {
-      strip.appendChild(h('div', { class: 'nominal', text: 'all monitored checks nominal' }));
+      strip.appendChild(h('div', { class: 'nominal', text: 'tous les contrôles sont nominaux' }));
       return;
     }
     strip.appendChild(h('div', { class: 'alert-block' },
-      h('h3', { text: 'Dashboard checks' }),
+      h('h3', { text: 'Contrôles du dashboard' }),
       derived.length
         ? derived.map(alertCard)
-        : h('div', { class: 'empty', text: 'every dashboard check passes' })));
+        : h('div', { class: 'empty', text: 'tous les contrôles du dashboard passent' })));
     if (prometheus.length) {
       strip.appendChild(h('div', { class: 'alert-block' },
-        h('h3', { text: 'Prometheus alerts' }),
+        h('h3', { text: 'Alertes Prometheus' }),
         prometheus.map(alertCard)));
     }
   }
@@ -331,11 +332,11 @@
   }
 
   function hostTable(nodes) {
-    if (!nodes.length) return h('div', { class: 'empty', text: 'no host metrics yet' });
+    if (!nodes.length) return h('div', { class: 'empty', text: 'aucune métrique d’hôte' });
     return h('div', { class: 'table-wrap' }, h('table', {},
       h('thead', {}, h('tr', {},
-        h('th', { text: 'host' }), h('th', { text: 'state' }),
-        h('th', { class: 'right', text: 'cpu' }), h('th', { class: 'right', text: 'mem' }))),
+        h('th', { text: 'hôte' }), h('th', { text: 'état' }),
+        h('th', { class: 'right', text: 'cpu' }), h('th', { class: 'right', text: 'mémoire' }))),
       h('tbody', {}, nodes.map((node) => h('tr', {},
         h('td', { class: 'mono', text: node.name || '—' }),
         h('td', {
@@ -343,19 +344,19 @@
             state: node.up ? 'running' : 'exited',
             probe: { status: node.up ? 'ok' : 'fail' },
           }),
-        }, h('span', { class: 'dot' }), node.up ? 'up' : 'down'),
+        }, h('span', { class: 'dot' }), node.up ? 'en ligne' : 'hors ligne'),
         h('td', { class: 'right mono', text: fmtPct(node.cpu_pct, 1) + '%' }),
         h('td', { class: 'right mono', text: fmtPct(node.mem_pct, 1) + '%' })
       )))));
   }
 
   function consumerTable(rows, kind) {
-    if (!rows || !rows.length) return h('div', { class: 'empty', text: 'no container metrics yet' });
+    if (!rows || !rows.length) return h('div', { class: 'empty', text: 'aucune métrique de conteneur' });
     const max = Math.max(...rows.map((row) => (kind === 'cpu' ? row.cpu_pct : row.mem_bytes) || 0), 1);
     return h('div', { class: 'table-wrap' }, h('table', {},
       h('thead', {}, h('tr', {},
-        h('th', { text: 'container' }),
-        h('th', { class: 'right', text: kind === 'cpu' ? 'cpu' : 'memory' }),
+        h('th', { text: 'conteneur' }),
+        h('th', { class: 'right', text: kind === 'cpu' ? 'cpu' : 'mémoire' }),
         h('th', { text: '' }))),
       h('tbody', {}, rows.map((row) => {
         const value = kind === 'cpu' ? row.cpu_pct : row.mem_bytes;
@@ -367,7 +368,7 @@
           h('td', {}, h('progress', {
             value: num(value) ? value : 0,
             max: max,
-            attrs: { 'aria-label': 'share of the busiest container' },
+            attrs: { 'aria-label': 'part du conteneur le plus actif' },
           })));
       }))));
   }
@@ -379,17 +380,17 @@
     const nodes = telemetry.nodes || [];
     const chill = nodes.find((n) => n.name === 'chill-01') || {};
     $('telemetry-meta').textContent = telemetry.updated_at
-      ? 'updated ' + fmtAge((Date.now() - new Date(telemetry.updated_at).getTime()) / 1000)
-      : 'waiting for prometheus';
+      ? 'mis à jour ' + fmtAge((Date.now() - new Date(telemetry.updated_at).getTime()) / 1000)
+      : 'en attente de Prometheus';
     if (telemetry.error) {
       body.appendChild(h('div', { class: 'panel-note state-alert', text: 'prometheus: ' + telemetry.error }));
     }
 
     body.appendChild(h('div', { class: 'grid grid-4' },
-      metricCard('CPU', fmtPct(chill.cpu_pct, 1), '%', chill.up ? 'chill-01' : 'chill-01 down'),
-      metricCard('Memory', fmtPct(chill.mem_pct, 1), '%', chill.up ? 'chill-01' : 'chill-01 down'),
-      metricCard('Network in', fmtBytes(chill.net_rx, '/s'), '', 'eth0'),
-      metricCard('Network out', fmtBytes(chill.net_tx, '/s'), '', 'eth0')
+      metricCard('CPU', fmtPct(chill.cpu_pct, 1), '%', chill.up ? 'chill-01' : 'chill-01 hors ligne'),
+      metricCard('Mémoire', fmtPct(chill.mem_pct, 1), '%', chill.up ? 'chill-01' : 'chill-01 hors ligne'),
+      metricCard('Réseau entrant', fmtBytes(chill.net_rx, '/s'), '', 'eth0'),
+      metricCard('Réseau sortant', fmtBytes(chill.net_tx, '/s'), '', 'eth0')
     ));
 
     const diskRows = (telemetry.disks || []).map((disk) => {
@@ -407,31 +408,31 @@
           value: num(disk.used_pct) ? Math.min(100, disk.used_pct) : 0,
           max: 100,
           class: cls,
-          'aria-label': 'used percent on ' + disk.mountpoint,
+          'aria-label': 'pourcentage utilisé sur ' + disk.mountpoint,
         }))
       );
     });
 
     body.appendChild(h('div', { class: 'grid grid-2' },
       h('div', {},
-        h('h3', { text: 'Filesystems' }),
+        h('h3', { text: 'Systèmes de fichiers' }),
         diskRows.length
           ? h('div', { class: 'table-wrap' }, h('table', {},
             h('thead', {}, h('tr', {},
-              h('th', { text: 'mount' }), h('th', { class: 'right', text: 'used' }),
-              h('th', { class: 'right', text: 'size' }), h('th', { class: 'right', text: 'free' }),
+              h('th', { text: 'montage' }), h('th', { class: 'right', text: 'utilisé' }),
+              h('th', { class: 'right', text: 'taille' }), h('th', { class: 'right', text: 'libre' }),
               h('th', { text: '' }))),
             h('tbody', {}, diskRows)))
-          : h('div', { class: 'empty', text: 'no filesystem metrics' })
+          : h('div', { class: 'empty', text: 'aucune métrique de système de fichiers' })
       ),
       h('div', {},
-        h('h3', { text: 'Host' }),
+        h('h3', { text: 'Hôte' }),
         hostTable(nodes))
     ));
 
     body.appendChild(h('div', { class: 'grid grid-2' },
       h('div', {}, h('h3', { text: 'Top CPU' }), consumerTable(telemetry.top_cpu, 'cpu')),
-      h('div', {}, h('h3', { text: 'Top memory' }), consumerTable(telemetry.top_mem, 'mem'))
+      h('div', {}, h('h3', { text: 'Top mémoire' }), consumerTable(telemetry.top_mem, 'mem'))
     ));
   }
 
@@ -440,8 +441,8 @@
   function serviceRow(item, kind) {
     const links = h('div', { class: 'links' });
     const wanted = kind === 'host'
-      ? [['private', 'open']]
-      : [['private', 'private'], ['public', 'public'], ['local', 'lan']];
+      ? [['private', 'ouvrir']]
+      : [['private', 'privé'], ['public', 'public'], ['local', 'lan']];
     for (const [key, label] of wanted) {
       const url = (item.links || {})[key];
       const node = linkNode(url, label);
@@ -458,9 +459,9 @@
       (isProblem(item) ? ' bad' : isWarning(item) ? ' warn-row' : '');
 
     const image = kind === 'host'
-      ? h('div', { class: 'image', text: item.note || 'host' })
+      ? h('div', { class: 'image', text: item.note || 'hôte' })
       : h('div', { class: 'image' },
-        (item.image || 'local build'),
+        (item.image || 'build local'),
         item.image_id ? h('span', { class: 'faint', text: ' · ' + String(item.image_id).slice(0, 12) }) : null,
         item.note ? h('div', { class: 'faint', text: item.note }) : null);
 
@@ -483,8 +484,8 @@
           ? h('button', {
             class: 'mini',
             type: 'button',
-            text: 'logs',
-            attrs: { 'aria-label': 'show logs for ' + item.service },
+            text: 'journaux',
+            attrs: { 'aria-label': 'afficher les journaux de ' + item.service },
             on: { click: () => openLogs(item.service) },
           })
           : null)
@@ -504,16 +505,16 @@
     const problems = services.filter(notNominal).length + hosts.filter(notNominal).length;
     const toggle = $('problems-toggle');
     if (toggle) {
-      toggle.textContent = problems ? 'Problems (' + problems + ')' : 'Problems';
+      toggle.textContent = problems ? 'Problèmes (' + problems + ')' : 'Problèmes';
       toggle.classList.toggle('state-alert', problems > 0);
     }
-    const hostLabel = hosts.length === 1 ? '1 host' : hosts.length + ' hosts';
-    $('services-meta').textContent = services.length + ' compose services · ' +
-      running + ' running · ' + hostLabel +
-      (problems ? ' · ' + problems + ' not serving' : '');
+    const hostLabel = hosts.length === 1 ? '1 hôte' : hosts.length + ' hôtes';
+    $('services-meta').textContent = services.length + ' services compose · ' +
+      running + ' en marche · ' + hostLabel +
+      (problems ? ' · ' + problems + ' hors service' : '');
 
     if (!groups.length) {
-      body.appendChild(h('div', { class: 'empty', text: 'no compose inventory yet' }));
+      body.appendChild(h('div', { class: 'empty', text: 'aucun inventaire Compose' }));
       return;
     }
     for (const group of groups) {
@@ -537,8 +538,8 @@
           h('span', { class: 'dot ' + worst, attrs: { 'aria-hidden': 'true' } }),
           h('h3', { text: group.label || group.id }),
           h('span', { class: 'count', text: String(entries.length) }),
-          bad ? h('span', { class: 'rollup state-alert', text: bad + ' failing' }) : null,
-          warn ? h('span', { class: 'rollup state-warn', text: warn + ' paused/absent' }) : null),
+          bad ? h('span', { class: 'rollup state-alert', text: bad + ' en échec' }) : null,
+          warn ? h('span', { class: 'rollup state-warn', text: warn + ' en pause/absent' }) : null),
         entries.map((item) => serviceRow(item, item.stack ? 'service' : 'host'))));
     }
     restoreScroll(body);
@@ -547,7 +548,7 @@
   // --------------------------------------------------------------- media --
 
   function notConfigured(varName) {
-    return h('div', { class: 'nominal', text: 'not configured — add ' + varName + ' to observability .env' });
+    return h('div', { class: 'nominal', text: 'non configuré — ajouter ' + varName + ' au .env observability' });
   }
 
   function streamRow(stream) {
@@ -565,8 +566,8 @@
       h('td', {}, h('span', { class: 'badge ' + (stream.method === 'Transcode' ? 'transcode' : 'direct'), text: stream.method || '—' })),
       h('td', {},
         runtime
-          ? h('progress', { value: Math.min(position, runtime), max: runtime, 'aria-label': 'playback position' })
-          : h('span', { class: 'faint', text: stream.paused ? 'paused' : '—' }),
+          ? h('progress', { value: Math.min(position, runtime), max: runtime, 'aria-label': 'position de lecture' })
+          : h('span', { class: 'faint', text: stream.paused ? 'en pause' : '—' }),
         h('div', { class: 'faint mono', text: runtime ? fmtDuration(position) + ' / ' + fmtDuration(runtime) : '' }))
     );
   }
@@ -577,8 +578,8 @@
     const media = data.media || {};
     const jellyfin = media.jellyfin || {};
     $('media-meta').textContent = jellyfin.configured
-      ? (jellyfin.active || 0) + ' active stream(s)'
-      : 'jellyfin not configured';
+      ? (jellyfin.active || 0) + ' flux actif(s)'
+      : 'Jellyfin non configuré';
 
     const left = h('div', {});
     left.appendChild(h('h3', { text: 'Jellyfin' + (jellyfin.version ? ' · ' + jellyfin.version : '') }));
@@ -587,25 +588,25 @@
     } else {
       if (jellyfin.error) left.appendChild(h('div', { class: 'panel-note state-warn', text: jellyfin.error }));
       left.appendChild(h('div', { class: 'stat-row' },
-        h('span', { class: 'stat' }, 'active ', h('b', { text: String(jellyfin.active || 0) })),
-        h('span', { class: 'stat' }, 'direct ', h('b', { text: String(jellyfin.direct || 0) })),
-        h('span', { class: 'stat' }, 'transcode ', h('b', { text: String(jellyfin.transcode || 0) }))
+        h('span', { class: 'stat' }, 'actifs ', h('b', { text: String(jellyfin.active || 0) })),
+        h('span', { class: 'stat' }, 'directs ', h('b', { text: String(jellyfin.direct || 0) })),
+        h('span', { class: 'stat' }, 'transcodages ', h('b', { text: String(jellyfin.transcode || 0) }))
       ));
       const streams = jellyfin.streams || [];
       left.appendChild(streams.length
         ? h('div', { class: 'table-wrap' }, h('table', {},
           h('thead', {}, h('tr', {},
-            h('th', { text: 'user' }), h('th', { text: 'device' }),
-            h('th', { text: 'title' }), h('th', { text: 'mode' }), h('th', { text: 'progress' }))),
+            h('th', { text: 'utilisateur' }), h('th', { text: 'appareil' }),
+            h('th', { text: 'titre' }), h('th', { text: 'mode' }), h('th', { text: 'progression' }))),
           h('tbody', {}, streams.map(streamRow))))
-        : h('div', { class: 'empty', text: 'nothing streaming' }));
-      left.appendChild(h('h3', { text: 'Recently added' }));
+        : h('div', { class: 'empty', text: 'aucun flux en cours' }));
+      left.appendChild(h('h3', { text: 'Ajouts récents' }));
       left.appendChild((jellyfin.recent || []).length
         ? h('ul', { class: 'list' }, jellyfin.recent.map((item) =>
           h('li', {},
             h('div', { text: item.series ? item.series + ' — ' + item.title : item.title || '—' }),
             h('div', { class: 'faint mono', text: [item.type, item.year, fmtDate(item.created)].filter(Boolean).join(' · ') }))))
-        : h('div', { class: 'empty', text: 'no recent additions' }));
+        : h('div', { class: 'empty', text: 'aucun ajout récent' }));
     }
 
     body.appendChild(left);
@@ -621,10 +622,10 @@
     const repos = backups.repos || [];
     const jobs = backups.jobs || [];
     const markers = backups.markers || [];
-    $('backups-meta').textContent = repos.length + ' repositories · ' + jobs.length + ' guarded jobs';
+    $('backups-meta').textContent = repos.length + ' dépôts · ' + jobs.length + ' tâches surveillées';
 
     if (!repos.length) {
-      body.appendChild(h('div', { class: 'panel-note faint', text: 'no repository stats yet — homelab-backup-stats writes them every 6 h' }));
+      body.appendChild(h('div', { class: 'panel-note faint', text: 'aucune statistique de dépôt — homelab-backup-stats les écrit toutes les 6 h' }));
     }
     body.appendChild(h('div', { class: 'grid grid-3' }, repos.map((repo) => {
       const marker = markers.find((m) => m.host === repo.host);
@@ -635,36 +636,36 @@
       return h('div', { class: 'metric' },
         h('div', { class: 'label', text: repo.host + ' · ' + repo.repository }),
         h('div', { class: 'value ' + state, text: num(repo.latest_age) ? fmtDuration(repo.latest_age) : '—' }),
-        h('div', { class: 'sub', text: 'latest snapshot · ' + fmtBytes(repo.latest_snapshot_bytes) }),
-        h('div', { class: 'sub', text: (num(repo.snapshot_count) ? repo.snapshot_count : '?') + ' snapshots · ' + fmtBytes(repo.size_bytes) + ' repo' }),
-        h('div', { class: 'sub', text: 'stats ' + (num(repo.stats_age) ? fmtAge(repo.stats_age) : 'never') }),
-        marker ? h('div', { class: 'sub', text: 'last success ' + fmtAge(marker.age) }) : null
+        h('div', { class: 'sub', text: 'dernier instantané · ' + fmtBytes(repo.latest_snapshot_bytes) }),
+        h('div', { class: 'sub', text: (num(repo.snapshot_count) ? repo.snapshot_count : '?') + ' instantanés · ' + fmtBytes(repo.size_bytes) + ' dépôt' }),
+        h('div', { class: 'sub', text: 'stats ' + (num(repo.stats_age) ? fmtAge(repo.stats_age) : 'jamais') }),
+        marker ? h('div', { class: 'sub', text: 'dernier succès ' + fmtAge(marker.age) }) : null
       );
     })));
 
-    body.appendChild(h('h3', { text: 'Guarded jobs' }));
+    body.appendChild(h('h3', { text: 'Tâches surveillées' }));
     body.appendChild(jobs.length
       ? h('div', { class: 'table-wrap tall', dataset: { scroll: 'jobs' } }, h('table', {},
         h('thead', {}, h('tr', {},
-          h('th', { text: 'host' }), h('th', { text: 'task' }), h('th', { text: 'timer' }),
-          h('th', { text: 'last run' }), h('th', { text: 'next run' }),
-          h('th', { class: 'right', text: 'exit' }), h('th', { text: 'state' }))),
+          h('th', { text: 'hôte' }), h('th', { text: 'tâche' }), h('th', { text: 'timer' }),
+          h('th', { text: 'dernière exécution' }), h('th', { text: 'prochaine exécution' }),
+          h('th', { class: 'right', text: 'sortie' }), h('th', { text: 'état' }))),
         h('tbody', {}, jobs.map((job) => {
           const bad = job.failed || job.missed || job.timer_active === false;
           return h('tr', {},
             h('td', { class: 'mono', text: job.host || '—' }),
             h('td', { class: 'mono', text: job.task || '—' }),
             h('td', { class: job.timer_active ? 'state-ok' : 'state-alert' },
-              h('span', { class: 'dot' }), job.timer_active ? 'active' : 'inactive'),
+              h('span', { class: 'dot' }), job.timer_active ? 'actif' : 'inactif'),
             h('td', { class: 'mono muted', text: job.last_run ? fmtDate(job.last_run) : '—' }),
             h('td', { class: 'mono muted', text: fmtIn(job.next_run_in) }),
             h('td', { class: 'right mono', text: num(job.exit_code) ? String(job.exit_code) : '—' }),
             h('td', { class: bad ? 'state-alert' : 'state-ok' },
               h('span', { class: 'dot' }),
-              job.failed ? 'failed' : job.missed ? 'missed' : job.timer_active === false ? 'inactive' : 'ok')
+              job.failed ? 'échec' : job.missed ? 'retard' : job.timer_active === false ? 'inactif' : 'ok')
           );
         }))))
-      : h('div', { class: 'empty', text: 'no job metrics yet' }));
+      : h('div', { class: 'empty', text: 'aucune métrique de tâche' }));
     restoreScroll(body);
   }
 
@@ -681,7 +682,7 @@
         click: async () => {
           button.disabled = true;
           out.className = 'mono muted';
-          out.textContent = 'pinging…';
+          out.textContent = 'ping en cours…';
           try {
             const response = await fetch('/api/tailscale/ping', {
               method: 'POST',
@@ -721,29 +722,29 @@
     const tailscale = network.tailscale || {};
     const peers = tailscale.peers || [];
     $('network-meta').textContent = tailscale.available
-      ? peers.length + ' tailscale peers'
-      : 'tailscale unavailable';
+      ? peers.length + ' pairs tailscale'
+      : 'tailscale indisponible';
 
     const left = h('div', {});
     left.appendChild(h('h3', { text: 'Tailscale' }));
     if (!tailscale.available) {
-      left.appendChild(h('div', { class: 'nominal', text: 'LocalAPI unavailable — the rest of the dashboard is unaffected' }));
+      left.appendChild(h('div', { class: 'nominal', text: 'API locale indisponible — le reste du dashboard fonctionne' }));
     } else {
       left.appendChild(h('div', { class: 'stat-row' },
-        h('span', { class: 'stat' }, 'self ', h('b', { text: (tailscale.self || {}).name || '—' })),
+        h('span', { class: 'stat' }, 'soi ', h('b', { text: (tailscale.self || {}).name || '—' })),
         h('span', { class: 'stat' }, 'ip ', h('b', { class: 'ip', text: (tailscale.self || {}).ip || '—' }))
       ));
       left.appendChild(h('div', { class: 'table-wrap', dataset: { scroll: 'peers' } }, h('table', {},
         h('thead', {}, h('tr', {},
-          h('th', { text: 'host' }), h('th', { text: 'ip' }), h('th', { text: 'state' }),
-          h('th', { text: 'path' }), h('th', { text: 'last seen' }), h('th', { text: 'ping' }))),
+          h('th', { text: 'hôte' }), h('th', { text: 'ip' }), h('th', { text: 'état' }),
+          h('th', { text: 'chemin' }), h('th', { text: 'vu pour la dernière fois' }), h('th', { text: 'ping' }))),
         h('tbody', {}, peers.map((peer) => h('tr', {},
           h('td', { class: 'mono', text: peer.name || peer.id }),
           h('td', { class: 'mono', text: peer.ip || '—' }),
           h('td', { class: peer.online ? 'state-ok' : 'state-unknown' },
-            h('span', { class: 'dot' }), peer.online ? 'online' : 'offline'),
-          h('td', { class: 'mono muted', text: peer.direct ? 'direct' : (peer.relay || 'relay') }),
-          h('td', { class: 'mono muted', text: peer.online ? 'now' : fmtAge(peer.last_seen ? (Date.now() / 1000 - peer.last_seen) : null) }),
+            h('span', { class: 'dot' }), peer.online ? 'en ligne' : 'hors ligne'),
+          h('td', { class: 'mono muted', text: peer.direct ? 'direct' : (peer.relay || 'relais') }),
+          h('td', { class: 'mono muted', text: peer.online ? 'maintenant' : fmtAge(peer.last_seen ? (Date.now() / 1000 - peer.last_seen) : null) }),
           pingCell(peer)
         ))))));
     }
@@ -753,35 +754,35 @@
     const wireguard = network.wireguard || [];
     right.appendChild(wireguard.length
       ? h('div', { class: 'table-wrap' }, h('table', {},
-        h('thead', {}, h('tr', {}, h('th', { text: 'peer' }), h('th', { text: 'handshake' }), h('th', { text: 'state' }))),
+        h('thead', {}, h('tr', {}, h('th', { text: 'pair' }), h('th', { text: 'échange' }), h('th', { text: 'état' }))),
         h('tbody', {}, wireguard.map((peer) => {
           const stale = num(peer.age) && peer.age > 600;
           return h('tr', {},
             h('td', { class: 'mono', text: String(peer.peer || '').slice(0, 16) }),
             h('td', { class: 'mono muted', text: fmtAge(peer.age) }),
-            h('td', { class: stale ? 'state-warn' : 'state-ok' }, h('span', { class: 'dot' }), stale ? 'stale' : 'fresh'));
+            h('td', { class: stale ? 'state-warn' : 'state-ok' }, h('span', { class: 'dot' }), stale ? 'périmé' : 'frais'));
         }))))
-      : h('div', { class: 'empty', text: 'no WireGuard metrics' }));
+      : h('div', { class: 'empty', text: 'aucune métrique WireGuard' }));
     body.appendChild(h('div', { class: 'split' }, left, right));
 
-    body.appendChild(h('h3', { text: 'Proxy routes' }));
+    body.appendChild(h('h3', { text: 'Routes proxy' }));
     const routes = network.routes || [];
     body.appendChild(h('div', { class: 'table-wrap', dataset: { scroll: 'routes' } }, h('table', {},
       h('thead', {}, h('tr', {},
-        h('th', { text: 'exposure' }), h('th', { text: 'host' }), h('th', { text: 'upstream' }),
-        h('th', { text: 'status' }), h('th', { class: 'right', text: 'latency' }), h('th', { class: 'right', text: 'tls' }))),
+        h('th', { text: 'exposition' }), h('th', { text: 'hôte' }), h('th', { text: 'amont' }),
+        h('th', { text: 'état' }), h('th', { class: 'right', text: 'latence' }), h('th', { class: 'right', text: 'tls' }))),
       h('tbody', {}, routes.map((route) => {
         const ok = route.status === 'ok';
         const cls = ok ? 'state-ok' : route.status === 'fail' ? 'state-alert' : 'state-unknown';
         return h('tr', {},
-          h('td', { class: 'mono muted', text: route.exposure }),
+          h('td', { class: 'mono muted', text: route.exposure === 'private' ? 'privé' : 'public' }),
           h('td', { class: 'mono', text: route.host || '—' }),
           h('td', { class: 'mono muted', text: route.upstream || '—' }),
-          h('td', { class: cls }, h('span', { class: 'dot' }), route.status || 'unknown'),
+          h('td', { class: cls }, h('span', { class: 'dot' }), route.status === 'ok' ? 'en ligne' : route.status === 'fail' ? 'hors ligne' : 'inconnu'),
           h('td', { class: 'right mono', text: num(route.latency_ms) ? Math.round(route.latency_ms) + ' ms' : '—' }),
           h('td', { class: 'right mono', text: num(route.tls_days) ? route.tls_days.toFixed(0) + ' d' : '—' }));
       })))));
-    body.appendChild(h('div', { class: 'panel-note faint', text: 'public routes are judged by the blackbox probe on chill-01 (hairpin), not from the internet' }));
+    body.appendChild(h('div', { class: 'panel-note faint', text: 'les routes publiques sont jugées par la sonde blackbox sur chill-01 (hairpin), pas depuis Internet' }));
     restoreScroll(body);
   }
 
@@ -805,9 +806,9 @@
       select.value = wanted.includes(current) ? current : 'all';
       state.filters.service = select.value;
     }
-    $('logs-meta').textContent = logs.length + ' events · newest first';
+    $('logs-meta').textContent = logs.length + ' événements · plus récents en premier';
     if (!logs.length) {
-      body.appendChild(h('div', { class: 'empty', text: 'no log events collected yet' }));
+      body.appendChild(h('div', { class: 'empty', text: 'aucun événement de journal collecté' }));
       return;
     }
     for (const event of logs) {
@@ -844,23 +845,23 @@
     clear(body);
     const git = data.git || {};
     const inventory = data.inventory || {};
-    $('config-meta').textContent = inventory.stacks + ' stacks · ' +
+    $('config-meta').textContent = inventory.stacks + ' piles · ' +
       (inventory.ports || []).length + ' ports · ' + (inventory.volumes || []).length + ' volumes';
 
     body.appendChild(h('div', { class: 'grid grid-2' },
       h('div', {},
-        h('h3', { text: 'Source tree at deploy' }),
+        h('h3', { text: 'Arbre source au déploiement' }),
         definitionList([
-          ['commit', git.commit || 'unknown'],
-          ['branch', git.branch || 'unknown'],
-          ['subject', git.subject || 'unknown'],
-          ['deployed', git.deployed_at ? fmtDate(git.deployed_at) : 'unknown'],
-          ['dirty', git.dirty === null || git.dirty === undefined ? 'unknown' : git.dirty ? 'yes' : 'no'],
+          ['commit', git.commit || 'inconnu'],
+          ['branche', git.branch || 'inconnue'],
+          ['sujet', git.subject || 'inconnu'],
+          ['déployé', git.deployed_at ? fmtDate(git.deployed_at) : 'inconnu'],
+          ['modifié', git.dirty === null || git.dirty === undefined ? 'inconnu' : git.dirty ? 'oui' : 'non'],
         ])),
       h('div', {},
-        h('h3', { text: 'Inventory' }),
+        h('h3', { text: 'Inventaire' }),
         definitionList([
-          ['stacks', String(inventory.stacks || 0)],
+          ['piles', String(inventory.stacks || 0)],
           ['services', String(inventory.services || 0)],
           ['ports', String((inventory.ports || []).length)],
           ['volumes', String((inventory.volumes || []).length)],
@@ -872,8 +873,8 @@
     body.appendChild(ports.length
       ? h('div', { class: 'table-wrap', dataset: { scroll: 'ports' } }, h('table', { class: 'alloc-table' },
         h('thead', {}, h('tr', {},
-          h('th', { text: 'stack / service' }), h('th', { text: 'host ip' }),
-          h('th', { class: 'right', text: 'host' }), h('th', { class: 'right', text: 'container' }),
+          h('th', { text: 'pile / service' }), h('th', { text: 'ip hôte' }),
+          h('th', { class: 'right', text: 'hôte' }), h('th', { class: 'right', text: 'conteneur' }),
           h('th', { text: 'proto' }), h('th', { text: 'note' }))),
         h('tbody', {}, ports.map((row) => {
           const search = [row.stack, row.service, row.host_ip, row.host_port, row.container_port, row.note]
@@ -890,15 +891,15 @@
             h('td', { class: 'mono muted', text: row.proto || 'tcp' }),
             h('td', { class: 'muted', text: row.note || '' }));
         }))))
-      : h('div', { class: 'empty', text: 'no declared ports' }));
+      : h('div', { class: 'empty', text: 'aucun port déclaré' }));
 
     body.appendChild(h('h3', { class: 'alloc-title', text: 'Volumes' }));
     const volumes = inventory.volumes || [];
     body.appendChild(volumes.length
       ? h('div', { class: 'table-wrap', dataset: { scroll: 'volumes' } }, h('table', { class: 'alloc-table' },
         h('thead', {}, h('tr', {},
-          h('th', { text: 'stack / service' }), h('th', { text: 'source' }),
-          h('th', { text: 'target' }), h('th', { text: 'mode' }))),
+          h('th', { text: 'pile / service' }), h('th', { text: 'source' }),
+          h('th', { text: 'cible' }), h('th', { text: 'mode' }))),
         h('tbody', {}, volumes.map((row) => {
           const search = [row.stack, row.service, row.source, row.target, row.mode]
             .filter((v) => v !== null && v !== undefined).join(' ').toLowerCase();
@@ -908,11 +909,11 @@
                 h('span', { class: 'stack', text: row.stack }),
                 h('span', { class: 'sep', text: '/' }),
                 h('span', { class: 'service', text: row.service }))),
-            h('td', { class: 'mono muted wrap', text: row.source || 'anonymous' }),
+            h('td', { class: 'mono muted wrap', text: row.source || 'anonyme' }),
             h('td', { class: 'mono wrap', text: row.target || '' }),
             h('td', { class: 'mono muted', text: row.mode || 'rw' }));
         }))))
-      : h('div', { class: 'empty', text: 'no declared volumes' }));
+      : h('div', { class: 'empty', text: 'aucun volume déclaré' }));
     restoreScroll(body);
   }
 
@@ -939,8 +940,8 @@
       servicesBody,
       'services-no-match',
       state.filters.problems && !needle
-        ? 'no service is failing; switch Problems off to see the full directory'
-        : 'no service matches this filter',
+        ? 'aucun service en échec ; désactiver Problèmes pour voir tout le répertoire'
+        : 'aucun service ne correspond à ce filtre',
       visible === 0 && (Boolean(needle) || state.filters.problems)
     );
     for (const row of document.querySelectorAll('#config-body tbody tr[data-search]')) {
@@ -954,7 +955,7 @@
     emptyNote(
       logsBody,
       'logs-no-match',
-      'no log line matches this filter',
+      'aucune ligne de journal ne correspond à ce filtre',
       shownLogs === 0 && logsBody.querySelectorAll('.log').length > 0
     );
     state.selection = -1;
@@ -1069,7 +1070,7 @@
     renderConfig(data);
     applyFilter();
     const git = data.git || {};
-    $('commit').textContent = 'commit ' + (git.short || 'unknown') + (git.dirty ? '+' : '');
+    $('commit').textContent = 'commit ' + (git.short || 'inconnu') + (git.dirty ? '+' : '');
   }
 
   // ------------------------------------------------------------------ poll --
@@ -1090,7 +1091,7 @@
       state.error = null;
       render();
     } catch (err) {
-      state.error = err && err.name === 'AbortError' ? 'request timed out' : String(err && err.message ? err.message : err);
+      state.error = err && err.name === 'AbortError' ? 'délai de requête dépassé' : String(err && err.message ? err.message : err);
     } finally {
       clearTimeout(timer);
       state.lastAttempt = Date.now();
@@ -1111,13 +1112,13 @@
       const age = (Date.now() - state.lastOk) / 1000;
       stale = age * 1000 > STALE_MS;
       if (stale) {
-        kind.textContent = 'DATA STALE';
-        detail.textContent = '— last update ' + fmtAge(age);
+        kind.textContent = 'DONNÉES PÉRIMÉES';
+        detail.textContent = '— dernière mise à jour ' + fmtAge(age);
       }
     } else if (state.lastAttempt) {
       stale = true;
-      kind.textContent = 'NO DATA';
-      detail.textContent = '— first snapshot failed: ' + (state.error || 'unknown error');
+      kind.textContent = 'AUCUNE DONNÉE';
+      detail.textContent = '— premier instantané en échec : ' + (state.error || 'erreur inconnue');
     }
     heartbeat.className = 'heartbeat ' + (stale ? 'dead' : state.lastOk ? 'live' : '');
     banner.classList.toggle('hidden', !stale);

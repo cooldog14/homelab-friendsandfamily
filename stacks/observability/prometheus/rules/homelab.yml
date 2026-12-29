@@ -15,7 +15,7 @@ groups:
         annotations:
           priority: "8"
           summary: "Hôte ne répond plus: {{ $labels.instance }}"
-          description: "L'exporter de l'hôte {{ $labels.instance }} est down depuis 2 minutes."
+          description: "L'exporter de l'hôte {{ $labels.instance }} est hors ligne depuis 2 minutes."
       - alert: ContainerOOMKilled
         expr: sum by (name) (increase(container_oom_events_total[1h])) > 0
         for: 1m
@@ -30,8 +30,8 @@ groups:
         labels: {severity: warning}
         annotations:
           priority: "5"
-          summary: "Container OOM counters missing"
-          description: "The container_oom_events_total series is absent, so the existing OOM rules cannot detect container OOM events."
+          summary: "Compteurs OOM des conteneurs absents"
+          description: "La série container_oom_events_total est absente : les règles OOM existantes ne peuvent plus détecter les événements OOM."
       - alert: KernelOOMKill
         expr: increase(node_vmstat_oom_kill[1h]) > 0
         for: 1m
@@ -46,7 +46,7 @@ groups:
         labels: {severity: warning}
         annotations:
           priority: "5"
-          summary: "Cible Prometheus down: {{ $labels.job }}"
+          summary: "Cible Prometheus hors ligne : {{ $labels.job }}"
           description: "{{ $labels.instance }} ne répond plus."
       - alert: PublicEndpointDown
         expr: probe_success{job="blackbox-http"} == 0
@@ -54,8 +54,8 @@ groups:
         labels: {severity: critical}
         annotations:
           priority: "8"
-          summary: "Endpoint public down: {{ $labels.instance }}"
-          description: "Le probe HTTP échoue depuis 2 minutes."
+          summary: "Endpoint public hors ligne : {{ $labels.instance }}"
+          description: "La sonde HTTP échoue depuis 2 minutes."
       - alert: TLSCertExpiringSoon
         expr: probe_ssl_earliest_cert_expiry{job="blackbox-http"} > 0 and probe_ssl_earliest_cert_expiry{job="blackbox-http"} - time() < 14 * 24 * 3600
         for: 1h
@@ -70,8 +70,8 @@ groups:
         labels: {severity: warning}
         annotations:
           priority: "5"
-          summary: "Vhost privé down: {{ $labels.instance }}"
-          description: "Le probe HTTPS privé échoue depuis 5 minutes (Caddy ou son upstream)."
+          summary: "Vhost privé hors ligne : {{ $labels.instance }}"
+          description: "La sonde HTTPS privée échoue depuis 5 minutes (Caddy ou son amont)."
       - alert: TLSCertExpiringSoonPrivate
         # One wildcard certificate (1x8.me) serves every private vhost; aggregate
         # to avoid a burst of duplicate alerts.
@@ -115,8 +115,8 @@ groups:
         labels: {severity: critical}
         annotations:
           priority: "8"
-          summary: "Sauvegarde restic > 48h: {{ $labels.host }}"
-          description: "La source {{ $labels.source }} sur {{ $labels.host }} n'a pas reussi depuis plus de 48h."
+          summary: "Sauvegarde restic > 48h : {{ $labels.host }}"
+          description: "La source {{ $labels.source }} sur {{ $labels.host }} n'a pas réussi depuis plus de 48h."
       - alert: BackupMetricMissing
         expr: absent(homelab_backup_last_success_timestamp_seconds{host="chill-01"}) or absent(homelab_backup_last_success_timestamp_seconds{host="malice"})
         for: 1h
@@ -165,32 +165,35 @@ groups:
         labels: {severity: critical}
         annotations:
           priority: "8"
-          summary: "Dépôt restic périmé: {{ $labels.repository }} sur {{ $labels.host }}"
-          description: "Le snapshot le plus récent du dépôt a plus de 48h."
+          summary: "Dépôt restic périmé : {{ $labels.repository }} sur {{ $labels.host }}"
+          description: "Le dernier instantané du dépôt date de plus de 48h."
       - alert: BackupStatsFailing
         expr: homelab_backup_stats_success == 0
         for: 1h
         labels: {severity: warning}
         annotations:
           priority: "5"
-          summary: "Stats restic en échec: {{ $labels.repository }} sur {{ $labels.host }}"
-          description: "restic snapshots/stats échoue; le marqueur de sauvegarde peut rester frais."
+          summary: "Statistiques restic en échec : {{ $labels.repository }} sur {{ $labels.host }}"
+          description: "Les commandes restic snapshots/stats échouent ; le marqueur de sauvegarde peut rester frais."
       - alert: BackupStatsStale
         expr: time() - homelab_backup_stats_timestamp_seconds > 12 * 3600
         for: 1h
         labels: {severity: warning}
         annotations:
           priority: "5"
-          summary: "Stats restic périmées: {{ $labels.repository }} sur {{ $labels.host }}"
+          summary: "Statistiques restic périmées : {{ $labels.repository }} sur {{ $labels.host }}"
           description: "Aucun rafraîchissement depuis plus de 12h."
       - alert: BackupRepositoryEmpty
+        # Un dépôt neuf (nouveau disque) reste vide pendant la première
+        # sauvegarde complète, jusqu'à 12 h. BackupStale couvre l'absence de
+        # sauvegarde réussie au-delà de 48 h.
         expr: homelab_backup_snapshot_count == 0
-        for: 1h
+        for: 12h
         labels: {severity: critical}
         annotations:
           priority: "8"
-          summary: "Dépôt restic vide: {{ $labels.repository }} sur {{ $labels.host }}"
-          description: "Le dépôt ne contient aucun snapshot."
+          summary: "Dépôt restic vide : {{ $labels.repository }} sur {{ $labels.host }}"
+          description: "Le dépôt ne contient aucun instantané depuis plus de 12 heures."
       - alert: WireGuardHandshakeStale
         # Covers the always-on VPS tunnel (wg0).
         expr: time() - homelab_wireguard_latest_handshake_seconds{interface="wg0"} > 600
@@ -198,8 +201,8 @@ groups:
         labels: {severity: warning}
         annotations:
           priority: "5"
-          summary: "Handshake WireGuard > 10 minutes"
-          description: "Le peer {{ $labels.peer }} n'a pas effectué de handshake WireGuard depuis {{ $value | humanizeDuration }}."
+          summary: "Échange WireGuard > 10 minutes"
+          description: "Le pair {{ $labels.peer }} n'a pas effectué d'échange WireGuard depuis {{ $value | humanizeDuration }}."
       - alert: ContainerRestartLoop
         expr: changes(container_start_time_seconds{name!=""}[15m]) > 2
         for: 5m
@@ -219,16 +222,17 @@ groups:
           priority: "5"
           summary: "Mémoire hyperviseur < 10%"
           description: "Il reste {{ $value | humanizePercentage }} de mémoire disponible sur malice."
-      # Swap-in means the host is under real pressure: pages were already
-      # evicted, so latency is degrading even if MemAvailable looks fine.
+      # Some swap-in is normal when old pages are read back; sustained swap-in
+      # at a meaningful rate means the host is under real memory pressure.
+      # This rule used to fire on any rate > 0, including a few pages per hour.
       - alert: HypervisorSwapIn
-        expr: rate(node_vmstat_pswpin{job="malice"}[5m]) > 0
+        expr: rate(node_vmstat_pswpin{job="malice"}[15m]) > 5
         for: 10m
         labels: {severity: warning}
         annotations:
           priority: "5"
-          summary: "Swap entrant actif sur malice"
-          description: "{{ $value | printf \"%.0f\" }} pages/s récupérées du swap depuis 10 minutes."
+          summary: "Swap entrant soutenu sur malice"
+          description: "{{ printf \"%.1f\" $value }} pages/s récupérées du swap en moyenne sur 15 minutes."
       # --- Delivery pipeline self-monitoring --------------------------------
       # The bridge exports cumulative counters as GaugeValue. alerts_invalid is
       # only incremented with --debug, so detect dropped alerts as the gap
@@ -243,7 +247,7 @@ groups:
         annotations:
           priority: "8"
           summary: "Pont Alertmanager: alertes non livrées"
-          description: "{{ $value | printf \"%.0f\" }} alertes reçues n'ont été ni livrées à Gotify ni comptées en échec (annotations manquantes ou payload invalide)."
+          description: "{{ $value | printf \"%.0f\" }} alertes reçues n'ont été ni livrées à Gotify ni comptées en échec (annotations manquantes ou contenu invalide)."
       - alert: AlertmanagerBridgeDispatchFailing
         expr: increase(alertmanager_gotify_bridge_alerts_failed[15m]) > 0
         for: 5m
@@ -259,7 +263,7 @@ groups:
         annotations:
           priority: "8"
           summary: "Gotify indisponible ou dégradé"
-          description: "Le bridge ne joint pas /health de Gotify, ou son état n'est pas green: aucune alerte ne peut être livrée."
+          description: "Le pont ne joint pas /health de Gotify, ou son état n'est pas vert : aucune alerte ne peut être livrée."
       # Local watchdog: host/alert-path-check.sh verifies the whole chain every
       # five minutes independently of Prometheus and writes this textfile
       # gauge. It also fails a systemd unit (OnFailure=notify@), so a dead
@@ -278,8 +282,8 @@ groups:
         labels: {severity: warning}
         annotations:
           priority: "5"
-          summary: "Application unhealthy: {{ $labels.app }}"
-          description: "The authenticated API or fresh container health check has failed for five minutes."
+          summary: "Application en mauvaise santé : {{ $labels.app }}"
+          description: "L'API authentifiée ou le contrôle de santé récent du conteneur échoue depuis cinq minutes."
       - alert: ApplicationHealthStale
         expr: |
           time() - homelab_app_check_timestamp_seconds > 300
@@ -288,61 +292,61 @@ groups:
         labels: {severity: warning}
         annotations:
           priority: "5"
-          summary: "Application health stale: {{ $labels.app }}"
-          description: "An expected application health check is missing or more than five minutes old."
+          summary: "Contrôle de santé d'application périmé : {{ $labels.app }}"
+          description: "Un contrôle de santé attendu est absent ou date de plus de cinq minutes."
       - alert: ExecutableDownloadPayload
         expr: homelab_download_executable_files > 0
         for: 5m
         labels: {severity: warning}
         annotations:
           priority: "5"
-          summary: "Executable payload in downloads"
-          description: "Executable suffixes or headers were found; inspect escaped paths in the payload scanner journal. Nothing was deleted."
+          summary: "Charge exécutable dans les téléchargements"
+          description: "Des suffixes ou en-têtes exécutables ont été trouvés ; inspecter les chemins échappés dans le journal du scanner. Rien n'a été supprimé."
       - alert: DownloadPayloadScanFailed
         expr: homelab_download_payload_scan_success == 0
         for: 10m
         labels: {severity: warning}
         annotations:
           priority: "5"
-          summary: "Download payload scan failed"
-          description: "A root is missing or a permission/I/O failure prevents a complete scan; no reassuring zero is published."
+          summary: "Échec du scan des téléchargements"
+          description: "Une racine est manquante ou une erreur de permission ou d'E/S empêche un scan complet ; aucun zéro rassurant n'est publié."
       - alert: DownloadPayloadScanStale
         expr: time() - homelab_download_payload_scan_timestamp_seconds > 900 or absent(homelab_download_payload_scan_timestamp_seconds) or absent(homelab_download_payload_scan_success)
         for: 5m
         labels: {severity: warning}
         annotations:
           priority: "5"
-          summary: "Download payload scan stale or missing"
-          description: "The download payload scan timestamp is missing or older than fifteen minutes."
+          summary: "Scan des téléchargements périmé ou absent"
+          description: "L'horodatage du scan est absent ou date de plus de quinze minutes."
       - alert: WireGuardCollectionFailed
         expr: homelab_wireguard_collect_success{host="chill-01",interface="wg0"} == 0 or homelab_wireguard_peer_count{host="chill-01",interface="wg0"} == 0 or absent(homelab_wireguard_collect_success{host="chill-01",interface="wg0"}) or absent(homelab_wireguard_peer_count{host="chill-01",interface="wg0"}) or absent(homelab_wireguard_latest_handshake_seconds{host="chill-01",interface="wg0"})
         for: 10m
         labels: {severity: warning}
         annotations:
           priority: "5"
-          summary: "WireGuard runtime collection missing or failed"
-          description: "chill-01 wg0 has no observed peers, a failed runtime query, or missing expected metrics."
+          summary: "Collecte WireGuard absente ou en échec"
+          description: "chill-01 wg0 n'a aucun pair observé, la requête d'exécution a échoué ou des métriques attendues manquent."
       - alert: SystemdFailedUnits
         expr: homelab_systemd_failed_units > 0
         for: 5m
         labels: {severity: warning}
         annotations:
           priority: "5"
-          summary: "Failed systemd units: {{ $labels.host }}"
-          description: "At least one systemd unit is failed; inspect systemctl --failed and its journal."
+          summary: "Unités systemd en échec : {{ $labels.host }}"
+          description: "Au moins une unité systemd est en échec ; consulter systemctl --failed et son journal."
       - alert: SystemdCollectionFailed
         expr: homelab_systemd_collect_success == 0 or absent(homelab_systemd_collect_success{host="chill-01"}) or absent(homelab_systemd_collect_success{host="malice"})
         for: 10m
         labels: {severity: warning}
         annotations:
           priority: "5"
-          summary: "Systemd collection failed: {{ $labels.host }}"
-          description: "The failed-unit collector returned an error or the expected host series is missing."
+          summary: "Collecte systemd en échec : {{ $labels.host }}"
+          description: "Le collecteur d'unités en échec a renvoyé une erreur ou la série attendue pour l'hôte manque."
       - alert: HostMetricsStale
         expr: time() - homelab_metrics_timestamp_seconds > 900 or absent(homelab_metrics_timestamp_seconds{host="chill-01"}) or absent(homelab_metrics_timestamp_seconds{host="malice"})
         for: 5m
         labels: {severity: warning}
         annotations:
           priority: "5"
-          summary: "Host textfile metrics stale: {{ $labels.host }}"
-          description: "The host metric timestamp is missing or older than fifteen minutes."
+          summary: "Métriques textfile de l'hôte périmées : {{ $labels.host }}"
+          description: "L'horodatage des métriques de l'hôte est absent ou date de plus de quinze minutes."

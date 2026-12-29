@@ -134,7 +134,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             body = parsers.json_dumps(payload).encode("utf-8")
         except (TypeError, ValueError) as exc:
-            body = json.dumps({"error": f"serialization failed: {exc}"}).encode("utf-8")
+            body = json.dumps({"error": f"échec de sérialisation : {exc}"}).encode("utf-8")
             status = HTTPStatus.INTERNAL_SERVER_ERROR
         self._headers(int(status), "application/json; charset=utf-8", len(body))
         self._write_body(body)
@@ -150,11 +150,11 @@ class Handler(BaseHTTPRequestHandler):
             size = int(length)
         except ValueError:
             self.close_connection = True
-            self._error(HTTPStatus.BAD_REQUEST, "invalid Content-Length")
+            self._error(HTTPStatus.BAD_REQUEST, "Content-Length invalide")
             return None
         if size < 0 or size > MAX_BODY:
             self.close_connection = True
-            self._error(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "body too large")
+            self._error(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "corps trop volumineux")
             return None
         return self.rfile.read(size)
 
@@ -186,9 +186,9 @@ class Handler(BaseHTTPRequestHandler):
             self._static(*STATIC_FILES[path])
             return
         if path.startswith("/api/"):
-            self._error(HTTPStatus.NOT_FOUND, "unknown endpoint")
+            self._error(HTTPStatus.NOT_FOUND, "endpoint inconnu")
             return
-        self._error(HTTPStatus.NOT_FOUND, "not found")
+        self._error(HTTPStatus.NOT_FOUND, "introuvable")
 
     def do_HEAD(self) -> None:  # noqa: N802
         self.do_GET()
@@ -202,18 +202,18 @@ class Handler(BaseHTTPRequestHandler):
             self._tailscale_ping(body)
             return
         if path.startswith("/api/"):
-            self._error(HTTPStatus.NOT_FOUND, "unknown endpoint")
+            self._error(HTTPStatus.NOT_FOUND, "endpoint inconnu")
             return
-        self._error(HTTPStatus.METHOD_NOT_ALLOWED, "method not allowed")
+        self._error(HTTPStatus.METHOD_NOT_ALLOWED, "méthode non autorisée")
 
     def do_PUT(self) -> None:  # noqa: N802
-        self._error(HTTPStatus.METHOD_NOT_ALLOWED, "method not allowed")
+        self._error(HTTPStatus.METHOD_NOT_ALLOWED, "méthode non autorisée")
 
     def do_DELETE(self) -> None:  # noqa: N802
-        self._error(HTTPStatus.METHOD_NOT_ALLOWED, "method not allowed")
+        self._error(HTTPStatus.METHOD_NOT_ALLOWED, "méthode non autorisée")
 
     def do_PATCH(self) -> None:  # noqa: N802
-        self._error(HTTPStatus.METHOD_NOT_ALLOWED, "method not allowed")
+        self._error(HTTPStatus.METHOD_NOT_ALLOWED, "méthode non autorisée")
 
     # -- handlers --------------------------------------------------------- #
 
@@ -224,19 +224,19 @@ class Handler(BaseHTTPRequestHandler):
             )
         except Exception as exc:  # noqa: BLE001 - never leak a traceback to the browser
             print(f"dashboard: snapshot failed: {exc}", file=sys.stderr)
-            self._error(HTTPStatus.SERVICE_UNAVAILABLE, "snapshot unavailable")
+            self._error(HTTPStatus.SERVICE_UNAVAILABLE, "instantané indisponible")
             return
         self._json(payload)
 
     def _static(self, filename: str, content_type: str) -> None:
         path = (STATIC_DIR / filename).resolve()
         if STATIC_DIR.resolve() not in path.parents and path.parent != STATIC_DIR.resolve():
-            self._error(HTTPStatus.FORBIDDEN, "forbidden")
+            self._error(HTTPStatus.FORBIDDEN, "interdit")
             return
         try:
             body = path.read_bytes()
         except OSError:
-            self._error(HTTPStatus.NOT_FOUND, "not found")
+            self._error(HTTPStatus.NOT_FOUND, "introuvable")
             return
         self._headers(HTTPStatus.OK, content_type, len(body))
         self._write_body(body)
@@ -245,18 +245,18 @@ class Handler(BaseHTTPRequestHandler):
         try:
             request = json.loads(body.decode("utf-8") or "{}")
         except (UnicodeDecodeError, json.JSONDecodeError):
-            self._error(HTTPStatus.BAD_REQUEST, "invalid JSON body")
+            self._error(HTTPStatus.BAD_REQUEST, "corps JSON invalide")
             return
         peer_id = request.get("id") if isinstance(request, dict) else None
         if not isinstance(peer_id, str) or not peer_id:
-            self._error(HTTPStatus.BAD_REQUEST, "id is required")
+            self._error(HTTPStatus.BAD_REQUEST, "id requis")
             return
 
         status = self.dashboard.collectors.network.get() or {}
         peers = {str(peer.get("id")): peer for peer in status.get("peers") or []}
         peer = peers.get(peer_id)
         if not peer or not peer.get("ip"):
-            self._error(HTTPStatus.NOT_FOUND, "unknown peer")
+            self._error(HTTPStatus.NOT_FOUND, "pair inconnu")
             return
 
         gate = self.dashboard.gate
@@ -268,7 +268,7 @@ class Handler(BaseHTTPRequestHandler):
                     "path": "error",
                     "endpoint": None,
                     "derp": None,
-                    "error": f"rate limited, retry in {retry:.1f}s",
+                    "error": f"trop de requêtes, réessayer dans {retry:.1f}s",
                 },
                 HTTPStatus.TOO_MANY_REQUESTS,
             )
@@ -283,7 +283,7 @@ class Handler(BaseHTTPRequestHandler):
                     "path": "error",
                     "endpoint": None,
                     "derp": None,
-                    "error": str(exc) or "ping failed",
+                    "error": str(exc) or "ping échoué",
                 }
             )
             return

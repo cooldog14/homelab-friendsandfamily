@@ -587,7 +587,7 @@ class AlertTests(unittest.TestCase):
     def test_container_down_is_hard(self) -> None:
         alerts = by_id(derive(services=[service("jellyfin", state="exited")]))
         self.assertEqual(alerts["container:media/jellyfin"]["severity"], "alert")
-        self.assertIn("exited", alerts["container:media/jellyfin"]["title"])
+        self.assertIn("arrêté", alerts["container:media/jellyfin"]["title"])
 
     def test_unhealthy_is_hard(self) -> None:
         alerts = by_id(derive(services=[service("jellyfin", health="unhealthy")]))
@@ -599,7 +599,7 @@ class AlertTests(unittest.TestCase):
         row["detail"] = {"exit_code": 137, "oom_killed": True, "restart_count": 3}
         alerts = by_id(derive(services=[row]))
         self.assertEqual(alerts["container:media/jellyfin"]["severity"], "alert")
-        self.assertIn("exited", alerts["container:media/jellyfin"]["title"])
+        self.assertIn("arrêté", alerts["container:media/jellyfin"]["title"])
 
     def test_paused_container_is_amber_not_red(self) -> None:
         alerts = by_id(derive(services=[service("jellyfin", state="paused")]))
@@ -668,6 +668,29 @@ class AlertTests(unittest.TestCase):
             CONFIG, routes, {"http_probes": []}, {"available": True, "peers": []}, NOW
         )
         self.assertEqual({row["status"] for row in network["routes"]}, {"unknown"})
+
+    def test_site_and_internal_hosted_services_use_probes(self) -> None:
+        routes = {
+            "private": [{"host": "stt.1x8.me", "upstream": "stt:8400"}],
+            "public": [{"host": "malice.biz", "upstream": "10.44.0.2:8100"}],
+        }
+        infra = {"http_probes": [
+            {"job": "blackbox-private", "instance": "https://stt.1x8.me/health",
+             "success": False, "code": 503},
+            {"job": "blackbox-http", "instance": "https://malice.biz",
+             "success": True, "code": 200, "duration": 0.05},
+        ]}
+        inventory = {"compose": {"apps": {"services": {"site": {}, "stt": {}}}}}
+        services = {
+            service["id"]: service
+            for service in snapshot._build_services(CONFIG, inventory, {}, routes, infra, NOW)
+        }
+        self.assertEqual(services["apps/site"]["probe"]["status"], "ok")
+        self.assertEqual(services["apps/site"]["probe"]["code"], 200)
+        self.assertEqual(services["apps/site"]["links"]["public"], "https://malice.biz")
+        self.assertEqual(services["apps/stt"]["probe"]["status"], "fail")
+        self.assertEqual(services["apps/stt"]["probe"]["source"], "private")
+        self.assertTrue(services["apps/stt"]["internal"])
 
     def test_codetta_health_probe_maps_to_route_and_service(self) -> None:
         host = "cd.1x8.me"

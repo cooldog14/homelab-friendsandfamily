@@ -89,7 +89,7 @@
     }
     emptyState = document.createElement('p');
     emptyState.className = 'empty hidden';
-    emptyState.textContent = 'No matching services';
+    emptyState.textContent = 'Aucun service correspondant';
     fragment.appendChild(emptyState);
     servicesBody.appendChild(fragment);
   }
@@ -109,7 +109,7 @@
       visible += groupVisible;
     }
     if (emptyState) {
-      emptyState.textContent = query ? 'No matching services' : '';
+      emptyState.textContent = query ? 'Aucun service correspondant' : '';
       emptyState.classList.toggle('hidden', !(query && visible === 0));
     }
   }
@@ -163,11 +163,11 @@
       : [];
     if (fields.length === 4 && fields.every((v) => typeof v === 'number' && Number.isFinite(v))) {
       weatherBody.textContent =
-        weather.current_c + ' °C now · ' +
-        weather.low_c + '–' + weather.high_c + ' °C today · ' +
-        weather.rain_pct + '% rain';
+        weather.current_c + ' °C maintenant · ' +
+        weather.low_c + '–' + weather.high_c + ' °C aujourd’hui · ' +
+        weather.rain_pct + ' % de pluie';
     } else {
-      weatherBody.textContent = 'Forecast unavailable';
+      weatherBody.textContent = 'Prévisions indisponibles';
     }
   }
 
@@ -203,19 +203,19 @@
   async function loadServices() {
     try {
       const data = await fetchJson('/api/home/services');
-      if (!data || !Array.isArray(data.groups)) throw new Error('invalid response');
+      if (!data || !Array.isArray(data.groups)) throw new Error('réponse invalide');
       if (data.groups.length === 0) {
-        showEmpty('No service links configured');
+        showEmpty('Aucun lien de service configuré');
         return;
       }
       buildServices(data.groups);
       if (!groupViews.length) {
-        showEmpty('No service links configured');
+        showEmpty('Aucun lien de service configuré');
         return;
       }
       applyFilter();
     } catch (err) {
-      showEmpty('Service links unavailable');
+      showEmpty('Liens de services indisponibles');
     }
   }
 

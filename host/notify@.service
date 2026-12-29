@@ -6,4 +6,4 @@ Description=Alert that %i failed
 Type=oneshot
 EnvironmentFile=/etc/homelab.env
 # Keep the token out of argv and propagate curl's exit status to systemd.
-ExecStart=/bin/sh -ec 'test -n "$$ALERT_URL"; echo "url = $$ALERT_URL" | curl -fsS --config - --max-time 15 --retry 2 --retry-max-time 45 -o /dev/null --form-string "message=$$1 failed on %H" --form-string "priority=5"' notify %i
+ExecStart=/bin/sh -ec 'test -n "$$ALERT_URL"; echo "url = $$ALERT_URL" | curl -fsS --config - --max-time 15 --retry 2 --retry-max-time 45 -o /dev/null --form-string "message=Échec de $$1 sur %H" --form-string "priority=5"' notify %i

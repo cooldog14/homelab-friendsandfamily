@@ -4,27 +4,29 @@
 public_domain: malice.biz
 private_domain: 1x8.me
 categories:
-  - {id: media, label: Media, order: 10}
+  - {id: media, label: Médias, order: 10}
   - {id: photos, label: Photos, order: 20}
   - {id: docs, label: Documents, order: 30}
-  - {id: apps, label: "Files & Apps", order: 40}
+  - {id: apps, label: "Fichiers & applis", order: 40}
   - {id: comms, label: Communications, order: 50}
-  - {id: observability, label: Observability, order: 70}
-  - {id: edge, label: "Edge & Network", order: 80}
+  - {id: observability, label: Observabilité, order: 70}
+  - {id: edge, label: "Réseau & accès", order: 80}
   - {id: infra, label: Infrastructure, order: 90}
 stack_categories: {apps: apps, comms: comms, docs: docs, edge: edge,
                   media: media, observability: observability,
                   personal: apps, photos: photos, musicbot: comms}
 services:
-  apps/filebrowser: {label: Files, private_host: fi}
+  apps/site: {label: Site, internal: true, public_host: malice.biz}
+  apps/filebrowser: {label: Fichiers, private_host: fi}
   apps/notes: {label: Notes, private_host: nt}
-  apps/stt: {internal: true, note: "stt.1x8.me · Parakeet Ultra speech-to-text"}
+  apps/stt: {label: "Parakeet STT", internal: true, private_host: stt,
+             note: "stt.1x8.me · reconnaissance vocale Parakeet Ultra"}
   musicbot/lavalink: {internal: true}
   musicbot/lavamusic: {label: Musicbot, private_host: mb, public_host: bot}
 
   docs/stirling-pdf: {label: "Stirling PDF", private_host: pdf}
-  media/aiostreams: {internal: true, note: "SSH tunnel · 127.0.0.1:8300"}
-  observability/pipeline-health: {label: Pipeline health, public_host: health}
+  media/aiostreams: {internal: true, note: "tunnel SSH · 127.0.0.1:8300"}
+  observability/pipeline-health: {label: "Santé du pipeline", public_host: health}
   media/jellyfin: {label: Jellyfin, private_host: jf, public_host: jellyfin,
                    local: "http://192.168.1.200:8096"}
   media/gluetun: {internal: true}
@@ -35,13 +37,13 @@ services:
   photos/immich-db: {internal: true}
   photos/immich-redis: {internal: true}
   observability/gotify: {label: Gotify, private_host: go}
-  observability/prometheus: {internal: true, note: "loopback 127.0.0.1:9091"}
+  observability/prometheus: {internal: true, note: "boucle locale 127.0.0.1:9091"}
   observability/alertmanager: {internal: true}
   observability/alertmanager-gotify-bridge: {internal: true}
   observability/node-exporter: {internal: true}
   observability/cadvisor: {internal: true}
   observability/blackbox-exporter: {internal: true}
-  observability/dashboard: {label: Home, private_host: hm}
+  observability/dashboard: {label: Accueil, private_host: hm}
   personal/vaultwarden: {label: Vaultwarden, private_host: v}
   personal/freshrss: {label: FreshRSS, private_host: r}
   personal/syncthing: {label: Syncthing, private_host: s}
@@ -49,5 +51,5 @@ services:
 extra_services:
   # Only this VM is described here. malice and the VPS keep their own
   # monitoring (Prometheus rules + Gotify) and are not part of this view.
-  - {id: host/chill-01, label: "chill-01 · application VM", category: infra,
+  - {id: host/chill-01, label: "chill-01 · VM applicative", category: infra,
      up_job: node}

@@ -25,8 +25,10 @@ list_private_hosts() {
 
 if [[ ${1:-} == "--config-lint" ]]; then
   PRIVATE_CADDYFILE=${PRIVATE_CADDYFILE:-/opt/stacks/edge/Caddyfile}
+  PROMETHEUS_CONFIG=${PROMETHEUS_CONFIG:-stacks/observability/prometheus/prometheus.yml}
   [[ -f $PRIVATE_CADDYFILE ]] || { echo "FAIL private Caddyfile missing: $PRIVATE_CADDYFILE" >&2; exit 1; }
   [[ -d $PUBLIC_CADDY_SITES_DIR ]] || { echo "FAIL public Caddy sites dir missing: $PUBLIC_CADDY_SITES_DIR" >&2; exit 1; }
+  [[ -f $PROMETHEUS_CONFIG ]] || { echo "FAIL Prometheus config missing: $PROMETHEUS_CONFIG" >&2; exit 1; }
   hosts=$(list_public_hosts)
   [[ -n $hosts ]] || { echo "FAIL no public hosts found in $PUBLIC_CADDY_SITES_DIR" >&2; exit 1; }
   dupes=$(comm -12 <(printf '%s\n' "$hosts") <(list_private_hosts))
@@ -35,6 +37,22 @@ if [[ ${1:-} == "--config-lint" ]]; then
     echo "$dupes" >&2
     exit 1
   fi
+  list_private_hosts | python3 -c '
+import sys, yaml
+hosts = set(sys.stdin.read().split())
+with open(sys.argv[1], encoding="utf-8") as stream:
+    config = yaml.safe_load(stream)
+job = next((row for row in config.get("scrape_configs", []) if row.get("job_name") == "blackbox-private"), None)
+targets = set()
+for group in (job or {}).get("static_configs", []):
+    for target in group.get("targets", []):
+        targets.add(target.split("://", 1)[-1].split("/", 1)[0])
+missing = sorted(hosts - targets)
+extra = sorted(targets - hosts)
+if missing or extra:
+    sys.exit("FAIL blackbox-private probes out of sync: missing=%s extra=%s" % (missing, extra))
+print("private probe coverage ok (%d hosts)" % len(hosts))
+' "$PROMETHEUS_CONFIG"
   echo "public-check config-lint ok"
   exit 0
 fi

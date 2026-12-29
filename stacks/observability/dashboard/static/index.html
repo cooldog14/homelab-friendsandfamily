@@ -1,26 +1,26 @@
 <!doctype html>
-<html lang="en">
+<html lang="fr">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>HOMELAB / HOME</title>
+  <title>HOMELAB / ACCUEIL</title>
   <link rel="stylesheet" href="/static/styles.css">
   <link rel="stylesheet" href="/static/home.css">
   <script src="/static/home.js" defer></script>
 </head>
 <body>
   <header class="topbar">
-    <a href="/ops" class="home-ops-link">Ops</a>
+    <a href="/ops" class="home-ops-link">Admin</a>
     <span class="grow"></span>
-    <span class="brand">HOMELAB<span class="sep">/</span>HOME</span>
+    <span class="brand">HOMELAB<span class="sep">/</span>ACCUEIL</span>
   </header>
 
   <main class="home-shell">
     <div class="home-head">
-      <h1>Home</h1>
-      <label class="home-search-label" for="home-search">Find a service</label>
+      <h1>Accueil</h1>
+      <label class="home-search-label" for="home-search">Trouver un service</label>
       <input id="home-search" type="search" autocomplete="off" spellcheck="false"
-             placeholder="service or hostname">
+             placeholder="service ou nom d'hôte">
     </div>
 
     <section class="panel" id="services" aria-label="Services">
@@ -29,20 +29,20 @@
     </section>
 
     <div class="home-widgets">
-      <section class="panel" id="weather" aria-label="Paris weather">
-        <div class="panel-head"><h2>Paris weather</h2></div>
+      <section class="panel" id="weather" aria-label="Météo à Paris">
+        <div class="panel-head"><h2>Météo à Paris</h2></div>
         <p id="weather-body" class="home-weather"></p>
         <p class="home-attribution"><a href="https://open-meteo.com/">Open-Meteo</a></p>
       </section>
 
-      <section class="panel" id="reading" aria-label="Reading">
-        <div class="panel-head"><h2>Reading</h2></div>
-        <p><a href="https://r.1x8.me/">Open FreshRSS</a></p>
+      <section class="panel" id="reading" aria-label="Lectures">
+        <div class="panel-head"><h2>Lectures</h2></div>
+        <p><a href="https://r.1x8.me/">Ouvrir FreshRSS</a></p>
         <ul id="headline-list" class="home-headlines"></ul>
       </section>
     </div>
   </main>
 
-  <footer>private launcher · tailnet only</footer>
+  <footer>lanceur privé · tailnet uniquement</footer>
 </body>
 </html>

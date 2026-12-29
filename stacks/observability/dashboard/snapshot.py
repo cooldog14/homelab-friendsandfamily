@@ -65,12 +65,12 @@ def _probe_for(
     now: float,
 ) -> dict:
     meta = config.meta(service_id)
-    if meta.get("internal"):
+    host = config.private_hostname(service_id)
+    public_host = config.public_hostname(service_id)
+    if meta.get("internal") and not host and not public_host:
         return {"status": "internal", "source": None}
 
-    private_host = meta.get("private_host")
-    if private_host:
-        host = f"{private_host}.{config.private_domain}"
+    if host:
         route = private_routes.get(host)
         probe = http_probes.get(host)
         if route and probe:
@@ -86,16 +86,14 @@ def _probe_for(
         if route:
             return {"status": "unknown", "source": "private"}
 
-    public_host = meta.get("public_host")
     if public_host:
-        host = f"{public_host}.{config.public_domain}"
-        route = public_routes.get(host)
-        probe = http_probes.get(host)
+        route = public_routes.get(public_host)
+        probe = http_probes.get(public_host)
         if route and probe:
             return {
                 "status": "ok" if probe.get("success") else "fail",
                 "source": "public",
-                "code": None,
+                "code": probe.get("code"),
                 "latency_ms": round((probe.get("duration") or 0) * 1000, 1)
                 if probe.get("duration") is not None
                 else None,
@@ -163,11 +161,15 @@ def _build_services(
 
 def _build_hosts(config: DashboardConfig, infra: dict) -> list[dict]:
     up = (infra or {}).get("up") or {}
-    http_probes = (infra or {}).get("http_probes") or []
-    public_ok = all(probe.get("success") for probe in http_probes) if http_probes else None
+    public_probes = [
+        probe
+        for probe in (infra or {}).get("http_probes") or []
+        if probe.get("job") == "blackbox-http"
+    ]
+    public_ok = all(probe.get("success") for probe in public_probes) if public_probes else None
     public_latency = (
-        round(max((probe.get("duration") or 0) for probe in http_probes) * 1000, 1)
-        if http_probes
+        round(max((probe.get("duration") or 0) for probe in public_probes) * 1000, 1)
+        if public_probes
         else None
     )
     rows: list[dict] = []
@@ -488,7 +490,7 @@ def _derive_alerts(
         add(
             "alert",
             "prometheus-unreachable",
-            "Prometheus unreachable",
+            "Prometheus injoignable",
             errors["prometheus"],
             "#telemetry",
         )
@@ -496,7 +498,7 @@ def _derive_alerts(
         add(
             "alert",
             "docker-unreachable",
-            "Host container feed unavailable",
+            "Flux de conteneurs indisponible",
             errors["docker"],
             "#services",
         )
@@ -504,7 +506,7 @@ def _derive_alerts(
         add(
             "warn",
             "routes-unreadable",
-            "Caddy routes could not be read",
+            "Routes Caddy illisibles",
             errors["routes"],
             "#network",
         )
@@ -512,7 +514,7 @@ def _derive_alerts(
         add(
             "warn",
             "inventory-unreadable",
-            "Compose inventory could not be read",
+            "Inventaire Compose illisible",
             errors["inventory"],
             "#config",
         )
@@ -520,42 +522,48 @@ def _derive_alerts(
         add(
             "warn",
             "tailscale-unavailable",
-            "Tailscale LocalAPI unavailable",
+            "API locale Tailscale indisponible",
             errors["tailscale"],
             "#network",
         )
 
     for service in services:
         if service["state"] in ("exited", "dead", "restarting", "created"):
+            state_word = {
+                "exited": "arrêté",
+                "dead": "mort",
+                "restarting": "en redémarrage",
+                "created": "créé",
+            }[service["state"]]
             add(
                 "alert",
                 f"container:{service['id']}",
-                f"{service['label']} is {service['state']}",
-                f"{service['id']} ({service['image'] or 'local build'})",
+                f"{service['label']} est {state_word}",
+                f"{service['id']} ({service['image'] or 'build local'})",
                 "#services",
             )
         elif service["state"] == "absent":
             add(
                 "warn",
                 f"container-missing:{service['id']}",
-                f"{service['label']} has no container",
-                f"{service['id']} is declared in Compose but absent from Docker",
+                f"{service['label']} n'a pas de conteneur",
+                f"{service['id']} est déclaré dans Compose mais absent de Docker",
                 "#services",
             )
         if service["state"] == "paused":
             add(
                 "warn",
                 f"container:{service['id']}",
-                f"{service['label']} is paused",
-                f"{service['id']} is paused: it is not serving requests",
+                f"{service['label']} est en pause",
+                f"{service['id']} est en pause : il ne sert aucune requête",
                 "#services",
             )
         if service.get("health") == "unhealthy":
             add(
                 "alert",
                 f"health:{service['id']}",
-                f"{service['label']} is unhealthy",
-                f"{service['id']} healthcheck reports unhealthy",
+                f"{service['label']} est en mauvaise santé",
+                f"le healthcheck de {service['id']} signale un échec",
                 "#services",
             )
 
@@ -564,7 +572,7 @@ def _derive_alerts(
         add(
             "warn",
             "integration:jellyfin",
-            "Jellyfin unreachable",
+            "Jellyfin injoignable",
             section["error"],
             "#media",
         )
@@ -617,7 +625,7 @@ def prometheus_alerts_section(infra: dict) -> list[dict]:
                 "state": state,
                 "title": alert.get("summary") or name or "alert",
                 "detail": alert.get("description")
-                or f"{name} {'firing' if state == 'firing' else 'pending'}",
+                or f"{name} {'en cours' if state == 'firing' else 'en attente'}",
                 "host": alert.get("host"),
                 "since": alert.get("since"),
                 "source": "prometheus",

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="fr">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -10,38 +10,38 @@
 <body>
   <div id="stale" class="stale hidden" role="status" aria-live="polite">
     <span class="dot" aria-hidden="true"></span>
-    <span id="stale-kind">DATA STALE</span>
+    <span id="stale-kind">DONNÉES PÉRIMÉES</span>
     <span id="stale-detail"></span>
   </div>
 
   <header class="topbar">
     <span class="brand">HOMELAB<span class="sep">/</span>ADMIN</span>
-    <a href="/">Home</a>
+    <a href="/">Accueil</a>
     <span id="heartbeat" class="heartbeat" aria-hidden="true"></span>
     <button id="status-chip" class="status-chip state-ok" type="button">nominal</button>
     <span class="grow"></span>
     <span id="commit" class="commit">commit —</span>
     <time id="clock" class="clock">--:--:--</time>
     <span class="quick">
-      <label for="quick-filter" class="hint">filter</label>
+      <label for="quick-filter" class="hint">filtrer</label>
       <input id="quick-filter" type="search" autocomplete="off" spellcheck="false"
-             placeholder="/ or Ctrl-K" aria-label="Filter services, ports and logs">
+             placeholder="/ ou Ctrl-K" aria-label="Filtrer services, ports et journaux">
     </span>
   </header>
 
   <main class="shell">
-    <section class="panel" id="alerts" aria-label="Alerts">
+    <section class="panel" id="alerts" aria-label="Alertes">
       <div class="panel-head">
-        <h2>Alerts</h2>
+        <h2>Alertes</h2>
         <span class="grow"></span>
         <span class="meta" id="alerts-meta"></span>
       </div>
       <div id="alert-strip" class="alert-strip"></div>
     </section>
 
-    <section class="panel" id="telemetry" aria-label="Telemetry">
+    <section class="panel" id="telemetry" aria-label="Télémétrie">
       <div class="panel-head">
-        <h2>Telemetry</h2>
+        <h2>Télémétrie</h2>
         <span class="grow"></span>
         <span class="meta" id="telemetry-meta"></span>
       </div>
@@ -51,48 +51,48 @@
     <section class="panel" id="services" aria-label="Services">
       <div class="panel-head">
         <h2>Services</h2>
-        <button id="problems-toggle" class="filter-btn" type="button" aria-pressed="false">Problems</button>
+        <button id="problems-toggle" class="filter-btn" type="button" aria-pressed="false">Problèmes</button>
         <span class="grow"></span>
         <span class="meta" id="services-meta"></span>
       </div>
       <div id="services-body"></div>
     </section>
 
-    <section class="panel" id="media" aria-label="Media activity">
-      <div class="panel-head"><h2>Media activity</h2><span class="grow"></span><span class="meta" id="media-meta"></span></div>
+    <section class="panel" id="media" aria-label="Activité média">
+      <div class="panel-head"><h2>Activité média</h2><span class="grow"></span><span class="meta" id="media-meta"></span></div>
       <div id="media-body"></div>
     </section>
 
-    <section class="panel" id="backups" aria-label="Backups and jobs">
-      <div class="panel-head"><h2>Backups &amp; jobs</h2><span class="grow"></span><span class="meta" id="backups-meta"></span></div>
+    <section class="panel" id="backups" aria-label="Sauvegardes et tâches">
+      <div class="panel-head"><h2>Sauvegardes &amp; tâches</h2><span class="grow"></span><span class="meta" id="backups-meta"></span></div>
       <div id="backups-body"></div>
     </section>
 
-    <section class="panel" id="network" aria-label="Network">
-      <div class="panel-head"><h2>Network</h2><span class="grow"></span><span class="meta" id="network-meta"></span></div>
+    <section class="panel" id="network" aria-label="Réseau">
+      <div class="panel-head"><h2>Réseau</h2><span class="grow"></span><span class="meta" id="network-meta"></span></div>
       <div id="network-body"></div>
     </section>
 
-    <section class="panel" id="logs" aria-label="Logs">
-      <div class="panel-head"><h2>Logs</h2><span class="grow"></span><span class="meta" id="logs-meta"></span></div>
+    <section class="panel" id="logs" aria-label="Journaux">
+      <div class="panel-head"><h2>Journaux</h2><span class="grow"></span><span class="meta" id="logs-meta"></span></div>
       <div class="toolbar">
-        <div class="group-btns" role="group" aria-label="Minimum severity">
-          <button type="button" data-level="all" aria-pressed="true">All</button>
-          <button type="button" data-level="warn" aria-pressed="false">Warn+</button>
-          <button type="button" data-level="error" aria-pressed="false">Error</button>
+        <div class="group-btns" role="group" aria-label="Sévérité minimale">
+          <button type="button" data-level="all" aria-pressed="true">Tous</button>
+          <button type="button" data-level="warn" aria-pressed="false">Avert.+</button>
+          <button type="button" data-level="error" aria-pressed="false">Erreurs</button>
         </div>
         <label class="faint" for="log-service">service</label>
-        <select id="log-service"><option value="all">all</option></select>
+        <select id="log-service"><option value="all">tous</option></select>
       </div>
       <div id="logs-body" class="log-feed"></div>
     </section>
 
     <section class="panel" id="config" aria-label="Configuration">
-      <div class="panel-head"><h2>Config &amp; inventory</h2><span class="grow"></span><span class="meta" id="config-meta"></span></div>
+      <div class="panel-head"><h2>Configuration &amp; inventaire</h2><span class="grow"></span><span class="meta" id="config-meta"></span></div>
       <div id="config-body"></div>
     </section>
   </main>
 
-  <footer id="footer">read-only snapshot · polled every 5 s · tailnet only</footer>
+  <footer id="footer">instantané en lecture seule · interrogation toutes les 5 s · tailnet uniquement</footer>
 </body>
 </html>

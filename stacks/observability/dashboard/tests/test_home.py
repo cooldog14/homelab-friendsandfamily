@@ -137,18 +137,18 @@ class HomeTests(unittest.TestCase):
         self.assertEqual(
             [group["label"] for group in groups],
             [
-                "Media",
+                "Médias",
                 "Photos",
                 "Documents",
-                "Files & Apps",
+                "Fichiers & applis",
                 "Communications",
-                "Observability",
+                "Observabilité",
             ],
         )
         all_links = [link for group in groups for link in group["links"]]
         by_label = {link["label"]: link["url"] for link in all_links}
         self.assertEqual(by_label["Jellyfin"], "https://jf.1x8.me")
-        self.assertEqual(by_label["Files"], "https://fi.1x8.me")
+        self.assertEqual(by_label["Fichiers"], "https://fi.1x8.me")
         self.assertEqual(by_label["Notes"], "https://nt.1x8.me")
         self.assertEqual(by_label["Vaultwarden"], "https://v.1x8.me")
         self.assertEqual(by_label["FreshRSS"], "https://r.1x8.me")
@@ -156,11 +156,11 @@ class HomeTests(unittest.TestCase):
         urls = [link["url"] for link in all_links]
         self.assertEqual(len(urls), len(set(urls)))
         labels = [link["label"] for link in all_links]
-        for service in ("Jellyfin", "Immich", "Files"):
+        for service in ("Jellyfin", "Immich", "Fichiers"):
             self.assertEqual(labels.count(service), 1, service)
         self.assertFalse(any("home.h.malice.biz" in url or "hm.1x8.me" in url for url in urls))
         self.assertFalse(any("192.168.1.200" in url for url in urls))
-        for absent in ("Home", "Prometheus", "cAdvisor", "Mumble", "Minecraft", "Paperless", "Family files", "Upload drop"):
+        for absent in ("Accueil", "Prometheus", "cAdvisor", "Mumble", "Minecraft", "Paperless", "Family files", "Upload drop"):
             self.assertNotIn(absent, labels)
         for group in groups:
             self.assertTrue(group["links"], group["label"])
@@ -180,7 +180,7 @@ class HomeTests(unittest.TestCase):
         )
         self.assertEqual(
             [link["label"] for link in groups[3]["links"]],
-            ["Files", "FreshRSS", "Notes", "Syncthing", "Vaultwarden"],
+            ["Fichiers", "FreshRSS", "Notes", "Syncthing", "Vaultwarden"],
         )
 
     def test_home_endpoints_do_not_need_monitoring_snapshot(self):
@@ -202,11 +202,11 @@ class HomeTests(unittest.TestCase):
         status, body = self.request(server, "/")
         self.assertEqual(status, 200)
         page = body.decode("utf-8")
-        self.assertIn("<h1>Home</h1>", page)
-        self.assertIn("Find a service", page)
+        self.assertIn("<h1>Accueil</h1>", page)
+        self.assertIn("Trouver un service", page)
         self.assertIn('href="/ops"', page)
-        self.assertIn("Paris weather", page)
-        self.assertIn("Reading", page)
+        self.assertIn("Météo à Paris", page)
+        self.assertIn("Lectures", page)
         self.assertIn("https://r.1x8.me/", page)
         self.assertIn("https://open-meteo.com/", page)
         self.assertNotIn("/static/app.js", page)
@@ -218,7 +218,7 @@ class HomeTests(unittest.TestCase):
             ops = body.decode("utf-8")
             self.assertIn("id=\"alerts\"", ops)
             self.assertIn("id=\"logs\"", ops)
-            self.assertIn('href="/">Home</a>', ops)
+            self.assertIn('href="/">Accueil</a>', ops)
             self.assertIn("/static/app.js", ops)
             self.assertNotIn("/static/home.js", ops)
 
@@ -390,7 +390,7 @@ class HomeTests(unittest.TestCase):
         now[0] = 0.0
         self.assertEqual(self.get_json(failing, "/api/home/weather"), {"weather": None})
         self.assertEqual(self.get_json(failing, "/api/home/headlines"), {"headlines": None})
-        self.assertEqual(self.get_json(failing, "/api/home/services")["groups"][0]["label"], "Media")
+        self.assertEqual(self.get_json(failing, "/api/home/services")["groups"][0]["label"], "Médias")
         self.assertEqual(failures, {"weather": 1, "feed": 1})
 
         now[0] = 59.9

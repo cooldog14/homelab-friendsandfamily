@@ -29,7 +29,7 @@ def _decode(body: bytes) -> Any:
     try:
         return json.loads(body.decode("utf-8", "replace") or "null")
     except json.JSONDecodeError as exc:
-        raise ClientError("invalid JSON from upstream") from exc
+        raise ClientError("JSON invalide depuis l'amont") from exc
 
 
 def http_json(
@@ -79,7 +79,7 @@ class Prometheus:
         url = f"{self.base_url}{path}?{urllib.parse.urlencode(params)}"
         payload = http_json(url, timeout=self.timeout)
         if not isinstance(payload, dict) or payload.get("status") != "success":
-            raise ClientError(f"prometheus: {payload.get('error') if isinstance(payload, dict) else 'bad response'}")
+            raise ClientError(f"prometheus: {payload.get('error') if isinstance(payload, dict) else 'réponse invalide'}")
         return payload.get("data") or {}
 
     def query(self, expression: str) -> list[dict]:
@@ -108,7 +108,7 @@ class Prometheus:
         data = self._api("/api/v1/alerts", {})
         rows = data.get("alerts")
         if not isinstance(rows, list):
-            raise ClientError("prometheus: unexpected alerts payload")
+            raise ClientError("prometheus: charge utile d'alertes inattendue")
         return [row for row in rows if isinstance(row, dict)]
 
 
@@ -169,7 +169,7 @@ class Tailscale(_UnixClient):
     def status(self) -> dict:
         payload = _decode(self._call("GET", "/localapi/v0/status"))
         if not isinstance(payload, dict):
-            raise ClientError("tailscale: unexpected status payload")
+            raise ClientError("tailscale: charge utile de statut inattendue")
         return payload
 
     def ping(self, ip: str) -> dict:
@@ -178,7 +178,7 @@ class Tailscale(_UnixClient):
             self._call("POST", f"/localapi/v0/ping?{query}", limit=64 * 1024)
         )
         if not isinstance(payload, dict):
-            raise ClientError("tailscale: unexpected ping payload")
+            raise ClientError("tailscale: charge utile de ping inattendue")
         return payload
 
 
