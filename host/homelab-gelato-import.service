@@ -1,9 +1,7 @@
 [Unit]
-Description=Import confident Gelato staging matches through Radarr and Sonarr
-Wants=network-online.target
-After=network-online.target docker.service
+Description=Move completed Gelato staging files into the media libraries
 
 [Service]
 Type=oneshot
-ExecStart=/usr/local/bin/homelab-gelato-import --add-missing
-TimeoutStartSec=6h
+ExecStart=/usr/local/bin/homelab-gelato-import
+TimeoutStartSec=1h

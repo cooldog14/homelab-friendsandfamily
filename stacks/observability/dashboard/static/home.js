@@ -2,7 +2,7 @@
 
 (() => {
   const OPS_FRAGMENTS = new Set([
-    'alerts', 'telemetry', 'services', 'media', 'pipeline',
+    'alerts', 'telemetry', 'services', 'media',
     'backups', 'network', 'logs', 'config',
   ]);
   const REQUEST_TIMEOUT_MS = 5000;

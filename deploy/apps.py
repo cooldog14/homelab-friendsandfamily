@@ -263,9 +263,6 @@ def verify():
     for url in ('http://127.0.0.1:9091/-/ready', 'http://127.0.0.1:9093/-/ready',
                 'https://hm.1x8.me/', 'https://photos.malice.biz/api/server/ping'):
         run('curl', '-fsS', '--max-time', '8', '--retry', '4', '--retry-connrefused', url, label=url)
-    ready = run('docker', 'exec', 'media-flaresolverr-1', 'curl', '-fsS', '--retry', '5', '--retry-connrefused',
-                '--max-time', '5', 'http://127.0.0.1:8191/', label='FlareSolverr readiness')
-    require('ready' in json.loads(ready)['msg'], 'FlareSolverr not ready')
     status = run('curl', '-sS', '--max-time', '8', '--retry', '5', '--retry-connrefused',
                  '-o', '/dev/null', '-w', '%{http_code}', 'http://10.44.0.2:4567/api/v1/settings/about')
     require(status == '401', 'Suwayomi did not reject anonymous access')

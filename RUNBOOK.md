@@ -1467,36 +1467,11 @@ upload and complete backup; Cloudflare remained read-only due sign-in gate.
 
 ## maintenance 2026-12-28: AudioMuse-AI sonic analysis for Jellyfin music
 
-- Change: media stack adds `audiomuse-postgres` (postgres:15.20-alpine),
-  `audiomuse-flask` and `audiomuse-worker` (ghcr.io/neptunehub/audiomuse-ai:3.9.0,
-  CPU-only: the `-nvidia` image needs CUDA 13 / driver >= 580; host driver is
-  550 and the GTX 1080 stays with Jellyfin NVENC). No published ports: Jellyfin
-  reaches `http://audiomuse-flask:8000` on the media network and private Caddy
-  exposes `audiomuse.1x8.me` (`audiomuse` alias on homelab-edge). Postgres state
-  `state/audiomuse/postgres` (excluded from restic, nightly dump
-  `/mnt/fast/dumps/audiomuse.sql`), caches `state/audiomuse/plugins-*`, temp
-  audio `/mnt/fast/audiomuse-cache/`; `prepare-dirs.sh` provisions all paths and
-  `host/homelab-backup` was redeployed for the dump/exclude. Blackbox probe
-  `https://audiomuse.1x8.me/api/health` and dashboard tiles added. Release
-  `2f65e08` applied with `PROVISION=media/audiomuse-flask,media/audiomuse-postgres,media/audiomuse-worker`.
-- Jellyfin (state, not git): AudioMuse AI plugin 12.2.0.0 (`targetAbi 12.0.0.0`)
-  in `plugins/AudioMuseAI_12.2.0.0`, BackendUrl `http://audiomuse-flask:8000` +
-  API token; Playback Reporting 19.0.0.0 and LrcLib Lyrics 5.0.0.0 installed.
-  AudioMuse setup: Jellyfin `http://jellyfin:8096`, dedicated `AudioMuse` API key
-  (created via `/Auth/Keys?app=AudioMuse`), user `francis`, library filter
-  `Music: Clean`, auth enabled (`admin` + API token in
-  `state/audiomuse/credentials.json`, 0600). `Music: Clean` similar-items:
-  `AudioMuse AI` (+ `ListenBrainz` for artists); lyric fetcher `LrcLib Lyrics`
-  (metadata only, music bind stays ro).
-- Verify: containers healthy, `https://audiomuse.1x8.me/api/health` 200 through
-  the edge and the blackbox probe, plugin active, `/api/setup` reports
-  `setup_saved` true and `music_libraries: "Music: Clean"`, analysis task queued
-  (`Albums 0/726` = clean albums only), worker ~100% CPU / ~1.8 GiB. Pitfall: the
-  plugin's scheduled task caches BackendUrl at construction; after saving plugin
-  config restart Jellyfin or the task hangs on the default URL. Restarting
-  Jellyfin aborts running `DownloadLyrics`/`AudioNormalization` tasks; both were
-  restarted after the last restart.
-- Rollback: `make rollback SCOPE=apps` restores the previous app config, then
-  remove the three plugin folders under `state/jellyfin-config/plugins/` and
-  restart Jellyfin; `state/audiomuse` and `/mnt/fast/audiomuse-cache` are
-  disposable (analysis rebuilds). No database migration.
+Retired 2026-12-29: AudioMuse-AI containers, `am.1x8.me` route, blackbox probe,
+backup dump, plugin and state were removed by the Arr-stack pruning release
+(commit follows "media: prune Arr stack and AudioMuse, keep Gelato and music").
+The 2026-12-28 release added `audiomuse-postgres/flask/worker` (CPU-only),
+`state/audiomuse`, `/mnt/fast/audiomuse-cache`, the private `am.1x8.me` route
+and Jellyfin plugin `AudioMuseAI_12.2.0.0`; pre-removal config and state are
+archived in `/mnt/data/archive/pre-arr-prune-20261229/`. Playback Reporting and
+LrcLib Lyrics remain installed. No database migration.

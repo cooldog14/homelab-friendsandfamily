@@ -28,18 +28,7 @@ services:
   media/jellyfin: {label: Jellyfin, private_host: jf, public_host: jellyfin,
                    local: "http://192.168.1.200:8096"}
   media/gluetun: {internal: true}
-  media/qbittorrent: {label: qBittorrent, private_host: qb}
-  media/prowlarr: {label: Prowlarr, private_host: pr}
-  media/flaresolverr: {internal: true}
-  media/radarr: {label: Radarr, private_host: rd}
-  media/sonarr: {label: Sonarr, private_host: sn}
-  media/bazarr: {label: Bazarr, private_host: bz}
-  media/jellyseerr: {label: Requests, public_host: requests}
-  media/suggestarr: {label: SuggestArr, private_host: sg}
   media/codetta: {label: Codetta, private_host: cd}
-  media/audiomuse-flask: {label: AudioMuse, private_host: am}
-  media/audiomuse-postgres: {internal: true}
-  media/audiomuse-worker: {internal: true}
   media/suwayomi: {label: Suwayomi, private_host: sw, public_host: mg}
   media/slskd: {label: slskd, private_host: sl}
   photos/immich-server: {label: Immich, private_host: im, public_host: photos}

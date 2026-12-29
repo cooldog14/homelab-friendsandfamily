@@ -75,9 +75,9 @@ Compose, Caddy and scripts remain authoritative when reconciling inventory.
 - WireGuard backends: `chill0` on the VPS <-> `wg0` on `chill-01`
   (`10.44.0.1` <-> `10.44.0.2`, VPS `:51824`) carries public web backends.
 - WireGuard P2P exit: VPS `wg0` (`10.30.0.1:51820`) <-> gluetun on
-  `chill-01` (`10.30.0.4/32`, its tun0). qBittorrent/slskd/prowlarr/
-  flaresolverr egress via the VPS (verified public IP `194.58.47.21`);
-  inbound `6881`/`50300` DNAT to `10.30.0.4`.
+  `chill-01` (`10.30.0.4/32`, its tun0). slskd egresses via the VPS
+  (verified public IP `194.58.47.21`); inbound `50300` DNAT to `10.30.0.4`
+  (legacy `6881` DNAT remains unused).
 - Private app names resolve to chill's Tailscale IP `100.92.173.71` under
   `*.1x8.me`; edge Caddy binds only that address, so they need the tailnet.
   Public `*.malice.biz` and the apex `1x8.me` landing page stay on the VPS.

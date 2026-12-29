@@ -47,8 +47,6 @@ scrape_configs:
     static_configs:
       - targets:
           # Primary private names over the tailnet (chill-01 100.92.173.71).
-          - https://am.1x8.me/api/health
-          - https://bz.1x8.me
           - https://ck.1x8.me
           - https://cd.1x8.me/api/health
           - https://fi.1x8.me
@@ -58,13 +56,8 @@ scrape_configs:
           - https://jf.1x8.me
           - https://mb.1x8.me
           - https://nt.1x8.me/health
-          - https://pr.1x8.me
-          - https://qb.1x8.me
-          - https://rd.1x8.me
           - https://sl.1x8.me
-          - https://sn.1x8.me
           - https://pdf.1x8.me
-          - https://sg.1x8.me
           - https://stt.1x8.me/health
           - https://sw.1x8.me
           - https://v.1x8.me

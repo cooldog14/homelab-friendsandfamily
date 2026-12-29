@@ -82,31 +82,6 @@ class Settings:
                     get("JELLYFIN_URL", "http://jellyfin:8096"),
                     get("JELLYFIN_API_KEY"),
                 ),
-                Integration(
-                    "jellyseerr",
-                    get("JELLYSEERR_URL", "http://jellyseerr:5055"),
-                    get("JELLYSEERR_API_KEY"),
-                ),
-                Integration(
-                    "prowlarr",
-                    get("PROWLARR_URL", "http://prowlarr:9696"),
-                    get("PROWLARR_API_KEY"),
-                ),
-                Integration(
-                    "sonarr",
-                    get("SONARR_URL", "http://sonarr:8989"),
-                    get("SONARR_API_KEY"),
-                ),
-                Integration(
-                    "radarr",
-                    get("RADARR_URL", "http://radarr:7878"),
-                    get("RADARR_API_KEY"),
-                ),
-                Integration(
-                    "bazarr",
-                    get("BAZARR_URL", "http://bazarr:6767"),
-                    get("BAZARR_API_KEY"),
-                ),
             ),
         )
 

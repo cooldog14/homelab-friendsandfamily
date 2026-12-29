@@ -3,10 +3,10 @@
 Public path: internet, then VPS Caddy for TLS, then WireGuard `chill0` on the
 VPS to `wg0` on `chill-01` (`10.44.0.1` to `10.44.0.2`, UDP 51824), then the
 app port. Public hostnames live in `vps/sites/*.caddy`. The VPS also DNATs P2P
-ports 6881 and 50300 to gluetun at `10.30.0.4`.
+port 50300 to gluetun at `10.30.0.4` (legacy 6881 DNAT remains unused).
 
 P2P exit: the VPS `wg0` (`10.30.0.1:51820`) to gluetun (`10.30.0.4`).
-qBittorrent, slskd, Prowlarr and FlareSolverr leave through the VPS public IP.
+slskd leaves through the VPS public IP.
 
 Private path: tailnet client, then `chill-01` Tailscale address
 `100.92.173.71`, then private Caddy, then the app. The firewall hook drops

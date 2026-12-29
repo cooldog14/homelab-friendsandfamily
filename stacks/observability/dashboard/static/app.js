@@ -571,20 +571,11 @@
     );
   }
 
-  function requestList(rows, empty) {
-    if (!rows || !rows.length) return h('div', { class: 'empty', text: empty });
-    return h('ul', { class: 'list' }, rows.map((row) =>
-      h('li', {},
-        h('div', { text: row.title || '—' }),
-        h('div', { class: 'faint mono', text: [row.type, row.requester, fmtDate(row.created)].filter(Boolean).join(' · ') }))));
-  }
-
   function renderMedia(data) {
     const body = $('media-body');
     clear(body);
     const media = data.media || {};
     const jellyfin = media.jellyfin || {};
-    const requests = media.requests || {};
     $('media-meta').textContent = jellyfin.configured
       ? (jellyfin.active || 0) + ' active stream(s)'
       : 'jellyfin not configured';
@@ -617,78 +608,7 @@
         : h('div', { class: 'empty', text: 'no recent additions' }));
     }
 
-    const right = h('div', {});
-    right.appendChild(h('h3', { text: 'Jellyseerr' + (requests.version ? ' · ' + requests.version : '') }));
-    if (!requests.configured) {
-      right.appendChild(notConfigured('DASHBOARD_JELLYSEERR_API_KEY'));
-    } else {
-      if (requests.error) right.appendChild(h('div', { class: 'panel-note state-warn', text: requests.error }));
-      right.appendChild(h('h3', { text: 'Pending' }));
-      right.appendChild(requestList(requests.pending, 'nothing pending'));
-      right.appendChild(h('h3', { text: 'Recently available' }));
-      right.appendChild(requestList(requests.available, 'nothing available yet'));
-    }
-
-    body.appendChild(h('div', { class: 'split' }, left, right));
-  }
-
-  // ------------------------------------------------------------ pipeline --
-
-  function healthList(entry, label) {
-    const items = [];
-    for (const message of entry.errors || []) {
-      items.push(h('li', { class: 'state-alert' }, h('span', { class: 'dot' }), message));
-    }
-    for (const message of entry.warnings || []) {
-      items.push(h('li', { class: 'state-warn' }, h('span', { class: 'dot' }), message));
-    }
-    if (!items.length) items.push(h('li', { class: 'faint', text: label + ' health ok' }));
-    return h('ul', { class: 'list' }, items);
-  }
-
-  function arrPanel(name, label, entry) {
-    const panel = h('div', {});
-    panel.appendChild(h('h3', { text: label + (entry && entry.version ? ' · ' + entry.version : '') }));
-    if (!entry || !entry.configured) {
-      panel.appendChild(notConfigured('DASHBOARD_' + name.toUpperCase() + '_API_KEY'));
-      return panel;
-    }
-    if (entry.error) panel.appendChild(h('div', { class: 'panel-note state-warn', text: entry.error }));
-    panel.appendChild(healthList(entry, label));
-    if (entry.queue) {
-      const stalled = entry.queue.stalled || [];
-      panel.appendChild(h('div', { class: 'stat-row' },
-        h('span', { class: 'stat' }, 'queue ', h('b', { text: String(entry.queue.total || 0) })),
-        h('span', { class: 'stat' }, 'stalled ', h('b', { text: String(stalled.length) }))));
-      if (stalled.length) {
-        panel.appendChild(h('div', { class: 'table-wrap' }, h('table', {},
-          h('thead', {}, h('tr', {},
-            h('th', { text: 'title' }), h('th', { text: 'state' }), h('th', { text: 'error' }))),
-          h('tbody', {}, stalled.map((row) => h('tr', {},
-            h('td', { class: 'wrap', text: row.title || '—' }),
-            h('td', { class: 'mono', text: row.tracked_state || row.status || '—' }),
-            h('td', { class: 'wrap muted', text: row.error || '—' })))))));
-      }
-    }
-    return panel;
-  }
-
-  function renderPipeline(data) {
-    const body = $('pipeline-body');
-    clear(body);
-    const pipeline = data.pipeline || {};
-    const arr = ['prowlarr', 'sonarr', 'radarr'];
-    const configured = arr.filter((name) => pipeline[name] && pipeline[name].configured).length;
-    $('pipeline-meta').textContent = configured + '/' + arr.length + ' integrations configured';
-    body.appendChild(h('div', { class: 'grid grid-3' },
-      arrPanel('prowlarr', 'Prowlarr', pipeline.prowlarr),
-      arrPanel('sonarr', 'Sonarr', pipeline.sonarr),
-      arrPanel('radarr', 'Radarr', pipeline.radarr)
-    ));
-    const seerr = pipeline.jellyseerr || {};
-    if (seerr.configured && seerr.error) {
-      body.appendChild(h('div', { class: 'panel-note state-warn', text: 'jellyseerr: ' + seerr.error }));
-    }
+    body.appendChild(left);
   }
 
   // ------------------------------------------------------------- backups --
@@ -1143,7 +1063,6 @@
     renderTelemetry(data);
     renderServices(data);
     renderMedia(data);
-    renderPipeline(data);
     renderBackups(data);
     renderNetwork(data);
     renderLogs(data);

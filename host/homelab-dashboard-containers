@@ -27,8 +27,7 @@ MAX_INSPECT = 40
 # and restrict the feed to root and the dedicated dashboard group.
 LOG_SERVICES = frozenset({
     "edge/caddy", "media/gluetun", "media/jellyfin",
-    "media/jellyseerr", "media/prowlarr", "media/qbittorrent", "media/radarr",
-    "media/slskd", "media/sonarr", "observability/gotify", "photos/immich-server",
+    "media/slskd", "observability/gotify", "photos/immich-server",
 })
 
 _ID = re.compile(r"[0-9a-f]{64}")

@@ -139,7 +139,7 @@ class ComposeTests(unittest.TestCase):
             for name, service in parsed["services"].items():
                 for port in service["ports"]:
                     self.assertIsNotNone(port["container_port"], f"{path}:{name}")
-        self.assertGreaterEqual(total, 30)
+        self.assertGreaterEqual(total, 20)
 
 
 # --------------------------------------------------------------------------- #
@@ -191,7 +191,7 @@ class CaddyTests(unittest.TestCase):
         private = parsers.parse_private_caddy(
             (root / "stacks" / "edge" / "Caddyfile").read_text(encoding="utf-8")
         )
-        self.assertGreaterEqual(len(private), 20)
+        self.assertGreaterEqual(len(private), 10)
         private_hosts = [route["host"] for route in private]
         self.assertNotIn("home.h.malice.biz", private_hosts)
         self.assertIn("hm.1x8.me", private_hosts)
@@ -505,45 +505,12 @@ class PayloadTests(unittest.TestCase):
         self.assertEqual(parsers.jellyfin_version({"Version": "12.4.0"}), "12.4.0")
         self.assertIsNone(parsers.jellyfin_version(None))
 
-    def test_seerr_requests(self) -> None:
-        rows = parsers.normalize_seerr_requests(SEERR_REQUESTS)
-        self.assertEqual(len(rows), 3)
-        self.assertEqual(rows[0]["type"], "movie")
-        self.assertEqual(rows[0]["tmdb_id"], 693134)
-        self.assertEqual(rows[0]["requester"], "francis")
-        self.assertEqual(rows[1]["type"], "tv")
-        self.assertEqual(rows[1]["requester"], "family")
-        # No type and no tmdbId, but a tvdbId: TV by inference.
-        self.assertEqual(rows[2]["type"], "tv")
-        self.assertIsNone(rows[2]["requester"])
-
     def test_malformed_media_payloads_do_not_raise(self) -> None:
         sessions = parsers.normalize_jellyfin_sessions(
             [{"NowPlayingItem": {"Name": "Film"}, "PlayState": "bad"}]
         )
         self.assertEqual(sessions["active"], 1)
         self.assertEqual(sessions["streams"][0]["method"], "DirectPlay")
-        rows = parsers.normalize_seerr_requests(
-            {"results": [{"id": 1, "media": "bad", "requestedBy": "bad"}]}
-        )
-        self.assertEqual(rows[0]["type"], "movie")
-        self.assertIsNone(rows[0]["requester"])
-
-    def test_arr_queue_stall_classification(self) -> None:
-        queue = parsers.normalize_arr_queue(SONARR_QUEUE, "sonarr")
-        self.assertEqual(queue["total"], 3)
-        stalled = {row["title"]: row for row in queue["stalled"]}
-        self.assertIn("Andor.S02E03", stalled)
-        self.assertIn("Slow.Show.S01E01", stalled)
-        self.assertNotIn("Severance.S02E01", stalled)
-        self.assertEqual(queue["rows"][1]["progress"], 75.0)
-
-    def test_arr_health(self) -> None:
-        health = parsers.normalize_arr_health(ARR_HEALTH)
-        self.assertEqual(health["errors"], ["Indexer down"])
-        self.assertEqual(health["warnings"], ["Client slow"])
-        self.assertFalse(health["ok"])
-        self.assertTrue(parsers.normalize_arr_health([])["ok"])
 
     def test_url_validation(self) -> None:
         self.assertTrue(parsers.safe_url("https://jellyfin.h.malice.biz"))
@@ -605,10 +572,9 @@ def by_id(alerts: list[dict]) -> dict[str, dict]:
     return {alert["id"]: alert for alert in alerts}
 
 
-def derive(*, services=None, media=None, pipeline=None, errors=None) -> list[dict]:
+def derive(*, services=None, media=None, errors=None) -> list[dict]:
     return snapshot._derive_alerts(
         services if services is not None else [service("jellyfin")],
-        pipeline or {},
         media or {},
         errors or {},
     )
@@ -718,42 +684,13 @@ class AlertTests(unittest.TestCase):
         self.assertEqual(network["routes"][0]["code"], 503)
 
     def test_integration_errors_are_warn(self) -> None:
-        media = {
-            "jellyfin": {"configured": True, "error": "session: timeout"},
-            "requests": {"configured": False, "error": None},
-        }
-        pipeline = {
-            "prowlarr": {"configured": True, "error": "timeout", "errors": ["Indexer down"], "warnings": ["update"]},
-            "sonarr": {
-                "configured": True,
-                "error": None,
-                "errors": [],
-                "warnings": [],
-                "queue": {"total": 1, "stalled": [{"title": "Andor.S02E03"}]},
-            },
-        }
-        alerts = by_id(derive(media=media, pipeline=pipeline))
+        media = {"jellyfin": {"configured": True, "error": "session: timeout"}}
+        alerts = by_id(derive(media=media))
         self.assertEqual({alert["severity"] for alert in alerts.values()}, {"warn"})
         self.assertIn("integration:jellyfin", alerts)
-        self.assertIn("integration:prowlarr", alerts)
-        # Health notices and queue rows stay in the media panels: the top
-        # strip is reserved for urgent/important state.
-        self.assertNotIn("arr-error:prowlarr:Indexer down", alerts)
-        self.assertNotIn("arr-warn:prowlarr:update", alerts)
-        self.assertNotIn("queue:sonarr:Andor.S02E03", alerts)
 
     def test_unconfigured_integrations_are_muted(self) -> None:
-        alerts = derive(
-            media={
-                "jellyfin": {"configured": False, "error": None},
-                "requests": {"configured": False, "error": None},
-            },
-            pipeline={
-                "prowlarr": {"configured": False, "error": None},
-                "sonarr": {"configured": False, "error": None},
-                "radarr": {"configured": False, "error": None},
-            },
-        )
+        alerts = derive(media={"jellyfin": {"configured": False, "error": None}})
         self.assertEqual(alerts, [])
 
     def test_prometheus_down_is_hard(self) -> None:

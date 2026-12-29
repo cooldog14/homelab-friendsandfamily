@@ -443,100 +443,6 @@ def jellyfin_version(payload: Any) -> str | None:
     return None
 
 
-def normalize_seerr_requests(payload: Any) -> list[dict]:
-    """Jellyseerr request rows. Titles are resolved separately."""
-    records = payload.get("results") if isinstance(payload, dict) else payload
-    rows: list[dict] = []
-    for request in _as_list(records):
-        if not isinstance(request, dict):
-            continue
-        media = request.get("media")
-        if not isinstance(media, dict):
-            media = {}
-        requester = request.get("requestedBy")
-        if not isinstance(requester, dict):
-            requester = {}
-        media_type = request.get("type") or media.get("mediaType")
-        if not media_type:
-            media_type = "tv" if media.get("tvdbId") else "movie"
-        rows.append(
-            {
-                "id": request.get("id"),
-                "type": str(media_type),
-                "tmdb_id": media.get("tmdbId"),
-                "tvdb_id": media.get("tvdbId"),
-                "requester": requester.get("displayName") or requester.get("username"),
-                "created": request.get("createdAt"),
-                "updated": request.get("updatedAt"),
-                "status": request.get("status"),
-            }
-        )
-    return rows
-
-
-def seerr_title(payload: Any) -> str | None:
-    if not isinstance(payload, dict):
-        return None
-    for key in ("title", "name", "originalTitle", "originalName"):
-        value = payload.get(key)
-        if value:
-            return str(value)
-    return None
-
-
-def arr_version(payload: Any) -> str | None:
-    if isinstance(payload, dict):
-        version = payload.get("version")
-        return str(version) if version else None
-    return None
-
-
-STALLED_STATES = {"importblocked", "importpending", "failedpending"}
-
-
-def normalize_arr_queue(payload: Any, kind: str) -> dict:
-    """Sonarr/Radarr queue with the documented stall classification."""
-    records = payload.get("records") if isinstance(payload, dict) else payload
-    rows: list[dict] = []
-    for record in _as_list(records):
-        if not isinstance(record, dict):
-            continue
-        state = str(record.get("trackedDownloadState") or "")
-        tracked = str(record.get("trackedDownloadStatus") or "")
-        status = str(record.get("status") or "")
-        stalled = (
-            state.lower() in STALLED_STATES
-            or tracked.lower() in ("warning", "error")
-            or status.lower() == "warning"
-        )
-        size = record.get("size")
-        size_left = record.get("sizeleft")
-        progress = None
-        if isinstance(size, (int, float)) and isinstance(size_left, (int, float)) and size > 0:
-            progress = round(100 * (1 - size_left / size), 1)
-        rows.append(
-            {
-                "kind": kind,
-                "title": record.get("title") or (record.get("movie") or {}).get("title"),
-                "series": (record.get("series") or {}).get("title"),
-                "status": status,
-                "tracked_status": tracked,
-                "tracked_state": state,
-                "error": record.get("errorMessage") or None,
-                "progress": progress,
-                "stalled": stalled,
-            }
-        )
-    stalled_rows = [row for row in rows if row["stalled"]]
-    total = payload.get("totalRecords") if isinstance(payload, dict) else None
-    return {
-        "kind": kind,
-        "total": total if isinstance(total, int) else len(rows),
-        "rows": rows,
-        "stalled": stalled_rows,
-    }
-
-
 def normalize_prometheus_alerts(payload: Any) -> list[dict]:
     """Alertmanager/Prometheus alert state, firing and pending."""
     rows: list[dict] = []
@@ -559,21 +465,6 @@ def normalize_prometheus_alerts(payload: Any) -> list[dict]:
             }
         )
     return rows
-
-
-def normalize_arr_health(payload: Any) -> dict:
-    errors: list[str] = []
-    warnings: list[str] = []
-    for entry in _as_list(payload):
-        if not isinstance(entry, dict):
-            continue
-        message = str(entry.get("message") or entry.get("source") or "unknown")
-        kind = str(entry.get("type") or "").lower()
-        if kind == "error":
-            errors.append(message)
-        elif kind in ("warning", "warn"):
-            warnings.append(message)
-    return {"errors": errors, "warnings": warnings, "ok": not errors and not warnings}
 
 
 # --------------------------------------------------------------------------- #

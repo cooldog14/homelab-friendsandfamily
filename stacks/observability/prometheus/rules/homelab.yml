@@ -283,10 +283,6 @@ groups:
       - alert: ApplicationHealthStale
         expr: |
           time() - homelab_app_check_timestamp_seconds > 300
-          or absent(homelab_app_check_timestamp_seconds{app="jellyseerr"})
-          or absent(homelab_app_check_timestamp_seconds{app="radarr"})
-          or absent(homelab_app_check_timestamp_seconds{app="sonarr"})
-          or absent(homelab_app_check_timestamp_seconds{app="bazarr"})
           or absent(homelab_app_check_timestamp_seconds{app="caddy"})
         for: 5m
         labels: {severity: warning}
@@ -294,38 +290,6 @@ groups:
           priority: "5"
           summary: "Application health stale: {{ $labels.app }}"
           description: "An expected application health check is missing or more than five minutes old."
-      - alert: ArrHealthIssues
-        expr: homelab_arr_health_issues > 0
-        for: 15m
-        labels: {severity: warning}
-        annotations:
-          priority: "5"
-          summary: "Arr health issues: {{ $labels.app }}"
-          description: "The application reports warning/error health entries for fifteen minutes."
-      - alert: ArrImportBlockedTooLong
-        expr: homelab_arr_queue_import_blocked == 1
-        for: 24h
-        labels: {severity: warning}
-        annotations:
-          priority: "5"
-          summary: "Arr import blocked for 24h: {{ $labels.app }}"
-          description: "Queue item {{ $labels.queue_id }} has been continuously observed importBlocked/importPending for 24 hours."
-      - alert: ArrQueueCheckFailed
-        expr: homelab_arr_queue_check_success == 0 or absent(homelab_arr_queue_check_success{app="radarr"}) or absent(homelab_arr_queue_check_success{app="sonarr"})
-        for: 5m
-        labels: {severity: warning}
-        annotations:
-          priority: "5"
-          summary: "Arr queue check failed: {{ $labels.app }}"
-          description: "Complete queue collection failed or an expected success series is missing."
-      - alert: ArrQueueCheckStale
-        expr: time() - homelab_arr_queue_check_timestamp_seconds > 300 or absent(homelab_arr_queue_check_timestamp_seconds{app="radarr"}) or absent(homelab_arr_queue_check_timestamp_seconds{app="sonarr"})
-        for: 5m
-        labels: {severity: warning}
-        annotations:
-          priority: "5"
-          summary: "Arr queue check stale: {{ $labels.app }}"
-          description: "An expected complete queue collection is missing or more than five minutes old."
       - alert: ExecutableDownloadPayload
         expr: homelab_download_executable_files > 0
         for: 5m

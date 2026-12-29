@@ -58,7 +58,6 @@ check:
 	python3 host/homelab-gelato-import --self-check
 	python3 host/homelab-music-dedupe --self-check
 	python3 host/homelab-music-organize --self-check
-	python3 host/homelab-bulk-import --self-check
 
 	python3 -m unittest discover -s deploy/tests
 	node --test cloudflare/heartbeat.test.mjs

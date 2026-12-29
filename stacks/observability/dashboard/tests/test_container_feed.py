@@ -87,7 +87,7 @@ class ContainerFeedTests(unittest.TestCase):
             if path.endswith("/json"):
                 self.assertIn(path.split("/")[2][0], {"b", "d"})
                 return json.dumps(detail).encode()
-            self.assertIn(path.split("/")[2][0], {"a", "b", "d"})
+            self.assertIn(path.split("/")[2][0], {"a", "b"})
             self.assertIn("&tail=30", path)
             self.assertEqual(limit, host.LOG_LIMIT)
             return b"2026-02-02T00:00:00Z warn private-dashboard-key\n"
@@ -100,7 +100,7 @@ class ContainerFeedTests(unittest.TestCase):
         self.assertEqual(stat.S_IMODE(self.path.stat().st_mode), 0o640)
         self.assertEqual(stat.S_IMODE(logs_path.stat().st_mode), 0o640)
         self.assertNotIn("private-dashboard-key", self.path.read_text())
-        self.assertEqual(len(requests), 6)
+        self.assertEqual(len(requests), 5)
         self.assertNotIn("private-", self.path.read_text())
         self.assertEqual(list(self.path.parent.iterdir()), [self.path, logs_path])
 

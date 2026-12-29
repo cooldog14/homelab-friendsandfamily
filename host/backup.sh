@@ -78,7 +78,6 @@ pg_dump_container() {
   log "postgres dump ok: $out"
 }
 pg_dump_container photos-immich-db-1 "$DUMP_DIR/immich.sql" || true
-pg_dump_container media-audiomuse-postgres-1 "$DUMP_DIR/audiomuse.sql" || true
 # SQLite hot-backup: raw restic copies of live sqlite files can be corrupt.
 # Every dump is written aside, integrity-checked, then swapped only on success.
 # A failure alerts and continues; the previous good dump remains untouched.
@@ -132,11 +131,6 @@ trap cleanup_live_state EXIT
 # outside the SQLite dump path. Dump the SQLite side of each Filebrowser.
 sql_backup /opt/stacks/apps/state/filebrowser-quantum/database.sqlite "$DUMP_DIR/filebrowser-quantum.sqlite"
 
-sql_backup /opt/stacks/media/state/prowlarr/prowlarr.db "$DUMP_DIR/prowlarr.db"
-sql_backup /opt/stacks/media/state/radarr/radarr.db "$DUMP_DIR/radarr.db"
-sql_backup /opt/stacks/media/state/sonarr/sonarr.db "$DUMP_DIR/sonarr.db"
-sql_backup /opt/stacks/media/state/bazarr/db/bazarr.db "$DUMP_DIR/bazarr.db"
-sql_backup /opt/stacks/media/state/jellyseerr/db/db.sqlite3 "$DUMP_DIR/jellyseerr.sqlite"
 sql_backup /opt/stacks/media/state/slskd/data/transfers.db "$DUMP_DIR/slskd-transfers.db"
 sql_backup /opt/stacks/media/state/slskd/data/events.db "$DUMP_DIR/slskd-events.db"
 sql_backup /opt/stacks/media/state/slskd/data/messaging.db "$DUMP_DIR/slskd-messaging.db"
@@ -264,7 +258,6 @@ backup_repository() {
     --exclude /mnt/data/media/tv \
     --exclude /opt/stacks/photos/state/immich/db \
     --exclude /opt/stacks/photos/state/immich/model-cache \
-    --exclude /opt/stacks/media/state/audiomuse/postgres \
     --exclude /opt/stacks/observability/state/prometheus --json > "$backup_result"; then
     snapshot=$(python3 - "$backup_result" <<'PY'
 import json

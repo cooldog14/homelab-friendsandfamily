@@ -281,84 +281,10 @@ def _media_section(integrations: dict, config: DashboardConfig) -> dict:
             "recent": parsers.normalize_jellyfin_recent(jellyfin.get("recent_payload")),
         }
 
-    seerr = integrations.get("jellyseerr") or {}
-    if not seerr.get("configured"):
-        requests_section: dict = {
-            "configured": False,
-            "error": None,
-            "version": None,
-            "pending": [],
-            "available": [],
-        }
-    else:
-        titles = seerr.get("titles") or {}
-
-        def rows(payload: Any) -> list[dict]:
-            out = []
-            for row in parsers.normalize_seerr_requests(payload):
-                key = f"{row['type']}:{row['tmdb_id']}"
-                out.append(
-                    {
-                        "title": titles.get(key),
-                        "type": row["type"],
-                        "requester": row["requester"],
-                        "created": row["created"],
-                        "updated": row["updated"],
-                    }
-                )
-            return out
-
-        status_payload = seerr.get("status_payload") or {}
-        requests_section = {
-            "configured": True,
-            "error": seerr.get("error"),
-            "version": status_payload.get("version")
-            if isinstance(status_payload, dict)
-            else None,
-            "pending": rows(seerr.get("pending_payload")),
-            "available": rows(seerr.get("available_payload")),
-        }
     return {
         "jellyfin": media_jellyfin,
-        "requests": requests_section,
         "hrefs": {
             "jellyfin": config.private_url("media/jellyfin"),
-            "requests": config.public_url("media/jellyseerr"),
-        },
-    }
-
-
-def _pipeline_section(integrations: dict, refresh_error: str | None = None) -> dict:
-    def arr_entry(name: str, kind: str | None = None) -> dict:
-        entry = integrations.get(name) or {}
-        if not entry.get("configured"):
-            return {"configured": False, "error": None}
-        health = parsers.normalize_arr_health(entry.get("health_payload"))
-        result = {
-            "configured": True,
-            "error": entry.get("error"),
-            "version": parsers.arr_version(entry.get("status_payload")),
-            "errors": health["errors"],
-            "warnings": health["warnings"],
-        }
-        if refresh_error and not result["error"]:
-            result["error"] = refresh_error
-        if kind and not refresh_error and entry.get("queue_success") is True:
-            queue = parsers.normalize_arr_queue(entry.get("queue_payload"), kind)
-            result["queue"] = {
-                "total": queue["total"],
-                "stalled": queue["stalled"],
-            }
-        return result
-
-    seerr = integrations.get("jellyseerr") or {}
-    return {
-        "prowlarr": arr_entry("prowlarr"),
-        "sonarr": arr_entry("sonarr", "sonarr"),
-        "radarr": arr_entry("radarr", "radarr"),
-        "jellyseerr": {
-            "configured": bool(seerr.get("configured")),
-            "error": seerr.get("error"),
         },
     }
 
@@ -535,7 +461,6 @@ def _inventory_section(inventory: dict, services: list[dict]) -> dict:
 
 def _derive_alerts(
     services: list[dict],
-    pipeline: dict,
     media: dict,
     errors: dict,
 ) -> list[dict]:
@@ -634,37 +559,15 @@ def _derive_alerts(
                 "#services",
             )
 
-    for name, label in (
-        ("jellyfin", "Jellyfin"),
-        ("jellyseerr", "Jellyseerr"),
-    ):
-        key = "requests" if name == "jellyseerr" else name
-        section = media.get(key) or {}
-        if section.get("configured") and section.get("error"):
-            add(
-                "warn",
-                f"integration:{name}",
-                f"{label} unreachable",
-                section["error"],
-                "#media",
-            )
-
-    for name, label, href in (
-        ("prowlarr", "Prowlarr", "#pipeline"),
-        ("sonarr", "Sonarr", "#pipeline"),
-        ("radarr", "Radarr", "#pipeline"),
-    ):
-        section = pipeline.get(name) or {}
-        if not section.get("configured"):
-            continue
-        if section.get("error"):
-            add(
-                "warn",
-                f"integration:{name}",
-                f"{label} unreachable",
-                section["error"],
-                href,
-            )
+    section = media.get("jellyfin") or {}
+    if section.get("configured") and section.get("error"):
+        add(
+            "warn",
+            "integration:jellyfin",
+            "Jellyfin unreachable",
+            section["error"],
+            "#media",
+        )
 
     severity_order = {"alert": 0, "warn": 1}
     alerts.sort(key=lambda item: (severity_order.get(item["severity"], 9), item["title"]))
@@ -773,7 +676,6 @@ def build_snapshot(
     hosts = _build_hosts(config, infra_data)
     groups = _build_groups(config, services, hosts)
     media = _media_section(integrations_data, config)
-    pipeline = _pipeline_section(integrations_data, integrations_store.get("error"))
     backups = _backups_section(infra_data, moment)
     network = _network_section(config, routes_data, infra_data, network_data, moment)
     inventory = _inventory_section(inventory_data, services)
@@ -786,7 +688,7 @@ def build_snapshot(
         "tailscale": network_store.get("error"),
     }
 
-    alerts = _derive_alerts(services, pipeline, media, errors)
+    alerts = _derive_alerts(services, media, errors)
     prometheus_alerts = prometheus_alerts_section(infra_data)
     name_to_service = {
         str(row.get("name")): f"{row.get('stack')}/{row.get('service')}"
@@ -807,7 +709,6 @@ def build_snapshot(
         "services": services,
         "hosts": hosts,
         "media": media,
-        "pipeline": pipeline,
         "backups": backups,
         "network": network,
         "git": inventory_data.get("git")

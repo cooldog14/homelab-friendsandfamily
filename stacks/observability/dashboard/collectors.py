@@ -194,16 +194,6 @@ class Collectors:
         self.tailscale = clients.Tailscale(settings.tailscale_socket)
         jellyfin = settings.integration("jellyfin")
         self.jellyfin = clients.Jellyfin(jellyfin.url, jellyfin.key)
-        seerr = settings.integration("jellyseerr")
-        self.seerr = clients.Seerr(seerr.url, seerr.key)
-        prowlarr = settings.integration("prowlarr")
-        self.prowlarr = clients.Arr("prowlarr", prowlarr.url, prowlarr.key, api="v1")
-        sonarr = settings.integration("sonarr")
-        self.sonarr = clients.Arr("sonarr", sonarr.url, sonarr.key)
-        radarr = settings.integration("radarr")
-        self.radarr = clients.Arr("radarr", radarr.url, radarr.key)
-        bazarr = settings.integration("bazarr")
-        self.bazarr = clients.Bazarr(bazarr.url, bazarr.key)
 
         self.telemetry = Store(10)
         self.infra = Store(15)
@@ -214,7 +204,6 @@ class Collectors:
         self.inventory = Store(60)
         self.logs = LogRing()
 
-        self._title_cache: dict[tuple, tuple[str, float]] = {}
         self._threads: list[Refresher] = []
 
     # -- lifecycle -------------------------------------------------------- #
@@ -503,130 +492,24 @@ class Collectors:
     # -- Integrations ----------------------------------------------------- #
 
     def _fetch_integrations(self) -> dict:
-        result: dict[str, dict] = {"jellyfin": {}, "jellyseerr": {}, "prowlarr": {},
-                                  "sonarr": {}, "radarr": {}, "bazarr": {}}
-
         jellyfin = self.jellyfin
         if not jellyfin.configured:
-            result["jellyfin"] = {"configured": False, "error": None}
-        else:
-            entry: dict = {"configured": True, "error": None}
-            errors: list[str] = []
-            for key, call in (
-                ("session_payload", jellyfin.sessions),
-                ("info_payload", jellyfin.system_info),
-                ("recent_payload", jellyfin.recent),
-                ("playback_metrics", jellyfin.playback_metrics),
-            ):
-                try:
-                    entry[key] = call()
-                except clients.ClientError as exc:
-                    errors.append(f"{key.split('_')[0]}: {exc}")
-            if errors:
-                entry["error"] = "; ".join(errors)
-            result["jellyfin"] = entry
-
-        seerr = self.seerr
-        if not seerr.configured:
-            result["jellyseerr"] = {"configured": False, "error": None}
-        else:
-            entry = {"configured": True, "error": None}
-            errors = []
-            payloads: dict[str, Any] = {}
-            for key, call in (
-                ("pending_payload", lambda: seerr.requests("pending")),
-                ("available_payload", lambda: seerr.requests("available")),
-                ("status_payload", seerr.status),
-            ):
-                try:
-                    payloads[key] = call()
-                except clients.ClientError as exc:
-                    errors.append(f"{key.split('_')[0]}: {exc}")
-            entry.update(payloads)
-            entry["titles"] = self._seerr_titles(payloads)
-            if errors:
-                entry["error"] = "; ".join(errors)
-            entry["health_checked_at"] = time.time()
-            result["jellyseerr"] = entry
-
-        for name, client, kind in (
-            ("prowlarr", self.prowlarr, "prowlarr"),
-            ("sonarr", self.sonarr, "sonarr"),
-            ("radarr", self.radarr, "radarr"),
+            return {"jellyfin": {"configured": False, "error": None}}
+        entry: dict = {"configured": True, "error": None}
+        errors: list[str] = []
+        for key, call in (
+            ("session_payload", jellyfin.sessions),
+            ("info_payload", jellyfin.system_info),
+            ("recent_payload", jellyfin.recent),
+            ("playback_metrics", jellyfin.playback_metrics),
         ):
-            checked_at = time.time()
-            if not client.configured:
-                result[name] = {
-                    "configured": False, "error": None,
-                    "health_checked_at": checked_at, "queue_checked_at": checked_at,
-                }
-                continue
-            entry = {"configured": True, "error": None}
-            errors = []
-            for key, call in (
-                ("health_payload", client.health),
-                ("status_payload", client.status),
-            ):
-                try:
-                    entry[key] = call()
-                except clients.ClientError as exc:
-                    errors.append(f"{key.split('_')[0]}: {exc}")
-            entry["health_checked_at"] = time.time()
-            if kind in ("sonarr", "radarr"):
-                try:
-                    entry["queue_payload"] = client.queue(kind)
-                    entry["queue_success"] = True
-                except clients.ClientError as exc:
-                    errors.append(f"queue: {exc}")
-                    entry["queue_success"] = False
-                entry["queue_checked_at"] = time.time()
-            if errors:
-                entry["error"] = "; ".join(errors)
-            result[name] = entry
-
-        if not self.seerr.configured:
-            result["jellyseerr"]["health_checked_at"] = time.time()
-        entry = {"configured": bool(self.bazarr.configured), "error": None}
-        if entry["configured"]:
             try:
-                entry["status_payload"] = self.bazarr.status()
+                entry[key] = call()
             except clients.ClientError as exc:
-                entry["error"] = str(exc)
-        entry["health_checked_at"] = time.time()
-        result["bazarr"] = entry
-
-        return result
-
-    def _seerr_titles(self, payloads: dict[str, Any]) -> dict[str, str]:
-        """Resolve TMDB ids to titles, cached for six hours."""
-        now = time.time()
-        titles: dict[str, str] = {}
-        for key in ("pending_payload", "available_payload"):
-            for row in parsers.normalize_seerr_requests(payloads.get(key)):
-                media_type = row["type"]
-                tmdb_id = row["tmdb_id"]
-                if tmdb_id is None:
-                    titles[self._title_key(row)] = f"TMDB #{row['tvdb_id'] or row['id']}"
-                    continue
-                cache_key = (media_type, int(tmdb_id) if str(tmdb_id).isdigit() else tmdb_id)
-                cached = self._title_cache.get(cache_key)
-                if cached and now - cached[1] < TITLE_TTL_SECONDS:
-                    titles[self._title_key(row)] = cached[0]
-                    continue
-                try:
-                    title = self.seerr.title(media_type, tmdb_id)
-                except clients.ClientError:
-                    title = None
-                if title:
-                    self._title_cache[cache_key] = (title, now)
-                    titles[self._title_key(row)] = title
-                else:
-                    titles[self._title_key(row)] = f"TMDB #{tmdb_id}"
-        return titles
-
-    @staticmethod
-    def _title_key(row: dict) -> str:
-        return f"{row['type']}:{row['tmdb_id']}"
+                errors.append(f"{key.split('_')[0]}: {exc}")
+        if errors:
+            entry["error"] = "; ".join(errors)
+        return {"jellyfin": entry}
 
     # -- Tailscale -------------------------------------------------------- #
 
