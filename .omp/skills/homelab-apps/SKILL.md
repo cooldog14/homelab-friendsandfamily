@@ -11,7 +11,7 @@ description: Use when working on Filebrowser, Immich uploads, Stirling PDF, Suwa
 | [photos](../../../stacks/photos/docker-compose.yml) | `immich-server`: `photos.malice.biz` and private `im.1x8.me`; bind `/mnt/data/photos:/data` with `UPLOAD_LOCATION=/data`. `immich-db`, `immich-redis`: internal. |
 | [docs](../../../stacks/docs/docker-compose.yml) | `stirling-pdf`: private `pdf.1x8.me`; persists under `/mnt/data/apps/stirling`. |
 | [media](../../../stacks/media/docker-compose.yml) | `suwayomi`: `mg.malice.biz` and private `sw.1x8.me`; Tachidesk state in `/mnt/data/apps/suwayomi`. |
-| [personal](../../../stacks/personal/docker-compose.yml) | `vaultwarden`: private `v.1x8.me`; `freshrss`: private `r.1x8.me`; `syncthing`: host network, GUI `172.17.0.1:8384` behind private `s.1x8.me`, sync 22000, user 1000. Data under `/mnt/data/apps/{vaultwarden,freshrss,syncthing}`; SQLite dumps and path in chill `host/backup.sh`. |
+| [personal](../../../stacks/personal/docker-compose.yml) | `vaultwarden`: private `v.1x8.me`; `freshrss`: private `r.1x8.me`; `syncthing`: host network, GUI `172.17.0.1:8384` behind private `s.1x8.me`, sync 22000 (tailnet only; UFW allows `tailscale0`, no LAN rule), user 1000. Data under `/mnt/data/apps/{vaultwarden,freshrss,syncthing}`; SQLite dumps and path in chill `host/backup.sh`. |
 
 ## Before changing
 

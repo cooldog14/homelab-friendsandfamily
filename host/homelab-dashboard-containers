@@ -29,6 +29,47 @@ LOG_SERVICES = frozenset({
     "edge/caddy", "media/gluetun", "media/jellyfin",
     "media/slskd", "observability/gotify", "photos/immich-server",
 })
+EXTERNAL_SERVICES = {
+    "notes": {
+        "stack": "notes",
+        "services": {
+            "notes": {
+                "stack": "notes",
+                "service": "notes",
+                "image": "cooldog14/notes:local",
+                "image_tag": "local",
+                "build": True,
+                "ports": [],
+                "volumes": [{"source": "/mnt/data/apps/notes", "target": "/state", "mode": "rw"}],
+                "network_mode": None,
+                "restart": "unless-stopped",
+            }
+        },
+        "networks": ["homelab-edge"],
+    },
+    "jellyfiesta": {
+        "stack": "jellyfiesta",
+        "services": {
+            "jellyfiesta": {
+                "stack": "jellyfiesta",
+                "service": "jellyfiesta",
+                "image": None,
+                "image_tag": None,
+                "build": True,
+                "ports": [],
+                "volumes": [
+                    {"source": "/mnt/data/media/music", "target": "/music", "mode": "ro"},
+                    {"source": "/mnt/data/media/music/inbox/jellyfiesta", "target": "/inbox", "mode": "rw"},
+                    {"source": "/mnt/fast/jellyfiesta/state", "target": "/state", "mode": "rw"},
+                    {"source": "/mnt/fast/jellyfiesta/youtube", "target": "/tmp/ytmusic-cache", "mode": "rw"},
+                ],
+                "network_mode": None,
+                "restart": "unless-stopped",
+            }
+        },
+        "networks": ["media_default"],
+    },
+}
 
 _ID = re.compile(r"[0-9a-f]{64}")
 _HEALTH = re.compile(r"\((?:health: )?(healthy|unhealthy|starting)\)")
@@ -132,6 +173,7 @@ def inventory(parsers, root: Path, musicbot: Path, targets: Path) -> dict:
     compose = {path.parent.name: parsers.parse_compose(text(path), path.parent.name)
                for path in root.glob("*/docker-compose.yml")}
     compose["musicbot"] = parsers.parse_compose(text(musicbot), "musicbot")
+    compose.update(EXTERNAL_SERVICES)
     private = parsers.parse_private_caddy(text(root / "edge/Caddyfile"))
     groups = json.loads(text(targets))
     if not isinstance(groups, list):

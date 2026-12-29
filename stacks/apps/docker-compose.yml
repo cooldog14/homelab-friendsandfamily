@@ -41,6 +41,7 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
+    mem_limit: 6g
     restart: unless-stopped
     runtime: nvidia
     user: "1000:1000"

@@ -34,7 +34,8 @@ The public fork is `github.com/cooldog14/jellyfiesta` (fork of
 `DrGitStone/JellyMusicDiscovery`, branch `jellyfiesta-v2`). The private deploy
 source is `chill-01:/opt/jellyfiesta/repo.git`; deploy branch
 `jellyfiesta-v2` at `/opt/jellyfiesta/source` (Compose project `jellyfiesta`) using
-`compose.v2.yaml` plus the [host overlay](../../../stacks/media/config/jellyfiesta/compose.override.yaml).
+its self-contained `compose.v2.yaml` (user, capabilities, security options and
+memory limit are defined there; no overlay is deployed).
 The root-owned `/opt/jellyfiesta/.env` supplies the dedicated `JellyFiesta` Jellyfin API key,
 `DEEZER_ARL`, `MEDIA_NETWORK=media_default`, `MUSIC_ROOT=/mnt/data/media/music`,
 `INBOX_HOST=/mnt/data/media/music/inbox/jellyfiesta`, `STATE_HOST=/mnt/fast/jellyfiesta/state`,

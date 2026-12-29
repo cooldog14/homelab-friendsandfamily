@@ -13,12 +13,13 @@ categories:
   - {id: edge, label: "Réseau & accès", order: 80}
   - {id: infra, label: Infrastructure, order: 90}
 stack_categories: {apps: apps, comms: comms, docs: docs, edge: edge,
-                  media: media, observability: observability,
-                  personal: apps, photos: photos, musicbot: comms}
+                  jellyfiesta: media, media: media, observability: observability,
+                  notes: apps, personal: apps, photos: photos, musicbot: comms}
 services:
   apps/site: {label: Site, internal: true, public_host: malice.biz}
   apps/filebrowser: {label: Fichiers, private_host: fi}
-  apps/notes: {label: Notes, private_host: nt}
+  notes/notes: {label: Notes, private_host: nt}
+  jellyfiesta/jellyfiesta: {label: JellyFiesta, internal: true, note: "internal engine · :8077"}
   apps/stt: {label: "Parakeet STT", internal: true, private_host: stt,
              note: "stt.1x8.me · reconnaissance vocale Parakeet Ultra"}
   musicbot/lavalink: {internal: true}

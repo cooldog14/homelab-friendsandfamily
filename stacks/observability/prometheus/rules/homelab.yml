@@ -264,8 +264,8 @@ groups:
           priority: "8"
           summary: "Gotify indisponible ou dégradé"
           description: "Le pont ne joint pas /health de Gotify, ou son état n'est pas vert : aucune alerte ne peut être livrée."
-      # Local watchdog: host/alert-path-check.sh verifies the whole chain every
-      # five minutes independently of Prometheus and writes this textfile
+      # Local watchdog: host/homelab-pipeline-check verifies the whole chain
+      # every five minutes independently of Prometheus and writes this textfile
       # gauge. It also fails a systemd unit (OnFailure=notify@), so a dead
       # pipeline is still reported through the direct Gotify path.
       - alert: AlertPipelineDown

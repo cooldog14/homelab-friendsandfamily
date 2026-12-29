@@ -76,7 +76,7 @@ services:
     pids_limit: 500
     environment:
       # Edge Caddy reaches the GUI through the Docker host gateway. UFW limits
-      # 8384 to 172.18.0.0/16; sync 22000 stays on tailscale0/LAN rules.
+      # 8384 to 172.18.0.0/16; sync 22000 is allowed on tailscale0 only (no LAN rules).
       STGUIADDRESS: 172.17.0.1:8384
     healthcheck:
       # The image default probes 127.0.0.1:8384, which the gateway bind excludes.

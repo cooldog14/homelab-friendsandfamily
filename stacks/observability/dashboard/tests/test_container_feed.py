@@ -178,6 +178,8 @@ class ContainerFeedTests(unittest.TestCase):
         self.assertIs(data["git"]["dirty"], False)
         self.assertEqual(data["compose"]["edge"]["services"]["proxy"]["image"], "proxy:1")
         self.assertIn("bot", data["compose"]["musicbot"]["services"])
+        self.assertIn("notes", data["compose"]["notes"]["services"])
+        self.assertIn("jellyfiesta", data["compose"]["jellyfiesta"]["services"])
         routes = self.collector._fetch_routes()
         self.assertEqual(routes["private"][0]["host"], "private.example")
         self.assertEqual({route["host"] for route in routes["public"]},

@@ -12,11 +12,14 @@ from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadF
 from fastapi.responses import PlainTextResponse
 from transformers import AutoProcessor, GenerationConfig, ParakeetForTDT
 
+from bodylimit import MaxBodySize
+
 MODEL_ID = os.environ.get("STT_MODEL", "moondream/parakeet-ultra")
 PROC_ID = os.environ.get("STT_PROCESSOR", "nvidia/parakeet-tdt-0.6b-v3")
 API_KEY = os.environ.get("STT_API_KEY", "")
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 MAX_BYTES = 200 * 1024 * 1024
+MAX_BODY_BYTES = MAX_BYTES + 1024 * 1024  # multipart boundaries and form fields
 MAX_SECONDS = 3600
 
 processor = AutoProcessor.from_pretrained(PROC_ID)
@@ -32,6 +35,9 @@ _lock = threading.Lock()
 _loaded_at = time.time()
 
 app = FastAPI(title="parakeet-ultra")
+
+
+app.add_middleware(MaxBodySize, limit=MAX_BODY_BYTES)
 
 
 def require_key(authorization: str | None = Header(default=None)) -> None:
