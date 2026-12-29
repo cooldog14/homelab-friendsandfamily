@@ -4,6 +4,30 @@ Current work and follow-ups are at the top. The Archive section is historical,
 not current instructions. Current procedures live in [RUNBOOK.md](RUNBOOK.md);
 the [documentation tour](docs/README.md) explains the lab.
 
+## Audit follow-ups (2026-12-29; live + repo audit)
+
+DONE 2026-12-29: code fixes deployed to `origin/main` (`c2acf0d` plus the backup self-check follow-up) and live:
+- #2 backup pipeline: `host/backup.sh` now checks the local restic repository is writable (fails fast instead of retrying a read-only mount for 4h), pulls `/etc/caddy/sites` and `/etc/nftables.d` from the VPS, and `host/homelab-backup.service` waits for `network-online.target`. `host/backup.sh --self-check` is part of `make check`.
+- #3 root disk: removed retired/unused images, old build cache and journal; `chill-01` `/` went from 88% to 56% (34G free). `homelab-docker-prune.service` now prunes unused images/build cache older than 14 days (`-a`, until=336h). Remaining stale state directories under `/opt/stacks/*/state` were not deleted; review before removing.
+- #4 Docker isolation: `host/homelab-firewall-neko` now installs `br-+` wildcard blocks for host/LAN/tailnet destinations, an edge-subnet exemption, an established/related return, and no longer exits without rules when `edge_default` is absent. `host/homelab-firewall-neko.timer` refreshes per-bridge cross-bridge rules every 30s; enabled live and exercised (`Result=success`, timer active, wildcard rules present). `homelab-metrics` guards the timer. `make verify` passed.
+- #5 VPS log redaction: `vps/Caddyfile` now also redacts `apiKey`, `Secret`, `secret`, `pass`, `password` in both the error and access filters; verified live with a test QuickConnect query (no plaintext in log). Drained current logs and removed the rotated log containing old secrets.
+- #6 VPS config backup: refreshed `/opt/vps-backup` on chill with current Caddyfile, all six `sites/*.caddy`, `wireguard/*`, `/etc/nftables.conf` and `/etc/nftables.d/*`; removed retired `vps.env` and `state/wg-easy`. `host/restore-test.sh` now restores/checks sites and nftables.d and fails on missing (not just empty) `chill0.conf`.
+- #14 public HTTP apex: `vps/sites/malice.caddy` now has an explicit `http://malice.biz` 308 redirect; live checked `308 https://malice.biz/`.
+- #7 Codetta source: created fork `github.com/cooldog14/codetta` and pushed `feature/jellyfiesta` (`404001b`). Image publish is **still blocked**: the stored GitHub credential has only `repo` scope, not `write:packages` (or `workflow` for Actions), so `docker push ghcr.io/cooldog14/codetta:0.25.2-jf` returns `permission_denied`. Publish with a token that has `write:packages` (or build in Actions with packages write), then verify a fresh pull and record the digest.
+
+REMAINING from 2026-12-29 audit:
+- #1 **hardware blocker** — replace failing `/dev/sda` (SMART pending sectors and read failures; `/mnt/backup` is ext4 `emergency_ro`). Code now fails fast, but local restic and `homelab-backup-stats` stay failed and `BackupStale`/`BackupStatus` alerts remain until the disk is replaced, a local repo is restored/recreated, and a complete backup succeeds. Also investigate why the 2026-12-29 cloud backup produced no snapshot before the 4h timeout.
+- #7 image publish (blocked on `write:packages` as above); keep `ghcr.io/gavndev/codetta:0.17.0` for rollback until verified.
+- #8 Malice host scripts drift from repo: live `/usr/local/bin/homelab-metrics` and `homelab-backup-stats` hashes differ; `/usr/local/bin/smartd-notify` is referenced by `host/malice-smartd-config` but absent from the repo; the malice `homelab-backup-stats.service.d/env.conf` override is untracked; `host/homelab-backup-stats` still references a nonexistent Ansible role. Add `smartd-notify` + a documented malice deploy path, remove the Ansible reference, reconcile hashes.
+- #9 Dashboard `/ops` omits live external `notes/notes` and `jellyfiesta/jellyfiesta` (28 services shown vs 30 containers); `config.yml` maps `apps/notes` to a nonexistent Compose service. Parse external manifests or add explicit external service mapping and align catalogue keys.
+- #10 `stacks/prepare-dirs.sh` omits bind sources required by Compose on a fresh host (`media/state/codetta/config`, `media/state/aiostreams/data`, `/mnt/data/media/music/inbox/jellyfiesta`, `octo-fiesta`); add them or make preflight list missing bind sources.
+- #11 STT server buffers the full upload before `MAX_BYTES` (`stacks/apps/config/stt/server.py:114-117`) and the Compose service has no `mem_limit`; enforce streaming/content-length before buffering and add a memory limit.
+- #12 Syncthing LAN sync is not allowed: UFW has no 22000/21027 LAN rule although `stacks/personal/docker-compose.yml:79` says LAN rules; either add scoped LAN rules or correct the comment/docs to tailnet-only.
+- #13 Backup coverage gaps: Stirling PDF H2 DB is copied live without pause/dump; Jellyfin `library.db`/`playback_reporting.db` and Codetta `library-added.sqlite3` are not in `sql_backup`/exclusions. Decide authoritative DBs and add consistent dump/exclusion handling.
+- #15 CrowdSec on the VPS is live (`table ip crowdsec`) but not installed/configured by `vps/bootstrap.sh` or backed up by `host/backup.sh`; add provisioning/backup or document out-of-repo.
+- #16 Retired Jellyseerr port `5055` remains in `host/homelab-firewall-neko`'s `vps_backends` allowlist; remove it.
+- #17 Dead/redundant `stacks/media/config/jellyfiesta/compose.override.yaml` is deployed under `/opt/stacks/media/config/jellyfiesta` but live JellyFiesta uses only `compose.v2.yaml`; update skill/docs/remove duplicate, and fix the stale `host/alert-path-check.sh` comment in `prometheus/rules/homelab.yml`.
+
 ## Tailscale-only private access (2026-12-27)
 
 DONE 2026-12-27: apex `1x8.me` landing page is public through the VPS
@@ -132,10 +156,11 @@ Remaining:
 - **Open JellyFiesta/Codetta:** The `0.25.2-jf` image is only locally loaded
   on chill-01 (linux/amd64, sha256
   `566801d65c328e7458c5e5ad763a6c9bf3419e3b03d6e716a88fb6d21da35a1d`).
-  Codetta fork commit `404001b4884897752ad9f6db2a90413cea1b52a5` is local
-  on `feature/jellyfiesta`; tests: 93 passed. GitHub fork creation/push and
-  GHCR publish are blocked by missing GitHub/registry credentials. Publish
-  the fork/image or choose another distribution, then update deployment.
+  Fork `github.com/cooldog14/codetta` and branch `feature/jellyfiesta`
+  (`404001b4884897752ad9f6db2a90413cea1b52a5`) now exist; tests: 93 passed.
+  GHCR publish is still blocked because the available GitHub credential has
+  only `repo` scope, not `write:packages` (and not `workflow` for Actions).
+  Publish the fork image or choose another distribution, then update deployment.
 - **Live validation:** Complete end-to-end `!jf` validation via Codetta
   API/UI: use the correct `Host: codetta.h.malice.biz` (internal call without
   it returned HTTP 421), search/request a small real album, poll its job,

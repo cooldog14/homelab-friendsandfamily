@@ -4,6 +4,26 @@
 # alert() helper below is only for fail-open, partial failures where the unit
 # still exits 0. Never alert twice for one event.
 set -eu
+repo_writable() {
+  dir=$1
+  [ -d "$dir" ] || return 1
+  probe="$dir/.homelab-write-test.$$"
+  if ( : > "$probe" ) 2>/dev/null; then rm -f "$probe"; return 0; fi
+  return 1
+}
+if [ "${1:-}" = "--self-check" ]; then
+  tmp=$(mktemp -d)
+  trap 'rm -rf "$tmp"' EXIT
+  repo_writable "$tmp" || exit 1
+  ! repo_writable "$tmp/missing" || exit 1
+  if [ "$(id -u)" -ne 0 ]; then
+    mkdir "$tmp/readonly"
+    chmod 500 "$tmp/readonly"
+    ! repo_writable "$tmp/readonly" || exit 1
+  fi
+  echo "backup self-check ok"
+  exit 0
+fi
 # Opt in only after the retention preview has been reviewed.
 apply_retention=${HOMELAB_BACKUP_APPLY_RETENTION:-0}
 # systemd oneshot has no HOME/XDG_CACHE_HOME; restic needs a cache dir.
@@ -245,13 +265,6 @@ fi
 # Never create a snapshot tagged complete; promote only after clean reads.
 repository_failed=
 run_partial="${PG_FAILED}${SQLITE_FAILED}${QUIESCE_FAILED}${VPS_PULL_FAILED}"
-repo_writable() {
-  dir=$1
-  [ -d "$dir" ] || return 1
-  probe="$dir/.homelab-write-test.$$"
-  if : > "$probe" 2>/dev/null; then rm -f "$probe"; return 0; fi
-  return 1
-}
 backup_repository() {
   read_failed=0
   # A reboot during a run leaves restic locks behind; unlock drops stale locks only.
