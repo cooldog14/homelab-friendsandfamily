@@ -338,10 +338,19 @@ fresh play sessions for load tests.
   data or a loss would require more than a rebuild. Gally and its work-01 VM
   were removed 2026-12-25; VM 100 was restored 2026-12-26 as the Hermes-only
   agent VM, with the 2026-12-25 vzdump retained in `/mnt/vault/dump/`.
-- Power cuts with a failed UPS explain the recent unclean boots. After a cut,
-  check host mounts and filesystem errors before guest writes. Check SMART
-  history, database recovery, failed units and external probes. Repair the
-  UPS and verify graceful shutdown before relying on battery protection.
+- After a power cut, check host mounts and filesystem errors before guest
+  writes. Check SMART history, database recovery, failed units and external
+  probes.
+- Malice has a CyberPower CP1500 AVR (USB `0764:0501`) managed by NUT in
+  standalone mode (`[cyberpower]`, `usbhid-ups`, upsd on `127.0.0.1:3493`).
+  Config is in `host/malice-nut/`; the upsd/upsmon password is generated on
+  the host. `upsmon` runs `shutdown -h +0` on low battery, which stops PVE
+  guests first. Check state with `upsc cyberpower` on malice.
+- 2026-12-31: forced-shutdown test (`upsmon -c fsd`) passed. `nut-monitor`
+  fired the power-fail shutdown, `pve-guests` stopped VM 100 and reported all
+  guests stopped, and `last -x` recorded a clean shutdown. Real battery
+  runtime is still untested; run one unattended mains-cut test during an
+  approved window.
 - Restore VM archives to a spare ID with no NIC, passthrough, shared storage,
   cloud-init or autostart before boot. Check actual app data and failed units.
   An older VM 101 config can reintroduce `virtiofs2: pve1-vault` and a vault

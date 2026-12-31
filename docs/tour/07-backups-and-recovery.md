@@ -28,9 +28,11 @@ guarantee by owner decision.
 
 Recovery policy:
 
-- The UPS failed and recent unclean boots were power cuts. After a cut, check
-  host mounts and filesystem errors before guest writes, then SMART, database
-  recovery, failed units and external probes.
+- Malice has a CyberPower UPS on USB managed by NUT, with a verified clean
+  shutdown path (`upsmon -c fsd` stops the guests and the host). After a real
+  power cut, check host mounts and filesystem errors before guest writes,
+  then SMART, database recovery, failed units and external probes. Test
+  battery runtime once before counting on it.
 - Restore VM archives to a spare ID with no NIC, passthrough, shared storage,
   cloud-init or autostart before boot. Export only `/mnt/fast/chill-01` as
   `pve1-fast`, never the whole SSD.

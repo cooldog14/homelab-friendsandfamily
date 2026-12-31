@@ -188,9 +188,10 @@ Remaining:
   `restic unlock` before each backup.
 
 - **Power:** DONE 2026-12-31: CyberPower CP1500 AVR installed on malice USB
-  (`0764:0501`) with NUT (`usbhid-ups`, standalone, localhost upsd). Still
-  open: test battery runtime and unattended graceful shutdown during an
-  approved window.
+  (`0764:0501`) with NUT (`usbhid-ups`, standalone, localhost upsd).
+  Forced-shutdown test passed (`upsmon -c fsd`; guest and host shutdown clean,
+  NUT back up after reboot). Still open: test real battery runtime during an
+  approved mains-cut window.
 - Gotify stored the marked audit message; owner confirmed it in the inbox.
   Device push delivery remains unverified. Four Gotify clients are configured.
 - Verify the next weekly-vault run and retained generations. Dec 20 generation
