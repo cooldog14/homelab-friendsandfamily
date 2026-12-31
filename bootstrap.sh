@@ -34,7 +34,7 @@ install -m 755 host/homelab-firewall-neko /usr/local/bin/homelab-firewall-neko
 install -m 755 host/homelab-metrics /usr/local/bin/homelab-metrics
 install -m 755 host/homelab-restic-check /usr/local/bin/homelab-restic-check
 install -m 755 host/homelab-restic-retention /usr/local/bin/homelab-restic-retention
-install -m 755 host/homelab-gelato-import host/homelab-alert-check host/homelab-audit host/homelab-dashboard-containers host/homelab-download-payloads host/homelab-pipeline-check /usr/local/bin/
+install -m 755 host/homelab-alert-check host/homelab-audit host/homelab-dashboard-containers host/homelab-download-payloads host/homelab-pipeline-check /usr/local/bin/
 install -m 644 stacks/observability/dashboard/parsers.py /usr/local/bin/homelab_dashboard_parsers.py
 install -m 644 host/homelab-dashboard.conf /etc/tmpfiles.d/
 install -m 644 host/restore-immich.sh /usr/local/sbin/homelab-restore-immich

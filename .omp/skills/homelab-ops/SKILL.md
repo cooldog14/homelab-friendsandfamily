@@ -21,7 +21,7 @@ description: Use when working on Proxmox or VM operations, deployment, monitorin
 
 See live timers in [Cockpit → Services → Timers](https://ck.1x8.me) on chill-01, or run `systemctl list-timers --all` on the host of interest. Repo-managed homelab schedules live in [`host/*.timer`](../../../host/), including `homelab-lego-renew.timer` (daily 04:30, reloads edge Caddy); it is included in `homelab-metrics` job monitoring. Backups include `/mnt/fast/personal` plus Vaultwarden/FreshRSS SQLite dumps. Blackbox probes every private vhost under `*.1x8.me`, plus the public `*.malice.biz` targets; host metrics collect WireGuard handshakes/peer counts for the VPS tunnel `wg0` and page when its handshake is stale or collection fails.
 
-`homelab-gelato-import.timer` runs every 15 minutes Europe/Paris. For staging ownership and import preview see the [Jellyfin guide](../homelab-jellyfin/SKILL.md#gelato-staging-and-import).
+Gelato stages watched originals directly into the media libraries; there is no host import timer. See the [Jellyfin guide](../homelab-jellyfin/SKILL.md#gelato-staging-and-import).
 
 ## Before changing
 

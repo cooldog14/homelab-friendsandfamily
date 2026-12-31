@@ -10,7 +10,7 @@ description: Use when working on Jellyfin, Gelato streaming libraries, hardware 
 | Service | Role |
 |---|---|
 | `aiostreams` | Gelato source via SSH tunnel to host loopback `:8300`; runtime data under `stacks/media/state/aiostreams`. Jellyfin uses `http://aiostreams:3000` on the media network. |
-| `jellyfin` | Playback from read-only `/pool/movies`, `/pool/tv` and `/data/media/music`; libraries are Movies, Shows, Streaming Movies (`/tmp/gelato/streaming-movies`), Streaming Shows (`/tmp/gelato/streaming-shows`) and split music libraries Music: Clean (`/clean`), Music: Bandcamp (`/messy/Bandcamp`) and Music: Messy (`/messy/Recovered archive` + `/messy/dumpsterfire`, excludes Bandcamp and inbox); `/dev/dri` provides the passed-through UHD 630 and the Compose NVIDIA device reservation provides the passed-through GTX 1080 for NVENC (with `nvidia-container-toolkit`); `/mnt/fast/jellyfin-cache` maps to `/cache`; `/mnt/fast/gelato-streaming` maps to `/tmp/gelato` so the seed files for the virtual streaming libraries survive container recreation. Gelato stages in `/downloads/gelato` (host `/mnt/pool/downloads/gelato`). |
+| `jellyfin` | Playback from `/pool/movies`, `/pool/tv` (writable so Gelato stages watched originals straight into the libraries) and read-only `/data/media/music`; libraries are Movies, Shows, Streaming Movies (`/tmp/gelato/streaming-movies`), Streaming Shows (`/tmp/gelato/streaming-shows`) and split music libraries Music: Clean (`/clean`), Music: Bandcamp (`/messy/Bandcamp`) and Music: Messy (`/messy/Recovered archive` + `/messy/dumpsterfire`, excludes Bandcamp and inbox); `/dev/dri` provides the passed-through UHD 630 and the Compose NVIDIA device reservation provides the passed-through GTX 1080 for NVENC (with `nvidia-container-toolkit`); `/mnt/fast/jellyfin-cache` maps to `/cache`; `/mnt/fast/gelato-streaming` maps to `/tmp/gelato` so the seed files for the virtual streaming libraries survive container recreation. |
 
 Jellyfin binds `10.44.0.2:8096` for `jellyfin.malice.biz` and `192.168.1.200:8096` for direct LAN TV playback. `jf.1x8.me` uses the private Caddy bridge. Known proxies: `10.44.0.1` and `172.26.0.250` only. Local networks: LAN `192.168.1.0/24`, tailnet `100.64.0.0/10`, media and edge `172.21.0.0/16`, `172.26.0.0/16`, loopback `127.0.0.0/8`.
 
@@ -95,20 +95,16 @@ Keep the upstream AIOStreams limit of 35 as a separate guard. Verify the
 Jellyfin version count per user; other users' versions may coexist. Preserve
 both the staging and version-selection changes when updating the plugin.
 
-Gelato queues the played original after 50% actual viewing in one session by any authenticated user. Seeks, pauses and idle gaps do not count. One background transfer runs at up to 80 Mbps, with a 128 GiB file limit and at least 50 GiB free after staging. Keep staging directories writable by Jellyfin (the staging root owner).
+Gelato queues the played original after 50% actual viewing in one session by any authenticated user. Seeks, pauses and idle gaps do not count. One background transfer runs at up to 80 Mbps, with a 128 GiB file limit and at least 50 GiB free after staging. Configure the fork's `MovieImportPath` (`/pool/movies`) and `SeriesImportPath` (`/pool/tv`); both library roots must stay writable by Jellyfin (uid 1000).
 Streaming libraries `Streaming Movies` (`/tmp/gelato/streaming-movies`) and `Streaming Shows` (`/tmp/gelato/streaming-shows`) auto-download `eng` and `fra` subtitles (Jellyfin's primary French code; `fre` is an alias) with `SkipSubtitlesIfAudioTrackMatches=false`; the `opensubtitles` preset in AIOStreams supplies them (verify `/stremio/<uuid>/<token>/subtitles/movie/tt1756855.json` returns `fra` and `eng` entries after a config change). `francis` uses default audio track with blank audio preference and English subtitle preference. Original audio is the release's marked track; if a release defaults to a dub, pick the original-audio version explicitly. Jellyfin applies one subtitle preference language at a time, so French is available to select when present rather than an automatic English-to-French fallback.
-Gelato stages movies under `Movies/Title (YYYY)/` and episodes under
-`TV/Series/Season NN/` with a ` - <32hex>` GUID suffix. `homelab-gelato-import`
-runs every 15 minutes via `homelab-gelato-import.timer`, validates those
-structured paths, strips the GUID and moves completed files into
-`/mnt/pool/media/movies` or `/mnt/pool/media/tv` (same-filesystem link+unlink,
-no overwrite, skips files newer than five minutes). Missing metadata or
-unrecognized flat files stay in staging for review; there is no Arr stack or
-network call.
-
-Preview with `sudo /usr/local/bin/homelab-gelato-import --dry-run`;
-run manually with `sudo systemctl start homelab-gelato-import.service`. Review
-decisions with `sudo journalctl -u homelab-gelato-import.service`.
+Watched originals are staged directly into the libraries under final Jellyfin
+names: `/mnt/pool/media/movies/Title (YYYY)/Title (YYYY).<ext>` and
+`/mnt/pool/media/tv/Series/Season NN/Series - SxxExx.<ext>` (non-alphanumerics
+become `_`). The fork downloads to a hidden `.partial` file and renames
+atomically; an existing target is never overwritten and a duplicate is skipped
+without a network request. Items lacking a usable title/year or season/episode
+(`invalid_name`) are not staged. Jellyfin's library scan picks the completed
+file up; there is no host importer, staging directory or timer.
 
 ## Capacity and benchmark limits
 
@@ -128,4 +124,4 @@ Full numbers are in the [RUNBOOK benchmark entry](../../../RUNBOOK.md#maintenanc
 
 ## Verify
 
-After an authorized playback change, play representative media from the affected route, enable a subtitle for subtitle changes, and confirm the actual hardware transcode in session/log output when relevant. For Gelato staging changes, play a streaming title, confirm it appears under `/mnt/pool/downloads/gelato`, then confirm the importer moves it into the matching library and Jellyfin rescans it.
+After an authorized playback change, play representative media from the affected route, enable a subtitle for subtitle changes, and confirm the actual hardware transcode in session/log output when relevant. For Gelato staging changes, play a streaming title, confirm the completed file appears under `/mnt/pool/media/movies` or `/mnt/pool/media/tv` with its final name and Jellyfin rescans it.

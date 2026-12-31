@@ -58,7 +58,6 @@ check:
 	docker run --rm -v "$(CURDIR)/stacks/observability/prometheus/rules:/rules:ro" --entrypoint /bin/promtool prom/prometheus:v3.16.0 test rules /rules/detection.test.yml
 	cd stacks/observability/dashboard && python3 -m unittest discover -s tests
 	python3 -m unittest discover -s host/tests
-	python3 host/homelab-gelato-import --self-check
 	python3 host/homelab-music-dedupe --self-check
 	python3 host/homelab-music-organize --self-check
 	sh host/backup.sh --self-check
