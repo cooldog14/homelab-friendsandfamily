@@ -21,6 +21,21 @@ Recent maintenance entries come first; current procedures and policy are linked
 above, and older dated history follows. Dated entries are evidence, not current
 instructions.
 
+
+## maintenance 2026-12-31: Vaultwarden 1.38.0 upgrade
+
+- Change: `stacks/personal` Vaultwarden `1.37.3` → `1.38.0`
+  (`docker.io/vaultwarden/server:1.38.0@sha256:56a42f2a8c00a9cdc4ba9e4bcbbe752799d2fa602544b380aa487ca1013ff950`);
+  required for Bitwarden clients 2026.12.0+ and includes the 1.37.4/1.37.5/1.38.0
+  security fixes. Pre-upgrade SQLite backup kept root-only at
+  `/var/tmp/vaultwarden-pre-1.38.0/db.sqlite3`; Diesel migrations 56 → 71.
+- Verify: `make check` green; `make deploy APPROVE=82113d5…` verified Compose
+  convergence, container health, monitoring and public routes;
+  `personal-vaultwarden-1` healthy on 1.38.0 with `/alive` and `/api/config`
+  200; DB `integrity_check=ok`, 1 user/581 ciphers unchanged. Pre-upgrade
+  "client copy of this cipher is out of date" rejects were stale client
+  revisions; resync clients and retest edits.
+
 ## maintenance 2026-12-29: backup completion, STT limits and dashboard cleanup
 
 - Change: `host/homelab-backup.service` timeout raised 4h → 12h. The 500 GB
