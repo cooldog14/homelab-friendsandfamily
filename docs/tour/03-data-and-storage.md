@@ -11,10 +11,11 @@ current roles are recorded in the storage guide.
 - `sdf` 466 GB SSD: host `/mnt/fast/chill-01`, shared as `pve1-fast` to
   `/mnt/fast`. Holds cache, imports, scratch, dumps and personal app data.
   Host-only `/mnt/fast/proxmox` holds VM 100's disk.
-- `sdb` 466 GB: host `/mnt/vault`. Holds Proxmox VM dumps only (not shared into
+- `sda` 500 GB: host `/mnt/vault`. Holds Proxmox VM dumps only (not shared into
   guests). Proxmox `data` requires it mounted.
-- `sdc` 500 GB: host `/mnt/backup`, shared as `pve1-backup` to `/mnt/backup`.
-  Local restic repository. Replaced the failing `sda` 1 TB on 2026-12-29.
+- `sdb` 1 TB: host `/mnt/backup`, shared as `pve1-backup` to `/mnt/backup`.
+  Local restic repository, full coverage since 2026-12-31.
+- `sdc` 500 GB: retired unmounted spare (previous local restic disk).
 - `sde` SSD: Proxmox and `local-lvm`, where VM disks live.
 
 Keep bulk data off `chill-01`'s root disk; it holds Docker images and

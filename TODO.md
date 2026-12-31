@@ -29,7 +29,7 @@ DONE 2026-12-29 (follow-up): commits `cd6230b`/`18aa60d` plus `b7ed5df`:
 
 REMAINING from 2026-12-29 audit:
 - #7 image publish (blocked on `write:packages` as above); keep `ghcr.io/gavndev/codetta:0.17.0` for rollback until verified.
-- #1 `sda` physical pull still pending; local backup disk is tight (38G free after first snapshot) and omits completed slskd staging until the disk is replaced or the inbox is imported.
+- #1 DONE 2026-12-31: `sda` failing WD10TPVT pulled; vault on ST500DM009 (`sda`); Hitachi 1 TB (`sdb`) live as `/mnt/backup`; local restic includes completed slskd staging; `sdc` unmounted spare.
 - #3 stale state directories under `/opt/stacks/*/state` (removed services) still await review before deletion.
 
 ## Tailscale-only private access (2026-12-27)

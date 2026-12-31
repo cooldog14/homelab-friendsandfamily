@@ -314,17 +314,10 @@ fi
 repository_failed=
 run_partial="${PG_FAILED}${SQLITE_FAILED}${QUIESCE_FAILED}${VPS_PULL_FAILED}"
 backup_repository() {
-  scope=${1:-offsite}
   read_failed=0
   # A reboot during a run leaves restic locks behind; unlock drops stale locks only.
   restic unlock > /dev/null 2>&1 || log "restic unlock failed; continuing"
   set --
-  if [ "$scope" = local ]; then
-    # shortcut: the 500 GB local disk (~457 GiB) cannot hold the ~487 GiB full
-    # snapshot; cloud keeps completed slskd downloads, local skips them.
-    # Restore full local coverage once the disk is replaced or inbox is imported.
-    set -- --exclude /mnt/data/media/music/inbox/slskd/complete
-  fi
   # /mnt/data covers the takeover tree; live database internals are excluded
   # because the consistent dumps above are the restore source.
   if restic backup --tag backup-partial "$@" /opt "$DUMP_DIR" /mnt/data /mnt/fast/personal /etc /root/.ssh \
@@ -416,7 +409,7 @@ if ! backup_repository; then
   log "offsite repository failed; attempting local backup"
 fi
 
-# Local restic drive (500GB, host /mnt/backup, guest via pve1-backup virtiofs).
+# Local restic drive (1 TB, host /mnt/backup, guest via pve1-backup virtiofs).
 # Never mkdir past this point unguarded: a repo on the root disk would fill it.
 if ! mountpoint -q /mnt/backup; then
   log "local restic mount missing: /mnt/backup"
