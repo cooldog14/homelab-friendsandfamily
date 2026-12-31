@@ -43,8 +43,9 @@ Compose, Caddy and scripts remain authoritative when reconciling inventory.
 ## topology
 
 - `malice`: Proxmox VE 9.2.28 (kernel 7.0.14-26) bare metal, the only
-  hypervisor. PVE firewall disabled. No ZFS pools. UPS failed; do not
-  assume power-loss protection. VM archives are host-only.
+  hypervisor. PVE firewall disabled. No ZFS pools. CyberPower CP1500 AVR on
+  USB via NUT (`usbhid-ups`, localhost-only upsd) for graceful shutdown; test
+  battery runtime before relying on it. VM archives are host-only.
 - VM 101 `chill-01` (running): 6 vCPU, 22G RAM, 80G `local-lvm` disk
   (`scsi0`, `virtio-scsi-single`, `iothread=1`),
   `hostpci0 00:02.0` Intel iGPU (UHD 630) and `hostpci1 01:00` NVIDIA GTX 1080

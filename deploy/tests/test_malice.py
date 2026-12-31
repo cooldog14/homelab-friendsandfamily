@@ -23,10 +23,16 @@ class MalicePlanTests(unittest.TestCase):
                 root / "host/smartd-notify": "#!/bin/sh\nexit 0\n",
                 root / "host/malice-smartd-config": '#!/bin/sh\necho "/dev/sda -a"\n',
                 root / "host/malice-backup-stats-env.conf": "[Service]\nEnvironment=X=1\n",
+                root / "host/malice-nut/nut.conf": "MODE=standalone\n",
+                root / "host/malice-nut/ups.conf": "[cyberpower]\n",
+                root / "host/malice-nut/upsd.conf": "LISTEN 127.0.0.1 3493\n",
+                root / "host/malice-nut/upsd.users.in": "password = @UPSMON_PASSWORD@\n",
+                root / "host/malice-nut/upsmon.conf.in": "MONITOR @UPSMON_PASSWORD@\n",
                 root / "bin/smartd": "#!/bin/sh\nexit 0\n",
             }.items():
                 if script is None:
                     continue
+                target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_text(script)
             (root / "deploy/malice.sh").write_text(SCRIPT.read_text())
             for path in root.rglob("*"):
@@ -45,6 +51,9 @@ class MalicePlanTests(unittest.TestCase):
             self.assertIn("host/homelab-metrics", result.stdout)
             self.assertIn("host/smartd-notify", result.stdout)
             self.assertIn("smartd:/etc/smartd.conf", result.stdout)
+            self.assertIn("host/malice-nut/ups.conf", result.stdout)
+            self.assertIn("nut:/etc/nut/upsd.users", result.stdout)
+            self.assertIn("nut:/etc/nut/upsmon.conf", result.stdout)
             self.assertFalse((root / "live/etc").exists())
 
 

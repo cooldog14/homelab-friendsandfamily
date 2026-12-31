@@ -10,7 +10,7 @@ PAYLOAD = {'apps': ('deploy/apps.py', 'stacks', 'host/public-check.sh', 'vps/sit
            'host': ('deploy/host.sh', 'host', 'stacks/observability/dashboard/parsers.py', 'host/homelab-dashboard.conf'),
            'malice': ('deploy/malice.sh', 'host/homelab-metrics', 'host/homelab-backup-stats',
                       'host/smartd-notify', 'host/malice-backup-stats-env.conf',
-                      'host/malice-smartd-config'),
+                      'host/malice-smartd-config', 'host/malice-nut'),
            'vps': ('deploy/vps.sh', 'vps/Caddyfile', 'vps/sites',
                    'vps/nftables.conf', 'vps/nftables-firewall.conf')}
 
