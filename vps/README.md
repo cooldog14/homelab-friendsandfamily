@@ -40,6 +40,8 @@ is retained but no longer consumed.
 CrowdSec runtime sets. Never flush the ruleset; validate static files with
 `nft -c -f` before shipping.
 
+`vps/bootstrap.sh` also pins `module_blacklist=qxl` on the kernel command line
+(QXL DRM hung PID 1 during the 2027-01-01 auto-reboot; this box is headless).
 `vps/bootstrap.sh` installs CrowdSec and `crowdsec-firewall-bouncer-nftables`
 from the official packagecloud repository, installs the config above, enables
 the `caddy`, `base-http-scenarios` and `http-cve` collections, and keeps the

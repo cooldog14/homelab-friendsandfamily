@@ -64,6 +64,12 @@ install -m 644 homelab-traffic-report.service homelab-traffic-report.timer /etc/
 # than cubic, which collapses to cwnd 2-3 on loss. qdisc fq is BBR's pair.
 printf 'net.ipv4.ip_forward=1\nnet.core.default_qdisc=fq\nnet.ipv4.tcp_congestion_control=bbr\n' > /etc/sysctl.d/99-homelab.conf
 printf 'Unattended-Upgrade::Automatic-Reboot "true";\nUnattended-Upgrade::Automatic-Reboot-Time "01:30";\n' > /etc/apt/apt.conf.d/51homelab
+# The QXL DRM driver deadlocked PID 1 during the 2027-01-01 auto-reboot and
+# left the VM hung in shutdown. This box is headless on the serial console.
+if ! grep -q 'module_blacklist=qxl' /etc/default/grub; then
+  sed -i 's/^GRUB_CMDLINE_LINUX="\(.*\)"/GRUB_CMDLINE_LINUX="\1 module_blacklist=qxl"/' /etc/default/grub
+  update-grub
+fi
 echo tcp_bbr > /etc/modules-load.d/homelab-bbr.conf
 modprobe tcp_bbr 2>/dev/null || true
 sysctl --system > /dev/null
