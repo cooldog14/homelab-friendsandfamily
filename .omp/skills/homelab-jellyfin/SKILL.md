@@ -95,6 +95,13 @@ Keep the upstream AIOStreams limit of 35 as a separate guard. Verify the
 Jellyfin version count per user; other users' versions may coexist. Preserve
 both the staging and version-selection changes when updating the plugin.
 
+The fork hides streaming movies whose last AIOStreams stream sync returned no playable
+source (`gelato-unavailable` tag): they stay out of library listings, home rows,
+counts, collections, suggestions and recommendations, while search still finds
+them. An AIOStreams error stream (rate limit or upstream failure) does not mark a
+title. The hidden daily task **Retry unavailable movies** re-syncs marked movies and
+lists them again once a source appears, for example after a digital release.
+
 Gelato queues the played original after 50% actual viewing in one session by any authenticated user. Seeks, pauses and idle gaps do not count. One background transfer runs at up to 80 Mbps, with a 128 GiB file limit and at least 50 GiB free after staging. Configure the fork's `MovieImportPath` (`/pool/movies`) and `SeriesImportPath` (`/pool/tv`); both library roots must stay writable by Jellyfin (uid 1000).
 Streaming libraries `Streaming Movies` (`/tmp/gelato/streaming-movies`) and `Streaming Shows` (`/tmp/gelato/streaming-shows`) auto-download `eng` and `fra` subtitles (Jellyfin's primary French code; `fre` is an alias) with `SkipSubtitlesIfAudioTrackMatches=false`; the `opensubtitles` preset in AIOStreams supplies them (verify `/stremio/<uuid>/<token>/subtitles/movie/tt1756855.json` returns `fra` and `eng` entries after a config change). `francis` uses default audio track with blank audio preference and English subtitle preference. Original audio is the release's marked track; if a release defaults to a dub, pick the original-audio version explicitly. Jellyfin applies one subtitle preference language at a time, so French is available to select when present rather than an automatic English-to-French fallback.
 Watched originals are staged directly into the libraries under final Jellyfin
